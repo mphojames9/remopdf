@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { downloadBlob } from '../../api/client';
 import logo from '../../assets/logo1.webp'; // the logo for light bars (logo.webp is the white one for dark bars)
 import { usePremiumAccess, useSignedIn, requestUpgrade, requestSignIn } from '../../hooks/premiumAccess';
@@ -314,7 +314,8 @@ const HEX_RE = /^#[0-9a-f]{6}$/i;
 const rgbCss = ([r, g, b]) => `rgb(${r}, ${g}, ${b})`;
 const CUSTOM_START = '#4a90b8'; // what the colour picker opens on before the person has picked their own
 
-// A tiny drawing of each design for the picker (the real thing is drawn by utils/coverLetterPdf.js).
+// A tiny drawing of each design. The picker shows a real miniature of the letter (DesignPreview, below); this drawing
+// only stands in for the moment before the letter has been laid out (the font measurements are still loading).
 const DesignThumb = ({ id, accent, pastel = false }) => {
   const color = HEX_RE.test(accent || '') ? accent : '#1e3a8a';
   const deep = rgbCss(deepShade(color));
@@ -322,7 +323,7 @@ const DesignThumb = ({ id, accent, pastel = false }) => {
   // Lines of the letter underneath the header: a number is a line of that width in %, 0 is a gap.
   const lines = id === 'banner' ? [30, 22, 0, 100, 96, 100, 64, 0, 100, 90, 54] : [100, 94, 100, 58, 0, 100, 96, 100, 70, 0, 100, 88];
   return (
-    <div className="relative aspect-[3/4] w-full overflow-hidden rounded-[3px] bg-white ring-1 ring-slate-900/10" aria-hidden="true">
+    <div className="relative aspect-[210/297] w-full overflow-hidden rounded-[3px] bg-white ring-1 ring-slate-900/10" aria-hidden="true">
       {id === 'banner' ? (
         <div className="absolute inset-x-[8%] top-[7%] h-[27%]" style={{ background: tint }}>
           <span className="absolute left-[9%] top-[24%] h-[15%] w-[40%] rounded-[1px]" style={{ background: deep }} />
@@ -383,42 +384,72 @@ const VIEW_CSS = `
 }
 `;
 
+// The lines of one page (text, rules, signature picture) at their real size, shrunk by `scale`. The big preview and the
+// design thumbnails both draw a page this way, so a thumbnail is the same page as the preview, only smaller.
+const PageItems = ({ page, scale }) => (
+  <div style={{ position: 'absolute', left: 0, top: 0, width: PAGE_W, height: PAGE_H, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
+    {page.items.map((item, i) =>
+      item.type === 'rect' ? (
+        <div key={i} style={{ position: 'absolute', left: item.x, top: item.top, width: item.width, height: item.height, background: colorOf(item.color) }} />
+      ) : item.type === 'image' ? (
+        <img key={i} src={item.dataUrl} alt="" draggable={false} style={{ position: 'absolute', left: item.x, top: item.top, width: item.width, height: item.height }} />
+      ) : (
+        <span
+          key={i}
+          style={{
+            position: 'absolute',
+            left: item.x,
+            top: item.baseline - item.size * (item.serif ? ASCENT_SERIF : ASCENT),
+            fontSize: item.size,
+            lineHeight: 1,
+            whiteSpace: 'pre',
+            fontWeight: item.bold ? 700 : 400,
+            color: colorOf(item.color),
+            fontFamily: item.serif ? PREVIEW_SERIF : PREVIEW_FONT,
+          }}
+        >
+          {item.text}
+        </span>
+      ),
+    )}
+  </div>
+);
+
 const PreviewPage = ({ page, scale, index, total }) => (
   <figure className="mx-auto mb-7 last:mb-0" style={{ width: PAGE_W * scale }}>
     <div
       className="relative overflow-hidden rounded-[3px] bg-white shadow-[0_1px_1px_rgba(15,23,42,0.06),0_8px_24px_-6px_rgba(15,23,42,0.14),0_28px_56px_-16px_rgba(15,23,42,0.18)] ring-1 ring-slate-900/5"
       style={{ width: PAGE_W * scale, height: PAGE_H * scale }}
     >
-      <div style={{ position: 'absolute', left: 0, top: 0, width: PAGE_W, height: PAGE_H, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
-        {page.items.map((item, i) =>
-          item.type === 'rect' ? (
-            <div key={i} style={{ position: 'absolute', left: item.x, top: item.top, width: item.width, height: item.height, background: colorOf(item.color) }} />
-          ) : item.type === 'image' ? (
-            <img key={i} src={item.dataUrl} alt="" draggable={false} style={{ position: 'absolute', left: item.x, top: item.top, width: item.width, height: item.height }} />
-          ) : (
-            <span
-              key={i}
-              style={{
-                position: 'absolute',
-                left: item.x,
-                top: item.baseline - item.size * (item.serif ? ASCENT_SERIF : ASCENT),
-                fontSize: item.size,
-                lineHeight: 1,
-                whiteSpace: 'pre',
-                fontWeight: item.bold ? 700 : 400,
-                color: colorOf(item.color),
-                fontFamily: item.serif ? PREVIEW_SERIF : PREVIEW_FONT,
-              }}
-            >
-              {item.text}
-            </span>
-          ),
-        )}
-      </div>
+      <PageItems page={page} scale={scale} />
     </div>
     {total > 1 && <figcaption className="mt-2.5 text-center text-[11px] font-medium tracking-wide text-slate-400">{`Page ${index + 1} of ${total}`}</figcaption>}
   </figure>
 );
+
+// The first page of the letter in one design, shrunk to fit its card: the person's own name, text and colour, drawn from
+// the same layout as the preview and the PDF. The page is measured so it always fills the card, whatever the screen.
+const DesignPreview = ({ page }) => {
+  const frame = useRef(null);
+  const [width, setWidth] = useState(0);
+
+  useLayoutEffect(() => {
+    const node = frame.current;
+    if (!node) return undefined;
+    const measure = () => setWidth(node.getBoundingClientRect().width);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div ref={frame} className="pointer-events-none relative w-full select-none overflow-hidden rounded-[3px] bg-white ring-1 ring-slate-900/10" style={{ aspectRatio: `${PAGE_W} / ${PAGE_H}` }} aria-hidden="true">
+      {width > 0 && <PageItems page={page} scale={width / PAGE_W} />}
+    </div>
+  );
+};
 
 /* ------------------------------------------------------------------ the page */
 
@@ -552,6 +583,17 @@ export default function CoverLetterBuilder({ resumeData, accountFirstName = '', 
     () => (prepared ? layoutLetter(prepared.model, fonts, { accent: letterColor.accent, pastel: letterColor.pastel, watermark, template: letter.template }) : null),
     [prepared, fonts, letterColor, watermark, letter.template],
   );
+  // The picker's thumbnails: the same letter laid out in each design, with the chosen colour. Only worked out while the
+  // Design tab is open. No "Created with RemoPDF" line, which would be unreadable at this size.
+  const designPages = useMemo(() => {
+    if (tab !== 'design' || !prepared || !fonts) return null;
+    const pages = {};
+    TEMPLATES.forEach((design) => {
+      const laid = layoutLetter(prepared.model, fonts, { accent: letterColor.accent, pastel: letterColor.pastel, watermark: null, template: design.id });
+      pages[design.id] = laid.pages[0];
+    });
+    return pages;
+  }, [tab, prepared, fonts, letterColor]);
 
   const fullName = fullNameOf(resume?.personal);
   const hasText = model.blocks.length > 0;
@@ -1295,7 +1337,7 @@ export default function CoverLetterBuilder({ resumeData, accountFirstName = '', 
                             selected ? 'bg-[#d9856b]/10 ring-2 ring-[#d9856b]' : 'bg-slate-50 ring-1 ring-slate-200 hover:bg-slate-100 hover:ring-slate-300'
                           }`}
                         >
-                          <DesignThumb id={design.id} accent={letterColor.accent} pastel={letterColor.pastel} />
+                          {designPages?.[design.id] ? <DesignPreview page={designPages[design.id]} /> : <DesignThumb id={design.id} accent={letterColor.accent} pastel={letterColor.pastel} />}
                           <span className={`mt-2 block text-[13px] font-medium ${selected ? 'text-slate-900' : 'text-slate-600 group-hover:text-slate-900'}`}>{design.label}</span>
                         </button>
                       );
