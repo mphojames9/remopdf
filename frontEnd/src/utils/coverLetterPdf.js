@@ -11,8 +11,8 @@
 
   Two designs (options.template): 'banner' (the default: a tinted banner that touches the page edges, with the name
   set large in a serif, a thin divider and the contact details beside it, then an airy letter) and 'classic' (the plain letterhead with a thin
-  line, then the employer's address on the left and the applicant's own address, with the date under it, on the right
-  like a traditional business letter). By default the tint, divider and signature take their colour from the resume's colour. The person can also pick a
+  line, then the applicant's own address, with the date under it, on the right and the employer's address on the left,
+  starting below the date, like a traditional business letter). By default the tint, divider and signature take their colour from the resume's colour. The person can also pick a
   light colour for the letter (options.pastel): the banner becomes a soft tint of that colour and the name, divider
   and signature a deep shade of it.
 
@@ -320,7 +320,7 @@ export function layoutLetter(model, fonts, { accent, pastel = false, watermark =
 
   if (design === 'classic') {
     /* Name, profession, contact details, a thin line in the resume's colour. The applicant's address is not part of
-       the contact line here: it is set on the right of the page, opposite the employer (see "Date and recipient"). */
+       the contact line here: it is set on the right of the page, above the employer's block (see "Date and recipient"). */
     const headContacts = model.contactsOnly;
     const headHasContacts = headContacts.length > 0;
     const headShown = hasName || hasProfession || headHasContacts;
@@ -408,23 +408,19 @@ export function layoutLetter(model, fonts, { accent, pastel = false, watermark =
   /* Date and recipient. */
   const airy = design === 'banner';
   if (design === 'classic' && model.address.length > 0) {
-    /* Classic, like a traditional business letter: the employer on the left, the applicant's address on the right
-       (each line ending at the right margin) with the date under it. Both blocks start on the same line. */
-    const SIDE_GAP = 24; // space kept between the two blocks
-    const rightW = Math.min(contentW * 0.4, 200);
-    const leftW = contentW - rightW - SIDE_GAP;
-    const left = [];
-    model.recipient.forEach((t) => wrapText(t, fonts.regular, BODY, leftW).forEach((l) => left.push(l)));
+    /* Classic, like a traditional business letter: the applicant's address on the right (each line ending at the right
+       margin) with the date under it, then the employer's block on the left, starting below the date. */
+    const RIGHT_W = Math.min(contentW * 0.4, 200); // the address wraps inside this width, so it stays a narrow block at the margin
     const right = [];
-    model.address.forEach((t) => wrapText(t, fonts.regular, BODY, rightW).forEach((l) => right.push(l)));
+    model.address.forEach((t) => wrapText(t, fonts.regular, BODY, RIGHT_W).forEach((l) => right.push(l)));
+    const left = [];
+    model.recipient.forEach((t) => wrapText(t, fonts.regular, BODY, contentW).forEach((l) => left.push(l)));
     const DATE_GAP = 10; // between the address and the date
+    const BLOCK_GAP = 14; // between the date and the employer's block
     const rightHeight = right.length * LEADING + (model.dateText ? (right.length > 0 ? DATE_GAP : 0) + LEADING : 0);
-    need(Math.max(left.length * LEADING, rightHeight));
+    // Both blocks stay together on one page.
+    need(rightHeight + (left.length > 0 ? BLOCK_GAP + left.length * LEADING : 0));
 
-    const top = y;
-    left.forEach((t) => line(t));
-    const leftEnd = y;
-    y = top;
     const rightEdge = MX + contentW;
     const rightLine = (t) => line(t, { x: rightEdge - fonts.regular.widthOfTextAtSize(t, BODY) });
     right.forEach(rightLine);
@@ -432,7 +428,11 @@ export function layoutLetter(model, fonts, { accent, pastel = false, watermark =
       if (right.length > 0) y += DATE_GAP;
       rightLine(model.dateText);
     }
-    y = Math.max(y, leftEnd) + 14;
+    if (left.length > 0) {
+      y += BLOCK_GAP;
+      left.forEach((t) => line(t));
+    }
+    y += 14;
   } else {
     if (model.dateText) {
       line(model.dateText);

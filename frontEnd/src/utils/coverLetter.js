@@ -342,7 +342,7 @@ const managerName = (value) => clean(value).replace(/^dear\s+/i, '').replace(/[,
  *   contacts      email, phone, town and province, websites (the Banner design shows all of these in its banner)
  *   contactsOnly  the same without the town and province (the Classic design shows these under the name)
  *   address[]     the applicant's own address as lines (street; town, province, postal code): the Classic design sets
- *                 it on the right of the page, opposite the employer on the left
+ *                 it on the right of the page with the date under it, and the employer on the left below the date
  */
 export function buildLetterModel(resumeData, letter, body) {
   const personal = resumeData?.personal || {};

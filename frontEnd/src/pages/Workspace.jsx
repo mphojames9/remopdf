@@ -65,7 +65,7 @@ const IMAGE_FORMATS = [
 // uploads the PDF to the matching server endpoint and saves the file that comes back.
 const CONVERT_TARGETS = [
   { id: "word", label: "Word", ext: ".docx", hint: "Editable document", logo: wordLogo, run: pdfToWord },
-  { id: "excel", label: "Excel", ext: ".xlsx", hint: "Spreadsheet, best for tables", logo: excelLogo, run: pdfToExcel },
+  { id: "excel", label: "Excel", ext: ".xlsx", hint: "Spreadsheet with tables and charts", logo: excelLogo, run: pdfToExcel },
   { id: "ppt", label: "PowerPoint", ext: ".pptx", hint: "Slides", logo: powerpointLogo, run: pdfToPpt },
 ];
 

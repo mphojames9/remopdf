@@ -4,6 +4,7 @@ from typing import List
 from urllib.parse import quote
 import fitz
 from fastapi.responses import StreamingResponse
+from starlette.concurrency import run_in_threadpool
 from fastapi import APIRouter, UploadFile, File, Form, HTTPException
 from PIL import Image
 import tempfile
@@ -24,6 +25,7 @@ from adobe.pdfservices.operation.pdfjobs.params.export_pdf.export_pdf_target_for
 from adobe.pdfservices.operation.pdfjobs.result.export_pdf_result import ExportPDFResult
 from adobe.pdfservices.operation.pdfjobs.result.create_pdf_result import CreatePDFResult
 from dotenv import load_dotenv
+from routers.pdf_layout_excel import analyze_pdf, pdf_to_layout_xlsx
 
 import cv2
 import numpy as np
@@ -485,63 +487,90 @@ async def convert_pdf_to_word(files: List[UploadFile] = File(...), single: bool 
 
 XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
-@router.post("/pdf-to-excel")
-async def convert_pdf_to_excel(files: List[UploadFile] = File(...), single: bool = False):
-    # Default (single=False): always a .zip of .xlsx files, exactly as before.
-    # single=True with exactly one PDF: the .xlsx itself, no zip wrapper (used by the editor).
-    if not files:
-        raise HTTPException(status_code=400, detail="No PDF files provided.")
+def _adobe_pdf_to_xlsx(file_bytes: bytes) -> bytes:
+    """Adobe's table-aware export. Blocking; raises on any failure (the caller decides what next)."""
+    credentials = ServicePrincipalCredentials(
+        client_id=os.getenv('PDF_SERVICES_CLIENT_ID'),
+        client_secret=os.getenv('PDF_SERVICES_CLIENT_SECRET')
+    )
+    pdf_services = PDFServices(credentials=credentials)
+
+    input_asset = pdf_services.upload(input_stream=file_bytes, mime_type=PDFServicesMediaType.PDF)
+    export_pdf_params = ExportPDFParams(target_format=ExportPDFTargetFormat.XLSX)
+    export_pdf_job = ExportPDFJob(input_asset=input_asset, export_pdf_params=export_pdf_params)
+    location = pdf_services.submit(export_pdf_job)
+    pdf_services_response = pdf_services.get_job_result(location, ExportPDFResult)
+
+    result_asset: CloudAsset = pdf_services_response.get_result().get_asset()
+    stream_asset: StreamAsset = pdf_services.get_content(result_asset)
+    return stream_asset.get_input_stream()
+
+
+async def _pdf_to_xlsx_bytes(filename: str, file_bytes: bytes, engine: str) -> bytes:
+    """Pick the right converter for this PDF.
+
+    Adobe is excellent on tables but flattens charts into washed-out pictures with their
+    labels scattered around as loose text. Our own converter (routers/pdf_layout_excel.py)
+    keeps tiles, text and tables as cells and each chart as one sharp picture. So:
+      auto   - PDFs with chart graphics use ours, everything else uses Adobe; if the first
+               choice fails, the other one is tried before giving up
+      layout - ours only          adobe - Adobe only
+    """
+    use_layout = engine == "layout"
+    if engine == "auto":
+        try:
+            use_layout = (await run_in_threadpool(analyze_pdf, file_bytes))["figures"] > 0
+        except Exception as e:  # unreadable/encrypted: let Adobe have a go
+            print(f"PDF to Excel: could not inspect {filename} ({e}); using Adobe")
+
+    if use_layout:
+        try:
+            xlsx_bytes, stats = await run_in_threadpool(pdf_to_layout_xlsx, file_bytes)
+            print(f"PDF to Excel: layout engine for {filename}: {stats}")
+            return xlsx_bytes
+        except Exception as layout_error:
+            print(f"Layout engine failed on {filename}: {layout_error}")
+            if engine == "layout":
+                raise HTTPException(status_code=500, detail=f"Layout conversion failed for {filename}: {layout_error}")
 
     try:
-        # Initialize Adobe Credentials — same pattern as pdf-to-word
-        credentials = ServicePrincipalCredentials(
-            client_id=os.getenv('PDF_SERVICES_CLIENT_ID'),
-            client_secret=os.getenv('PDF_SERVICES_CLIENT_SECRET')
-        )
-        pdf_services = PDFServices(credentials=credentials)
+        xlsx_bytes = await run_in_threadpool(_adobe_pdf_to_xlsx, file_bytes)
+        print(f"PDF to Excel: Adobe for {filename}")
+        return xlsx_bytes
+    except Exception as adobe_error:
+        status_code = getattr(adobe_error, "status_code", None)
+        error_code = getattr(adobe_error, "error_code", None) or getattr(adobe_error, "code", None)
+        print(f"Adobe Engine Error on {filename}: status={status_code} code={error_code} detail={adobe_error}")
+        if engine == "auto" and not use_layout:
+            # Adobe is unavailable (credentials, quota, outage...): our own converter still beats an error
+            try:
+                xlsx_bytes, stats = await run_in_threadpool(pdf_to_layout_xlsx, file_bytes)
+                print(f"PDF to Excel: layout engine used as the fallback for {filename}: {stats}")
+                return xlsx_bytes
+            except Exception as layout_error:
+                print(f"Layout engine fallback failed on {filename}: {layout_error}")
+        raise HTTPException(status_code=500, detail=f"Adobe failed to process {filename}: {adobe_error}")
 
+
+@router.post("/pdf-to-excel")
+async def convert_pdf_to_excel(files: List[UploadFile] = File(...), single: bool = False, engine: str = "auto"):
+    # Default (single=False): always a .zip of .xlsx files, exactly as before.
+    # single=True with exactly one PDF: the .xlsx itself, no zip wrapper (used by the editor).
+    # engine: "auto" (default) | "layout" | "adobe" - see _pdf_to_xlsx_bytes.
+    if not files:
+        raise HTTPException(status_code=400, detail="No PDF files provided.")
+    if engine not in ("auto", "layout", "adobe"):
+        raise HTTPException(status_code=400, detail="engine must be auto, layout or adobe.")
+
+    try:
         converted = []  # (xlsx_filename, xlsx_bytes) per uploaded PDF
 
         for file in files:
             file_bytes = await file.read()
+            xlsx_bytes = await _pdf_to_xlsx_bytes(file.filename, file_bytes, engine)
 
-            fd_xlsx, temp_xlsx_path = tempfile.mkstemp(suffix=".xlsx")
-            os.close(fd_xlsx)
-
-            try:
-                # Upload the raw bytes to Adobe
-                input_asset = pdf_services.upload(input_stream=file_bytes, mime_type=PDFServicesMediaType.PDF)
-
-                # Generate the XLSX — Adobe's actual table/layout-aware engine,
-                # instead of the old pdfplumber+pandas text dump
-                export_pdf_params = ExportPDFParams(target_format=ExportPDFTargetFormat.XLSX)
-                export_pdf_job = ExportPDFJob(input_asset=input_asset, export_pdf_params=export_pdf_params)
-                location = pdf_services.submit(export_pdf_job)
-                pdf_services_response = pdf_services.get_job_result(location, ExportPDFResult)
-
-                # Retrieve the Adobe Stream
-                result_asset: CloudAsset = pdf_services_response.get_result().get_asset()
-                stream_asset: StreamAsset = pdf_services.get_content(result_asset)
-
-                with open(temp_xlsx_path, "wb") as f:
-                    f.write(stream_asset.get_input_stream())
-
-                with open(temp_xlsx_path, "rb") as f:
-                    xlsx_bytes = f.read()
-
-                base_name = file.filename.rsplit('.', 1)[0] if '.' in file.filename else file.filename
-                xlsx_filename = f"{base_name}.xlsx"
-
-                converted.append((xlsx_filename, xlsx_bytes))
-
-            except Exception as adobe_error:
-                status_code = getattr(adobe_error, "status_code", None)
-                error_code = getattr(adobe_error, "error_code", None) or getattr(adobe_error, "code", None)
-                print(f"Adobe Engine Error on {file.filename}: status={status_code} code={error_code} detail={adobe_error}")
-                raise HTTPException(status_code=500, detail=f"Adobe failed to process {file.filename}: {adobe_error}")
-            finally:
-                if os.path.exists(temp_xlsx_path):
-                    os.remove(temp_xlsx_path)
+            base_name = file.filename.rsplit('.', 1)[0] if '.' in file.filename else file.filename
+            converted.append((f"{base_name}.xlsx", xlsx_bytes))
 
         if single and len(converted) == 1:
             xlsx_filename, xlsx_bytes = converted[0]
@@ -568,6 +597,7 @@ async def convert_pdf_to_excel(files: List[UploadFile] = File(...), single: bool
     except Exception as e:
         print(f"Excel Conversion Error: {str(e)}")
         raise HTTPException(status_code=500, detail=f"PDF to Excel conversion failed: {str(e)}")
+
 
 def _pdf_attachment_headers(filename: str) -> dict:
     """Content-Disposition for a PDF download. HTTP headers must be latin-1, so a name
