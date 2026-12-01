@@ -82,7 +82,7 @@ export default function StartScreen({
     >
       <div className="grid min-h-full lg:grid-cols-[1.15fr_1fr]">
         {/* ====================================================== brand panel */}
-        <section className="relative flex flex-col overflow-hidden bg-slate-950 px-6 pb-0 pt-8 text-white sm:px-10 lg:px-14 lg:pt-10">
+        <section className="relative flex flex-col overflow-hidden bg-slate-950 px-6 pb-0 pt-6 text-white sm:px-10 sm:pt-8 lg:px-14 lg:pt-12">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 [background-image:linear-gradient(to_right,rgba(255,255,255,0.045)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.045)_1px,transparent_1px)] [background-size:44px_44px] [mask-image:radial-gradient(ellipse_80%_70%_at_30%_30%,black,transparent)]"
@@ -93,23 +93,25 @@ export default function StartScreen({
             className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-[radial-gradient(ellipse_60%_60%_at_55%_85%,rgba(239,68,68,0.15),transparent)]"
           />
 
-          <div className="relative flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl bg-white shadow-lg shadow-black/30">
-            <img src={logo} alt="RemoPDF" className="h-full w-full object-contain p-1.5" draggable={false} />
-          </div>
-
-          <h1 className="relative mt-8 text-5xl font-semibold leading-[1.02] tracking-tight sm:text-6xl lg:mt-11 xl:text-[64px] 2xl:text-[80px]">
-            <span className="text-white/45">Welcome to</span>
-            <br />
-            Remo<span className="text-red-500">PDF</span>
+          <h1 className="relative lg:mt-8">
+            <span className="hidden text-5xl font-semibold leading-[1.02] tracking-tight text-white/45 lg:block xl:text-[64px] 2xl:text-[80px]">
+              Welcome to
+            </span>
+            <img
+              src={logo}
+              alt="RemoPDF"
+              draggable={false}
+              className="-ml-2 -my-3 h-[72px] w-auto select-none sm:-my-4 sm:h-24 lg:-my-6 lg:-ml-1 lg:h-[116px] xl:-my-7 xl:h-[132px] 2xl:-my-9 2xl:h-40"
+            />
           </h1>
-          <p className="relative mt-4 max-w-md text-base leading-relaxed text-slate-400 lg:text-lg 2xl:max-w-lg 2xl:text-xl">
+          <p className="relative mt-4 hidden max-w-md text-base leading-relaxed text-slate-400 lg:block lg:text-lg 2xl:max-w-lg 2xl:text-xl">
             Edit text, sign, add images, and manage every page — all in one place.
           </p>
 
           <div className="relative mt-5 hidden min-h-[270px] flex-1 sm:block">
             <EditorShowcase />
           </div>
-          <div className="h-8 sm:hidden" />
+          <div className="h-4 sm:hidden" />
         </section>
 
         {/* ===================================================== actions panel */}

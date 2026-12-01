@@ -6,7 +6,6 @@ import { PDFDocument as DecryptingPDFDocument } from "@cantoo/pdf-lib";
 import * as pdfjsLib from "pdfjs-dist";
 import "pdfjs-dist/build/pdf.worker.mjs";
 import { Link } from 'react-router-dom';
-import image1 from '../assets/remopdf.webp';
 import navLogo from '../assets/logo.webp';
 import wordLogo from "../assets/office/word.svg";
 import excelLogo from "../assets/office/excel.svg";
@@ -5512,7 +5511,7 @@ export default function PdfFillerApp() {
 
       {!pdfDoc ? (
         <StartScreen
-          logo={image1}
+          logo={navLogo}
           officeSources={OFFICE_SOURCES}
           isOpening={isOpening}
           isUnlocking={isUnlocking}
