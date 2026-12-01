@@ -11,6 +11,7 @@ import navLogo from '../assets/logo.webp';
 import wordLogo from "../assets/office/word.svg";
 import excelLogo from "../assets/office/excel.svg";
 import powerpointLogo from "../assets/office/powerpoint.svg";
+import StartScreen, { classifyDroppedFiles } from "../components/StartScreen";
 import { addPasswordToPdf, pdfToImages, pdfToWord, pdfToExcel, pdfToPpt, convertOfficeToPdf } from "../api/client"; // adjust the path if client.js lives elsewhere
 
 
@@ -2429,7 +2430,12 @@ export default function PdfFillerApp() {
   const handleOfficeFile = async (e) => {
     const file = (e.target.files || [])[0];
     e.target.value = ""; // so choosing the same file again still counts as a change
-    if (!file) return;
+    if (file) await importOfficeFile(file);
+  };
+
+  // Converts one Word / Excel / PowerPoint file and opens the PDF. Used by the file
+  // dialog above and by files dropped on the start screen.
+  const importOfficeFile = async (file) => {
     const lower = file.name.toLowerCase();
     const src = OFFICE_SOURCES.find((x) => x.exts.some((ext) => lower.endsWith(ext)));
     if (!src) {
@@ -2460,6 +2466,22 @@ export default function PdfFillerApp() {
     }
     const opened = await openPdfFiles([pdfFile]);
     if (opened) setNotice(`Converted ${file.name} to PDF. Edit it here, or press Download to save it.`);
+  };
+
+  // Files dropped on the start screen: PDFs open (several are combined), a single
+  // Word / Excel / PowerPoint file is converted and opened.
+  const handleStartDrop = async (files) => {
+    if (isOpening || isUnlocking || officeConverting) return;
+    const { pdfs, office } = classifyDroppedFiles(files, OFFICE_SOURCES);
+    if (pdfs.length) {
+      await openPdfFiles(pdfs);
+    } else if (office.length === 1) {
+      await importOfficeFile(office[0]);
+    } else if (office.length > 1) {
+      setError("Drop one Word, Excel or PowerPoint file at a time.");
+    } else {
+      setError("Drop a PDF, or a Word, Excel or PowerPoint file.");
+    }
   };
 
   // --- Unlock a protected PDF ------------------------------------------------
@@ -5489,77 +5511,17 @@ export default function PdfFillerApp() {
       )}
 
       {!pdfDoc ? (
-        <div className="flex-1 flex items-center justify-center p-6 bg-neutral-50">
-          <div className="text-center max-w-sm w-full">
-            <div className="w-20 h-20 rounded-2xl bg-white border border-neutral-200 flex items-center justify-center mx-auto mb-6 overflow-hidden">
-              <img src={image1} alt="RemoPDF" className="w-full h-full object-contain p-3" />
-            </div>
-
-            <h2 className="text-xl font-bold text-neutral-900 mb-2">Welcome to RemoPDF</h2>
-            <p className="text-neutral-500 mb-6 text-sm leading-relaxed">
-              Edit text, sign, add images, and manage every page — all in one place.
-            </p>
-
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              disabled={isOpening}
-              className="w-full px-5 py-3.5 rounded-xl bg-black text-white text-sm font-semibold tracking-wide border border-black hover:bg-neutral-800 active:scale-[0.98] transition-transform disabled:opacity-60"
-            >
-              {isOpening ? "Opening…" : "Choose a PDF"}
-            </button>
-            <p className="mt-2 text-[11px] text-neutral-400">Select more than one to combine them into a single document.</p>
-
-            <button
-              onClick={() => unlockInputRef.current?.click()}
-              disabled={isOpening || isUnlocking}
-              className="mt-5 w-full px-5 py-3 rounded-xl bg-white text-neutral-900 text-sm font-semibold tracking-wide border border-neutral-300 hover:border-black active:scale-[0.98] transition disabled:opacity-60 flex items-center justify-center gap-2"
-            >
-              <LockIcon />
-              {isUnlocking ? "Unlocking…" : "Unlock a PDF"}
-            </button>
-            <p className="mt-2 text-[11px] text-neutral-400">Remove a PDF's password and save a copy that opens without one.</p>
-
-            <p className="mt-7 text-xs font-medium uppercase tracking-wide text-neutral-400">Convert to PDF</p>
-            <div className="mt-2 grid grid-cols-3 gap-2">
-              {OFFICE_SOURCES.map((src) => (
-                <button
-                  key={src.id}
-                  type="button"
-                  onClick={() => startOfficeImport(src.id)}
-                  disabled={isOpening || isUnlocking || !!officeConverting}
-                  className="flex flex-col items-center gap-1.5 rounded-xl border border-neutral-300 bg-white px-2 py-3 hover:border-black active:scale-[0.98] transition disabled:opacity-60 touch-manipulation"
-                >
-                  <img src={src.logo} alt="" width={36} height={36} draggable={false} className="h-9 w-9 select-none" />
-                  <span className="text-xs font-semibold text-neutral-900">
-                    {officeConverting === src.id ? "Converting…" : src.label}
-                  </span>
-                </button>
-              ))}
-            </div>
-            <p className="mt-2 text-[11px] text-neutral-400">Pick a Word, Excel or PowerPoint file. It's converted to PDF and opened here.</p>
-
-            <div className="mt-8 flex items-center justify-center gap-6">
-              <div className="flex flex-col items-center gap-1.5">
-                <div className="w-9 h-9 rounded-lg border border-neutral-200 bg-white flex items-center justify-center text-neutral-700">
-                  <EditTextIcon />
-                </div>
-                <span className="text-[11px] text-neutral-500">Edit</span>
-              </div>
-              <div className="flex flex-col items-center gap-1.5">
-                <div className="w-9 h-9 rounded-lg border border-neutral-200 bg-white flex items-center justify-center text-neutral-700">
-                  <SignatureIcon />
-                </div>
-                <span className="text-[11px] text-neutral-500">Sign</span>
-              </div>
-              <div className="flex flex-col items-center gap-1.5">
-                <div className="w-9 h-9 rounded-lg border border-neutral-200 bg-white flex items-center justify-center text-neutral-700">
-                  <ImageToolIcon />
-                </div>
-                <span className="text-[11px] text-neutral-500">Add image</span>
-              </div>
-            </div>
-          </div>
-        </div>
+        <StartScreen
+          logo={image1}
+          officeSources={OFFICE_SOURCES}
+          isOpening={isOpening}
+          isUnlocking={isUnlocking}
+          officeConverting={officeConverting}
+          onChoosePdf={() => fileInputRef.current?.click()}
+          onUnlock={() => unlockInputRef.current?.click()}
+          onOffice={startOfficeImport}
+          onDropFiles={handleStartDrop}
+        />
       ) : (
         <div className="flex-1 flex overflow-hidden">
           {/* Desktop pages rail */}
