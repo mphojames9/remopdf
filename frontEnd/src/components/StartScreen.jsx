@@ -82,7 +82,7 @@ export default function StartScreen({
     >
       <div className="grid min-h-full lg:grid-cols-[1.15fr_1fr]">
         {/* ====================================================== brand panel */}
-        <section className="relative flex flex-col overflow-hidden bg-slate-950 px-6 pb-0 pt-6 text-white sm:px-10 sm:pt-8 lg:px-14 lg:pt-12">
+        <section className="relative hidden flex-col overflow-hidden bg-slate-950 px-10 pb-0 pt-8 text-white sm:flex lg:px-14 lg:pt-12">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 [background-image:linear-gradient(to_right,rgba(255,255,255,0.045)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.045)_1px,transparent_1px)] [background-size:44px_44px] [mask-image:radial-gradient(ellipse_80%_70%_at_30%_30%,black,transparent)]"
@@ -101,21 +101,20 @@ export default function StartScreen({
               src={logo}
               alt="RemoPDF"
               draggable={false}
-              className="-ml-2 -my-3 h-[72px] w-auto select-none sm:-my-4 sm:h-24 lg:-my-6 lg:-ml-1 lg:h-[116px] xl:-my-7 xl:h-[132px] 2xl:-my-9 2xl:h-40"
+              className="-my-4 -ml-2 h-24 w-auto select-none lg:-my-6 lg:-ml-1 lg:h-[116px] xl:-my-7 xl:h-[132px] 2xl:-my-9 2xl:h-40"
             />
           </h1>
           <p className="relative mt-4 hidden max-w-md text-base leading-relaxed text-slate-400 lg:block lg:text-lg 2xl:max-w-lg 2xl:text-xl">
             Edit text, sign, add images, and manage every page — all in one place.
           </p>
 
-          <div className="relative mt-5 hidden min-h-[270px] flex-1 sm:block">
+          <div className="relative mt-5 min-h-[270px] flex-1">
             <EditorShowcase />
           </div>
-          <div className="h-4 sm:hidden" />
         </section>
 
         {/* ===================================================== actions panel */}
-        <section className="flex flex-col justify-center px-6 py-10 sm:px-10 lg:px-14">
+        <section className="flex flex-col justify-start px-6 py-8 sm:justify-center sm:px-10 sm:py-10 lg:px-14">
           <div className="mx-auto w-full max-w-md 2xl:max-w-xl">
             <p className="text-xs font-medium uppercase tracking-[0.18em] text-neutral-400">Get started</p>
             <h2 className="mt-2 text-2xl font-semibold tracking-tight text-neutral-950 2xl:text-3xl">Open a document</h2>
@@ -139,7 +138,7 @@ export default function StartScreen({
             <p className="mt-3 text-sm leading-snug text-neutral-500">
               Select more than one to combine them into a single document.
             </p>
-            <p className="mt-1.5 flex items-center gap-1.5 text-sm text-neutral-400">
+            <p className="mt-1.5 hidden items-center gap-1.5 text-sm text-neutral-400 sm:flex">
               <DropIcon /> Or drop files anywhere on this page.
             </p>
 

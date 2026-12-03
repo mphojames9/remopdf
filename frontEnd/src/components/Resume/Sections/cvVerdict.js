@@ -10,6 +10,7 @@
       fixes:    [finding],    "What to fix, in order of impact" (high impact first)
       cleanups: [finding],    "Small clean-ups"
       missing:  [string],
+      country,      { code, label, source: 'chosen' | 'job' | 'cv' | 'none', assumed }: the country the advice was judged for, and why
     }
 
     finding = {
@@ -20,7 +21,10 @@
       examples?: [{ line, ask }]   the person's own lines that show the problem, each with a question
     }
 
-    options = { now?: Date, ignore?: string[] }   findings whose id is in `ignore` are left out and do not cost points
+    options = { now?: Date, ignore?: string[], country?: string }
+      ignore    findings whose id is in this list are left out and do not cost points
+      country   a code from COUNTRY_CHOICES ("ZA", "GB", ... or "OTHER"): the country of the job, when the person says so. Without it
+                the country is read from the job they saved (its address and advert), and failing that guessed from where they live.
 
   It sits next to resumeDoctor.js (data that is broken: a note imported as a job, a mistyped email) and resumeReview.js (the CV
   against one advert). This one needs no advert: it judges the CV on its own, and it works while the person is still writing,
@@ -184,12 +188,127 @@ const educationOf = (data) =>
 
 const skillsOf = (data) => asList(data.skills).map((s) => text(isObj(s) ? s.text : s)).filter(Boolean);
 
-const SA_PROVINCES = /\b(gauteng|western cape|kwazulu[- ]?natal|eastern cape|free state|limpopo|mpumalanga|north west|northern cape)\b/i;
-const isSouthAfrica = (data) => {
+/* ------------------------------ which country is the job in? ------------------------------ */
+
+/*
+  What a CV is expected to hold differs from country to country, and so does the advice: an NQF level and a matric
+  certificate only mean something in South Africa; a date of birth is normal on a German or Indian CV and unwelcome on an
+  American or British one. So the review first works out which country the JOB is in, and only then says anything that
+  depends on it. Where it cannot tell, it says less and says why. It trusts, in this order:
+
+    1. the person's own choice (options.country),
+    2. the job they are applying for (the address, requirements and duties saved from the advert),
+    3. where the person lives, as a guess only (their address and phone number): the advice then says it is a guess.
+
+  Per country:  dob       'expected'  common on a CV there: nothing is said
+                          'optional'  fine either way: a gentle note
+                          'avoid'     not expected there: it is suggested to leave it out
+                personal  'avoid'     gender and marital status are not needed
+                          'ignore'    normal there: nothing is said
+                levels    true when a qualification level (NQF) and a school-leaving certificate (matric) are asked for
+*/
+const COUNTRIES = {
+  ZA: {
+    label: 'South Africa', in: 'South Africa', dob: 'optional', personal: 'avoid', levels: true,
+    phone: /^\+?27\d{8,9}$|^0[1-8]\d{8}$/,
+    where: /\b(south africa|south african|gauteng|johannesburg|joburg|sandton|pretoria|tshwane|centurion|midrand|soshanguve|soweto|ekurhuleni|boksburg|germiston|benoni|randburg|roodepoort|cape town|western cape|stellenbosch|paarl|durban|kwazulu[- ]?natal|pietermaritzburg|eastern cape|gqeberha|port elizabeth|east london|bloemfontein|free state|limpopo|polokwane|mpumalanga|mbombela|nelspruit|north west|rustenburg|northern cape|kimberley)\b|\bZAR\b|\bR\s?\d{1,3}[ ,]\d{3}\b/i,
+    // Words only a South African advert uses.
+    only: /\b(nqf|matric|national senior certificate|b-?bbee|seta)\b/i,
+  },
+  GB: {
+    label: 'United Kingdom', in: 'the United Kingdom', dob: 'avoid', personal: 'avoid', levels: false,
+    phone: /^\+?44\d{9,10}$|^0[1-37]\d{9}$/,
+    where: /\b(united kingdom|great britain|england|scotland|wales|northern ireland|london|manchester|birmingham|leeds|glasgow|edinburgh|bristol|liverpool|sheffield|cardiff|belfast|nottingham|newcastle|leicester|aberdeen)\b|\bUK\b|£|\bGBP\b/i,
+    only: /\b(right to work in the uk|dbs check|a-?levels?|gcses?)\b/i,
+  },
+  IE: {
+    label: 'Ireland', in: 'Ireland', dob: 'avoid', personal: 'avoid', levels: false,
+    phone: /^\+?353\d{7,9}$/,
+    where: /\b(ireland|republic of ireland|dublin|cork|galway|limerick|waterford)\b/i,
+  },
+  US: {
+    label: 'United States', in: 'the United States', dob: 'avoid', personal: 'avoid', levels: false,
+    phone: /^\+?1[2-9]\d{9}$/,
+    where: /\b(united states|usa|u\.s\.a?\.?|new york|los angeles|san francisco|chicago|houston|austin|seattle|boston|atlanta|dallas|denver|miami|california|texas|florida|washington dc|virginia|massachusetts|illinois|ohio|colorado|arizona|north carolina)\b|\bUSD\b/i,
+    only: /\b(authori[sz]ed to work in the (?:us|united states)|eeo|equal opportunity employer|w-?2)\b/i,
+  },
+  CA: {
+    label: 'Canada', in: 'Canada', dob: 'avoid', personal: 'avoid', levels: false,
+    phone: /^\+?1(?:204|226|236|249|250|263|289|306|343|365|367|403|416|418|431|437|438|450|506|514|519|548|579|581|587|604|613|639|647|672|705|709|778|780|807|819|825|867|873|902|905)\d{7}$/,
+    where: /\b(canada|canadian|ontario|toronto|vancouver|british columbia|alberta|calgary|edmonton|montreal|quebec|ottawa|manitoba|winnipeg|saskatchewan|nova scotia)\b|\bCAD\b/i,
+  },
+  AU: {
+    label: 'Australia', in: 'Australia', dob: 'avoid', personal: 'avoid', levels: false,
+    phone: /^\+?61\d{9}$/,
+    where: /\b(australia|australian|sydney|melbourne|brisbane|perth|adelaide|canberra|queensland|new south wales|nsw|tasmania|gold coast)\b|\bAUD\b/i,
+  },
+  NZ: {
+    label: 'New Zealand', in: 'New Zealand', dob: 'avoid', personal: 'avoid', levels: false,
+    phone: /^\+?64\d{8,9}$/,
+    where: /\b(new zealand|auckland|wellington|christchurch|hamilton nz|dunedin)\b|\bNZD\b/i,
+  },
+  DE: {
+    label: 'Germany', in: 'Germany', dob: 'expected', personal: 'ignore', levels: false,
+    phone: /^\+?49\d{9,12}$/,
+    where: /\b(germany|deutschland|berlin|munich|münchen|hamburg|frankfurt|köln|cologne|stuttgart|düsseldorf|leipzig|dresden)\b/i,
+  },
+  AE: {
+    label: 'United Arab Emirates', in: 'the United Arab Emirates', dob: 'expected', personal: 'ignore', levels: false,
+    phone: /^\+?971\d{8,9}$/,
+    where: /\b(united arab emirates|uae|dubai|abu dhabi|sharjah|ajman)\b|\bAED\b/i,
+  },
+  IN: {
+    label: 'India', in: 'India', dob: 'expected', personal: 'ignore', levels: false,
+    phone: /^\+?91\d{10}$/,
+    where: /\b(india|bengaluru|bangalore|mumbai|delhi|new delhi|hyderabad|chennai|pune|kolkata|gurgaon|gurugram|noida)\b|\bINR\b/i,
+  },
+};
+// Country not in the list, or the person does not want to say: nothing country-specific is claimed.
+const OTHER = { label: 'Another country', in: 'your target country', dob: 'optional', personal: 'avoid', levels: false };
+
+export const COUNTRY_CHOICES = [...Object.entries(COUNTRIES).map(([code, c]) => ({ code, name: c.label })), { code: 'OTHER', name: OTHER.label }];
+
+const matches = (re, str) => (re ? (str.match(new RegExp(re.source, re.flags.replace('g', '') + 'g')) || []).length : 0);
+
+// The single country a piece of text points to most, or '' when it points nowhere or to two countries equally.
+function countryIn(str) {
+  const scores = Object.entries(COUNTRIES)
+    .map(([code, c]) => [code, matches(c.where, str) + 3 * matches(c.only, str)])
+    .filter(([, n]) => n > 0)
+    .sort((a, b) => b[1] - a[1]);
+  if (scores.length === 0) return '';
+  return scores.length > 1 && scores[0][1] === scores[1][1] ? '' : scores[0][0];
+}
+
+const targetOf = (data) => (isObj(data.jobTarget) && !data.jobTarget.skipped && (text(data.jobTarget.title) || text(data.jobTarget.address)) ? data.jobTarget : null);
+const adText = (t) => [t.address, t.title, t.company, ...asList(t.requirements), ...asList(t.duties)].map(text).join(' \n ');
+
+// -> { code, label, source: 'chosen' | 'job' | 'cv' | 'none', assumed }   assumed: true when it is only a guess from where the person lives
+function resolveCountry(data, chosen) {
+  const known = (code) => (code === 'OTHER' ? { code: 'OTHER', ...OTHER } : COUNTRIES[code] ? { code, ...COUNTRIES[code] } : null);
+  const give = (code, source) => {
+    const c = known(code);
+    return { code, label: c.label, in: c.in, source, assumed: source === 'cv' };
+  };
+  if (typeof chosen === 'string' && known(chosen.toUpperCase())) return give(chosen.toUpperCase(), 'chosen');
+
+  const target = targetOf(data);
+  if (target) {
+    const fromAddress = countryIn(text(target.address));
+    const code = fromAddress || countryIn(adText(target));
+    if (code) return give(code, 'job');
+  }
+
   const p = isObj(data.personal) ? data.personal : {};
   const phone = String(p.phone || '').replace(/[\s()-]/g, '');
-  return /^\+?27\d{8,9}$/.test(phone) || /^0[1-8]\d{8}$/.test(phone) || SA_PROVINCES.test(text(p.province)) || /south africa/i.test(`${text(p.province)} ${text(p.city)} ${text(p.streetAddress)}`);
-};
+  const byPhone = Object.entries(COUNTRIES).filter(([, c]) => c.phone && c.phone.test(phone)).map(([code]) => code);
+  const byAddress = countryIn([p.city, p.province, p.streetAddress, p.postalCode].map(text).join(' \n '));
+  const code = byAddress || (byPhone.length === 1 ? byPhone[0] : '');
+  if (code) return give(code, 'cv');
+  return { code: '', label: OTHER.label, in: OTHER.in, source: 'none', assumed: false };
+}
+
+const profileOf = (country) => COUNTRIES[country.code] || OTHER;
 
 /* ------------------------------ the findings ------------------------------ */
 
@@ -438,47 +557,91 @@ function voiceFinding(data) {
   );
 }
 
-// 7. Personal details nobody needs.
-function personalFindings(data, southAfrica) {
+// 7. Personal details nobody needs, judged by what is normal in the country of the job.
+function personalFindings(data, country) {
   const p = isObj(data.personal) ? data.personal : {};
+  const profile = profileOf(country);
   const out = [];
-  if (text(p.gender)) {
-    out.push(finding('gender', 'low', 70, STEP.heading, 'Gender is not needed', 'Your personal details list your gender. Employers do not need it on a CV, and leaving it out keeps the focus on your work.', 'Clear the Gender field under Personal details.'));
-  }
-  if (text(p.maritalStatus)) {
-    out.push(finding('marital', 'low', 71, STEP.heading, 'Marital status is not needed', 'Your personal details list your marital status. It plays no part in whether you can do the job.', 'Clear the Marital status field under Personal details.'));
-  }
-  if (text(p.dateOfBirth)) {
+  const general = country.code === '' || country.code === 'OTHER';
+  if (text(p.gender) && profile.personal !== 'ignore') {
     out.push(
       finding(
-        'dob',
+        'gender',
         'low',
-        72,
+        70,
         STEP.heading,
-        'Your age is optional',
-        `Your date of birth is on the CV. ${southAfrica ? 'It is common on South African CVs, but it is not required.' : 'Many CVs leave it out.'} It is your call.`,
-        'Keep it if you want to. If you would rather not, clear the Date of birth field under Personal details.'
+        'Gender is not needed',
+        `Your personal details list your gender. ${general ? 'In most countries employers' : 'Employers'} do not need it on a CV, and leaving it out keeps the focus on your work.`,
+        'Clear the Gender field under Personal details.'
       )
     );
+  }
+  if (text(p.maritalStatus) && profile.personal !== 'ignore') {
+    out.push(
+      finding(
+        'marital',
+        'low',
+        71,
+        STEP.heading,
+        'Marital status is not needed',
+        `Your personal details list your marital status. It plays no part in whether you can do the job${general ? ', and most countries do not expect it' : ''}.`,
+        'Clear the Marital status field under Personal details.'
+      )
+    );
+  }
+  if (text(p.dateOfBirth) && profile.dob !== 'expected') {
+    if (profile.dob === 'avoid') {
+      out.push(
+        finding(
+          'dob',
+          'low',
+          72,
+          STEP.heading,
+          'Leave out your date of birth',
+          `Your date of birth is on the CV. It is not expected on a CV in ${country.in}, and leaving it out keeps the focus on your work.`,
+          'Clear the Date of birth field under Personal details.'
+        )
+      );
+    } else {
+      out.push(
+        finding(
+          'dob',
+          'low',
+          72,
+          STEP.heading,
+          'Your age is optional',
+          country.code === 'ZA'
+            ? 'Your date of birth is on the CV. It is common on South African CVs, but it is not required. It is your call.'
+            : 'Your date of birth is on the CV. Whether employers expect it depends on the country, so check what is normal where you apply. It is your call.',
+          country.code === 'ZA'
+            ? 'Keep it if you want to. If you would rather not, clear the Date of birth field under Personal details.'
+            : 'Keep it if it is normal where you apply. Otherwise clear the Date of birth field under Personal details.'
+        )
+      );
+    }
   }
   return out;
 }
 
-// 8. Things employers in South Africa expect to see.
+// 8. Things employers in South Africa expect to see. Only for a job in South Africa: elsewhere a matric or an NQF level means nothing.
 const SCHOOL_LEVEL = /\b(matric|national senior certificate|nsc|grade\s*12|senior certificate|high school|secondary school|hoerskool|hoërskool)\b/i;
 const POST_SCHOOL = /\b(diploma|degree|bachelor|honou?rs|masters?|master['’]s|phd|doctorate|higher certificate|advanced certificate|national certificate|btech|b\.?\s?tech|ndip|n\.?\s?dip)\b/i;
-function southAfricaFindings(data, education) {
-  if (!isSouthAfrica(data) || education.length === 0) return [];
+function southAfricaFindings(data, education, country) {
+  if (country.code !== 'ZA' || education.length === 0) return [];
+  const target = targetOf(data);
+  const ad = target ? adText(target) : '';
+  // From a guess about where the person lives, these are shown small and say so; from the job or their own choice, plainly.
+  const guess = country.assumed ? ' This assumes the job is in South Africa, judged from your address. If it is not, pick the country at the top of the review and this goes away.' : '';
   const out = [];
   if (!education.some((e) => SCHOOL_LEVEL.test(e.text))) {
     out.push(
       finding(
         'matric',
-        'medium',
+        country.assumed ? 'low' : 'medium',
         40,
         STEP.education,
         'Add your matric',
-        'Your CV lists no school-level qualification. Many South African employers look for the National Senior Certificate (matric), even when you hold a diploma or a degree.',
+        `Your CV lists no school-level qualification. Many South African employers look for the National Senior Certificate (matric), even when you hold a diploma or a degree.${/\b(matric|national senior certificate|grade\s*12)\b/i.test(ad) ? ' Your target job mentions it.' : ''}${guess}`,
         'If you have it, add it under Education with the year. Write each qualification name exactly as it appears on your certificate.'
       )
     );
@@ -486,14 +649,15 @@ function southAfricaFindings(data, education) {
   const nqfText = [...education.map((e) => e.text), ...asList(data.certificates?.items).map((c) => `${text(c?.name)} ${text(c?.issuer)}`)].join(' ');
   const qualification = education.find((e) => POST_SCHOOL.test(`${e.degree} ${e.field}`));
   if (qualification && !/\bnqf\b/i.test(nqfText)) {
+    const asked = /\bnqf\b/i.test(ad);
     out.push(
       finding(
         'nqf',
-        'low',
-        65,
+        asked && !country.assumed ? 'medium' : 'low',
+        asked && !country.assumed ? 41 : 65,
         STEP.education,
         'State the NQF level',
-        `${quote(clip(qualification.name, 70))} has no NQF level next to it, and some employers filter on it.`,
+        `${quote(clip(qualification.name, 70))} has no NQF level next to it. ${asked ? 'Your target job asks for one.' : 'Some South African employers filter on it.'}${guess}`,
         'If you know the NQF level, add it to the qualification line. If you are not sure, check your certificate or the institution.'
       )
     );
@@ -625,7 +789,7 @@ export function reviewCv(resumeData, options = {}) {
   const projects = projectsOf(data);
   const education = educationOf(data);
   const skills = skillsOf(data);
-  const southAfrica = isSouthAfrica(data);
+  const country = resolveCountry(data, options.country);
   const p = isObj(data.personal) ? data.personal : {};
 
   // Enough written to judge? At least two of: a job with what was done, a qualification, a few skills, a summary.
@@ -646,7 +810,7 @@ export function reviewCv(resumeData, options = {}) {
   const role = text(p.profession) || (jobs.find((j) => j.title) || {}).title || '';
   const note = 'This review judges the content, not how the CV looks.';
   if (!ready) {
-    return { ready: false, score: null, headline: 'Too early to score this CV.', note, works: [], fixes: [], cleanups: [], missing };
+    return { ready: false, score: null, headline: 'Too early to score this CV.', note, country, works: [], fixes: [], cleanups: [], missing };
   }
 
   const found = [];
@@ -656,7 +820,7 @@ export function reviewCv(resumeData, options = {}) {
   const traction = tractionFinding(jobs, projects);
   [timeline, evidence, traction, duplicate && duplicate.finding].forEach((f) => f && found.push(f));
   [undatedProjectsFinding(projects, Boolean(timeline)), tailorFinding(data, jobs), voiceFinding(data), repeatedFinding(data, jobs, projects, duplicate)].forEach((f) => f && found.push(f));
-  found.push(...southAfricaFindings(data, education), ...personalFindings(data, southAfrica), ...basicsFindings(data, jobs, education, skills));
+  found.push(...southAfricaFindings(data, education, country), ...personalFindings(data, country), ...basicsFindings(data, jobs, education, skills));
   if (!evidence) {
     const progression = progressionFinding(jobs);
     if (progression) found.push(progression);
@@ -684,6 +848,7 @@ export function reviewCv(resumeData, options = {}) {
     score,
     headline: `Verdict: ${quality} CV${role ? ` for ${inSentence(role)} roles` : ''}, roughly ${score}/10.`,
     note,
+    country,
     works: worksOf(data, jobs, projects, education, skills, timelineOk),
     fixes: fixes.slice(0, 8),
     cleanups: cleanups.slice(0, 8),

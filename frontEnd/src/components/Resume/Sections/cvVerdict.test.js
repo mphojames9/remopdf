@@ -1,7 +1,7 @@
 // Run with:  node --test cvVerdict.test.js   (from this folder; needs nothing installed)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reviewCv } from './cvVerdict.js';
+import { COUNTRY_CHOICES, reviewCv } from './cvVerdict.js';
 
 const NOW = new Date(2026, 10, 29); // 29 Nov 2026
 let n = 0;
@@ -116,15 +116,19 @@ test('undated projects: PrimeStay and One Stop, not the dated RemoPDF', () => {
   assert.match(f.body, /cannot see whether it fills the gap in your timeline/);
 });
 
-test('South Africa: matric and the NQF level are asked for, as “if you have it”', () => {
+test('no job saved, South African address: the country is only a guess, so matric and NQF are small and say so', () => {
   const r = review(sampleCv());
+  assert.deepEqual({ code: r.country.code, source: r.country.source, assumed: r.country.assumed }, { code: 'ZA', source: 'cv', assumed: true });
   const matric = byId(r, 'matric');
-  assert.equal(matric.impact, 'medium');
+  assert.equal(matric.impact, 'low');
   assert.match(matric.body, /National Senior Certificate \(matric\)/);
+  assert.match(matric.body, /This assumes the job is in South Africa, judged from your address\. If it is not, pick the country at the top/);
   assert.match(matric.fix, /^If you have it, add it under Education/);
   assert.match(matric.fix, /exactly as it appears on your certificate/);
   const nqf = byId(r, 'nqf');
+  assert.equal(nqf.impact, 'low');
   assert.match(nqf.body, /“Diploma in Management” has no NQF level/);
+  assert.match(nqf.body, /This assumes the job is in South Africa/);
   assert.match(nqf.fix, /^If you know the NQF level/);
 });
 
@@ -271,15 +275,133 @@ test('voice: only the mix is flagged, not a summary in one voice', () => {
   assert.ok(ids(review(dataWith({ summary: 'Brings careful analysis to every report. My reports are checked twice before they go out.' }))).includes('voice'));
 });
 
-test('outside South Africa there is no matric or NQF, and the age note is general', () => {
+test('a UK address and no job saved: no matric or NQF, and the date of birth is suggested out', () => {
   const uk = dataWith({ personal: { email: 'a@gmail.com', phone: '+447911123456', profession: 'Analyst', city: 'Leeds', dateOfBirth: '1990-01-01' }, experiences: twoJobs('06/2020', '07/2020').experiences, education: [edu('BSc', 'Leeds', '2017', 'Maths')] });
   const r = review(uk);
+  assert.equal(r.country.code, 'GB');
   assert.ok(!ids(r).includes('matric') && !ids(r).includes('nqf'));
-  assert.match(byId(r, 'dob').body, /Many CVs leave it out/);
+  const dob = byId(r, 'dob');
+  assert.equal(dob.title, 'Leave out your date of birth');
+  assert.match(dob.body, /not expected on a CV in the United Kingdom/);
 });
 
 test('a CV with no developer role gets no developer hints', () => {
   assert.ok(!ids(review(sampleCv({ personal: { ...sampleCv().personal, profession: 'Operations manager' }, experiences: [job('Senior Manager', 'Beekman', '02/2014', 'now', 'Led the fabrication department and ran the audits'), job('Plant lead', 'Beekman', '01/2010', '01/2014', 'Scheduled the production runs')], projects: { enabled: false, items: [] } }))).includes('tailor'));
+});
+
+/* ------------------------------ which country is the job in? ------------------------------ */
+
+const target = (over = {}) => ({ title: 'Production manager', company: 'Acme', address: '', requirements: [], duties: [], keywords: [], ...over });
+const withJob = (jobTarget, cv = sampleCv()) => ({ ...cv, jobTarget });
+
+test('the job decides, not where the person lives: a South African CV applying in London gets no NQF, no matric', () => {
+  const r = review(withJob(target({ address: '12 Fleet Street, London' })));
+  assert.deepEqual({ code: r.country.code, source: r.country.source, assumed: r.country.assumed }, { code: 'GB', source: 'job', assumed: false });
+  assert.ok(!ids(r).includes('nqf') && !ids(r).includes('matric'), ids(r).join(', '));
+  // and the date of birth follows the UK, not South Africa
+  assert.equal(byId(r, 'dob').title, 'Leave out your date of birth');
+  assert.match(byId(r, 'dob').body, /United Kingdom/);
+  assert.doesNotMatch(JSON.stringify(r), /South Africa/);
+});
+
+test('a South African job: matric and NQF are plain statements, not guesses, and matric is a real fix', () => {
+  const r = review(withJob(target({ address: '45 Rivonia Road, Sandton, Gauteng' })));
+  assert.equal(r.country.source, 'job');
+  assert.equal(r.country.assumed, false);
+  assert.equal(byId(r, 'matric').impact, 'medium');
+  assert.doesNotMatch(byId(r, 'matric').body, /This assumes/);
+  assert.doesNotMatch(byId(r, 'nqf').body, /This assumes/);
+  assert.match(byId(r, 'dob').body, /common on South African CVs/);
+});
+
+test('a South African advert that asks for an NQF level or a matric says so, and then it matters more', () => {
+  const r = review(withJob(target({ address: 'Pretoria', requirements: ['A diploma at NQF level 6', 'Matric with maths'] })));
+  const nqf = byId(r, 'nqf');
+  assert.equal(nqf.impact, 'medium');
+  assert.match(nqf.body, /Your target job asks for one\./);
+  assert.match(byId(r, 'matric').body, /Your target job mentions it\./);
+  assert.ok(r.fixes.some((f) => f.id === 'nqf'));
+});
+
+test('the advert alone can say where the job is, when its address is empty', () => {
+  assert.equal(review(withJob(target({ address: '', requirements: ['Based in Dubai, 5 years experience'], duties: [] }))).country.code, 'AE');
+  assert.equal(review(withJob(target({ address: '', requirements: ['Must hold an NQF level 5 qualification'] }))).country.code, 'ZA'); // words only a South African advert uses
+  assert.equal(review(withJob(target({ address: '', requirements: ['Salary £45,000, hybrid, Manchester'] }))).country.code, 'GB');
+});
+
+test('an advert that points two ways, or nowhere, does not decide: the review falls back to a guess and says so', () => {
+  const nowhere = review(withJob(target({ address: 'Remote', requirements: ['Strong communication'] })));
+  assert.deepEqual({ code: nowhere.country.code, source: nowhere.country.source }, { code: 'ZA', source: 'cv' });
+  const both = review(withJob(target({ address: 'London or Dublin' })));
+  assert.equal(both.country.source, 'cv');
+  const skipped = review(withJob({ skipped: true }));
+  assert.equal(skipped.country.source, 'cv');
+});
+
+test('the person’s own choice beats the job and the address', () => {
+  const sa = withJob(target({ address: 'Sandton, Johannesburg' }));
+  assert.equal(review(sa, { country: 'GB' }).country.code, 'GB');
+  assert.equal(review(sa, { country: 'gb' }).country.source, 'chosen'); // case does not matter
+  const r = review(sa, { country: 'US' });
+  assert.ok(!ids(r).includes('nqf') && !ids(r).includes('matric'));
+  assert.match(byId(r, 'dob').body, /the United States/);
+  // not a country we know: nothing country-specific is claimed
+  const other = review(sa, { country: 'OTHER' });
+  assert.deepEqual({ code: other.country.code, source: other.country.source }, { code: 'OTHER', source: 'chosen' });
+  assert.ok(!ids(other).includes('nqf') && !ids(other).includes('matric'));
+  assert.match(byId(other, 'dob').body, /depends on the country, so check what is normal where you apply/);
+  assert.match(byId(other, 'gender').body, /In most countries employers do not need it/);
+  // rubbish choices are ignored, not trusted
+  for (const bad of ['', 'XX', '__proto__', 'constructor', 5, null, {}]) assert.equal(review(sa, { country: bad }).country.source, 'job', String(bad));
+});
+
+test('where a date of birth, a gender or a marital status is normal, nothing is said about them', () => {
+  const cv = sampleCv({ personal: { ...sampleCv().personal, gender: 'Female', maritalStatus: 'Married', dateOfBirth: '1990-04-12' } });
+  for (const country of ['DE', 'AE', 'IN']) {
+    const r = review(cv, { country });
+    assert.ok(!ids(r).includes('dob') && !ids(r).includes('gender') && !ids(r).includes('marital'), `${country}: ${ids(r).join(', ')}`);
+    assert.ok(!ids(r).includes('nqf') && !ids(r).includes('matric'), country);
+  }
+  for (const country of ['GB', 'US', 'CA', 'AU', 'NZ', 'IE']) {
+    const r = review(cv, { country });
+    assert.equal(byId(r, 'dob').title, 'Leave out your date of birth', country);
+    assert.ok(ids(r).includes('gender') && ids(r).includes('marital'), country);
+  }
+  const za = review(cv, { country: 'ZA' });
+  assert.equal(byId(za, 'dob').title, 'Your age is optional');
+});
+
+test('no job, no address, no country: nothing country-specific is said, and the CV is still reviewed', () => {
+  const r = review(sampleCv({ personal: { ...sampleCv().personal, city: '', province: '', phone: '', email: 'a@gmail.com' } }));
+  assert.deepEqual({ code: r.country.code, source: r.country.source, assumed: r.country.assumed }, { code: '', source: 'none', assumed: false });
+  assert.ok(!ids(r).includes('nqf') && !ids(r).includes('matric'));
+  assert.ok(ids(r).includes('timeline') && ids(r).includes('weak-evidence'));
+});
+
+test('country detection: cities, regions and phone codes, and no false alarms', () => {
+  const where = (personal) => review(dataWith({ personal: { email: 'a@gmail.com', phone: '', profession: 'Analyst', ...personal } })).country;
+  assert.equal(where({ city: 'Sydney', province: 'NSW' }).code, 'AU');
+  assert.equal(where({ city: 'Toronto', province: 'Ontario' }).code, 'CA');
+  assert.equal(where({ city: 'Bengaluru' }).code, 'IN');
+  assert.equal(where({ city: 'Austin', province: 'Texas' }).code, 'US');
+  assert.equal(where({ phone: '+971 50 123 4567' }).code, 'AE');
+  assert.equal(where({ phone: '082 123 4567' }).code, 'ZA');
+  assert.equal(where({ phone: '+27 82 123 4567' }).code, 'ZA');
+  assert.equal(where({ phone: '+1 202 555 0143' }).code, 'US'); // a Washington DC number
+  assert.equal(where({ phone: '+1 416 555 0143' }).source, 'none'); // a Toronto number: +1 is shared by the US and Canada, so the phone alone does not say which
+  assert.equal(where({ city: 'Springfield' }).source, 'none');
+  assert.equal(where({}).source, 'none');
+  // a word that merely contains a place name is not the place
+  assert.equal(where({ city: 'Ukraine' }).source, 'none');
+});
+
+test('every country the review knows is offered to the person, plus “another country”', () => {
+  const names = COUNTRY_CHOICES.map((c) => c.name);
+  assert.ok(names.includes('South Africa') && names.includes('United Kingdom') && names.includes('Another country'));
+  assert.equal(COUNTRY_CHOICES.at(-1).code, 'OTHER');
+  assert.equal(new Set(COUNTRY_CHOICES.map((c) => c.code)).size, COUNTRY_CHOICES.length);
+  // every choice is accepted by the review
+  for (const { code } of COUNTRY_CHOICES) assert.equal(review(sampleCv(), { country: code }).country.code, code);
 });
 
 /* ------------------------------ not enough to judge ------------------------------ */

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { reviewCv } from './cvVerdict';
+import { COUNTRY_CHOICES, reviewCv } from './cvVerdict';
 
 /*
   CV review: a verdict on the CV as it is written right now, with a score out of 10, what already works, what to fix in order of
@@ -15,6 +15,10 @@ import { reviewCv } from './cvVerdict';
   (File names: this is CvReview.jsx and the judging is cvVerdict.js, so no two names differ only by capitals. That would collide
   on Windows and macOS, which ignore case in file names.)
 
+  Which country the job is in matters (an NQF level means something in South Africa and nothing in the UK; a date of birth is
+  normal on a German CV and not on an American one). The review reads it from the job the person saved, else guesses it from
+  their address, and says which. They can pick the country themselves; that choice holds for the session.
+
   It never changes the CV. "Ignore" hides one finding for this session (and stops it costing points); "Show hidden" brings them back.
 */
 
@@ -23,6 +27,7 @@ const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:rin
 
 // Ignored for this session, across steps (the panel is remounted on each step).
 const ignored = new Set();
+let chosenCountry = ''; // '' = let the review work it out; otherwise a code from COUNTRY_CHOICES
 
 const Chevron = ({ open }) => (
   <svg viewBox="0 0 24 24" className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -53,6 +58,39 @@ const ScoreBadge = ({ score }) => (
     <span className="mt-0.5 text-[10px] font-semibold opacity-80">/ 10</span>
   </span>
 );
+
+// Which country the advice was judged for, why, and a way to change it.
+function CountryLine({ country, chosen, onChoose }) {
+  const sentence =
+    country.source === 'chosen'
+      ? `Judged for ${country.label}, as you chose.`
+      : country.source === 'job'
+        ? `Judged for ${country.label}, where your target job is.`
+        : country.source === 'cv'
+          ? `Judged for ${country.label}, guessed from your address. Applying somewhere else? Choose the country.`
+          : 'The country of the job is not known, so advice that depends on it is left out or kept general.';
+  const guess = country.source === 'cv' || country.source === 'none';
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-3 sm:px-5">
+      <p className={`min-w-0 flex-1 basis-56 text-[12.5px] leading-snug ${guess ? 'font-medium text-[#a85a43]' : 'text-slate-600'}`}>{sentence}</p>
+      <label className="flex items-center gap-2 text-[12.5px] font-medium text-slate-600">
+        Job country
+        <select
+          value={chosen}
+          onChange={(e) => onChoose(e.target.value)}
+          className={`rounded-[5px] bg-white px-2.5 py-2 text-[13px] text-slate-800 ring-1 ring-slate-300 transition-colors hover:bg-slate-50 ${FOCUS}`}
+        >
+          <option value="">Automatic</option>
+          {COUNTRY_CHOICES.map((c) => (
+            <option key={c.code} value={c.code}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </label>
+    </div>
+  );
+}
 
 function Finding({ item, number, step, onGoToStep, onIgnore }) {
   const impact = IMPACT[item.impact];
@@ -108,7 +146,7 @@ export default function CvReview({ data, step, onGoToStep }) {
   const [open, setOpen] = useState(null); // null = open on the last step, closed elsewhere
   const onFinal = step === FINAL_STEP;
 
-  const review = useMemo(() => reviewCv(data, { ignore: [...ignored] }), [data, version]); // eslint-disable-line react-hooks/exhaustive-deps
+  const review = useMemo(() => reviewCv(data, { ignore: [...ignored], country: chosenCountry || undefined }), [data, version]); // eslint-disable-line react-hooks/exhaustive-deps
   const hidden = ignored.size;
 
   const ignore = (id) => {
@@ -117,6 +155,10 @@ export default function CvReview({ data, step, onGoToStep }) {
   };
   const restore = () => {
     ignored.clear();
+    setVersion((n) => n + 1);
+  };
+  const chooseCountry = (code) => {
+    chosenCountry = code;
     setVersion((n) => n + 1);
   };
 
@@ -157,6 +199,7 @@ export default function CvReview({ data, step, onGoToStep }) {
       {expanded && (
         <div className="border-t border-[#f0d3c7]/70 bg-white">
           <p className="px-4 pt-3 text-[12px] leading-snug text-slate-500 sm:px-5">{review.note}</p>
+          <CountryLine country={review.country} chosen={chosenCountry} onChoose={chooseCountry} />
 
           {review.works.length > 0 && (
             <div className="px-4 pb-1 pt-4 sm:px-5">
