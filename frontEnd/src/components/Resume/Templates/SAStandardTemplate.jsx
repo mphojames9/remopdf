@@ -196,7 +196,7 @@ const SAStandardTemplate = (props) => {
         justify: !block.bullet,
         value: block.bullet ? (
           <span className="relative block" style={{ paddingLeft: 14 }}>
-            <span aria-hidden="true" className="absolute rounded-full" style={{ left: 3, top: 8, width: 5, height: 5, backgroundColor: P.ink }} />
+            <span aria-hidden="true" className="absolute " style={{ left: 3, top: 8, width: 5, height: 5, backgroundColor: P.ink }} />
             {renderInline(block.text, key)}
           </span>
         ) : renderInline(block.text, key),
@@ -221,7 +221,7 @@ const SAStandardTemplate = (props) => {
   // Bullet list in two columns (Skills, Interests): two items per row, so the rows can break across pages.
   const bulletCell = (text, key) => (
     <div className="relative min-w-0 break-words" style={{ paddingLeft: 22, fontSize: 16, lineHeight: `${LINE}px`, color: P.ink }}>
-      <span aria-hidden="true" className="absolute rounded-full" style={{ left: 8, top: 8, width: 5, height: 5, backgroundColor: P.ink }} />
+      <span aria-hidden="true" className="absolute " style={{ left: 8, top: 8, width: 5, height: 5, backgroundColor: P.ink }} />
       {renderInline(text, key)}
     </div>
   );
@@ -327,7 +327,7 @@ const SAStandardTemplate = (props) => {
           className="relative shrink-0"
           style={{ paddingLeft: block.bullet ? 14 : 0, fontSize: 16, lineHeight: `${LINE}px`, color: P.ink, textAlign: 'justify', marginBottom: i < summaryBlocks.length - 1 ? 8 : 0 }}
         >
-          {block.bullet && <span aria-hidden="true" className="absolute rounded-full" style={{ left: 3, top: 8, width: 5, height: 5, backgroundColor: P.ink }} />}
+          {block.bullet && <span aria-hidden="true" className="absolute " style={{ left: 3, top: 8, width: 5, height: 5, backgroundColor: P.ink }} />}
           <span className="break-words">{renderInline(block.text, `summary-${i}`)}</span>
         </div>
       )),

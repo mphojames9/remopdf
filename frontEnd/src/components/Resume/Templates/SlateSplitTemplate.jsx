@@ -247,7 +247,7 @@ const SlateSplitTemplate = (props) => {
                   {[1, 2, 3, 4, 5].map((n) => (
                     <span
                       key={n}
-                      className="h-[6px] w-[6px] rounded-full"
+                      className="h-[6px] w-[6px] "
                       style={{ background: n <= level ? accentColor : tint(accentColor, 0.78) }}
                     />
                   ))}

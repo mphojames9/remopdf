@@ -5,8 +5,12 @@ WORKDIR /app
 
 # System library required by pyzbar (QR code scanning in routers/tools.py).
 # The pyzbar pip package is only a wrapper and fails at import without it.
+# fonts-noto-core: the PDF export (routers/resume_pdf.py) prints with Chromium, which falls back to installed fonts
+# for letters the template's own font lacks. This adds Arabic, Hebrew, Greek, Cyrillic, Thai, Devanagari and more,
+# so names in those scripts print as real text instead of empty boxes. (Chinese, Japanese and Korean are already
+# covered by the fonts the Playwright base image ships.)
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libzbar0 \
+    && apt-get install -y --no-install-recommends libzbar0 fonts-noto-core \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy your requirements file and install Python packages

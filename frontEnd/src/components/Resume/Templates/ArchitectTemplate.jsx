@@ -132,7 +132,7 @@ const resolveContactKinds = (lines) => {
 const KIND_ORDER = ['phone', 'mail', 'globe', 'pin', 'linkedin', 'github', 'dot'];
 
 const ICON_PATHS = {
-  mail: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>,
+  mail: <><rect x="3" y="5" width="18" height="14" /><path d="m3 7 9 6 9-6" /></>,
   phone: <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" />,
   pin: <><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z" /><circle cx="12" cy="10" r="2.5" /></>,
   globe: <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></>,
@@ -144,7 +144,7 @@ const LINKEDIN_FILLED = 'M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h1
 // Icon inside a small outlined box, as in the original header.
 const ContactIcon = ({ name, accent }) => (
   <span
-    className="flex shrink-0 items-center justify-center rounded"
+    className="flex shrink-0 items-center justify-center "
     style={{ width: 20, height: 20, border: `1px solid ${alpha(accent, 0.5)}`, color: accent }}
     aria-hidden="true"
   >
@@ -409,8 +409,8 @@ const ArchitectTemplate = (props) => {
     <div className="flex items-center gap-3" title={item.label}>
       {dot}
       <span className="shrink-0 break-words font-medium" style={{ width: 72, fontSize: 11, lineHeight: 1.3, color: TEXT, letterSpacing: '0.025em' }}>{item.name}</span>
-      <span className="block flex-1 overflow-hidden rounded-full" style={{ height: 4, minWidth: 40, backgroundColor: SLATE_100 }}>
-        <span className="block h-full rounded-full" style={{ width: BAR_WIDTH[item.rating] || '55%', backgroundColor: accent }} />
+      <span className="block flex-1 overflow-hidden " style={{ height: 4, minWidth: 40, backgroundColor: SLATE_100 }}>
+        <span className="block h-full " style={{ width: BAR_WIDTH[item.rating] || '55%', backgroundColor: accent }} />
       </span>
     </div>
   );

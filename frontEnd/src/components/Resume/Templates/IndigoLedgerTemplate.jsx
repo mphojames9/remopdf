@@ -71,7 +71,7 @@ const shade = (hex, amount) => {
 // Heading: accent square, title, then a hairline to the right edge. All CSS, so the heading stays plain text.
 // The shared renderers receive the same class and style, so their headings match.
 const HEADING =
-  `mb-3.5 flex items-center gap-2.5 text-[18px] font-semibold tracking-tight before:h-2 before:w-2 before:shrink-0 before:rounded-[2px] before:bg-[var(--accent)] before:content-[''] after:h-px after:flex-1 after:bg-[var(--rule)] after:content-['']`;
+  `mb-3.5 flex items-center gap-2.5 text-[18px] font-semibold tracking-tight before:h-2 before:w-2 before:shrink-0 before:bg-[var(--accent)] before:content-[''] after:h-px after:flex-1 after:bg-[var(--rule)] after:content-['']`;
 
 // Normalise any month/year in a string to "Jan 2025". Handles "08 2025", "08/2025", "2025-08",
 // "2025-08-15", "August 2025" and "Sept, 2025". Plain years and words like "Present" are left alone.
@@ -257,7 +257,7 @@ const IndigoLedgerTemplate = (props) => {
                   {[1, 2, 3, 4, 5].map((n) => (
                     <span
                       key={n}
-                      className="h-[6px] w-[6px] rounded-full"
+                      className="h-[6px] w-[6px] "
                       style={{ background: n <= level ? accentColor : tint(accentColor, 0.78) }}
                     />
                   ))}

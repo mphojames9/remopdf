@@ -72,7 +72,7 @@ const shade = (hex, amount) => {
 
 // Heading: a short accent bar above the title. The bar is CSS only, so the heading stays plain text.
 const HEADING_BASE =
-  `font-semibold tracking-tight before:mb-2 before:block before:h-[3px] before:rounded-full before:bg-[var(--accent)] before:content-['']`;
+  `font-semibold tracking-tight before:mb-2 before:block before:h-[3px] before:bg-[var(--accent)] before:content-['']`;
 const MAIN_HEADING = `${HEADING_BASE} mb-3 text-[21px] before:w-8`;
 const SIDE_HEADING = `${HEADING_BASE} mb-3 text-[18px] before:w-7`;
 
@@ -143,7 +143,7 @@ const AtlasSidebarTemplate = (props) => {
         <p className="text-[15px] font-semibold leading-snug tracking-tight" style={{ fontFamily: DISPLAY_FONT, color: INK }}>{title}</p>
         {date && (
           <span
-            className="mt-[1px] shrink-0 whitespace-nowrap rounded-full border px-2.5 py-[1px] text-[10.5px] tabular-nums text-slate-700"
+            className="mt-[1px] shrink-0 whitespace-nowrap border px-2.5 py-[1px] text-[10.5px] tabular-nums text-slate-700"
             style={{ borderColor: tint(accentColor, 0.55) }}
           >
             {date}
@@ -171,7 +171,7 @@ const AtlasSidebarTemplate = (props) => {
       >
         {i === 0 && (
           <span
-            className="absolute -left-[7px] top-[5px] h-3 w-3 rounded-full border-2"
+            className="absolute -left-[7px] top-[5px] h-3 w-3 border-2"
             style={{
               borderColor: accentColor,
               background: isFirstEntry ? accentColor : '#fff',
@@ -243,7 +243,7 @@ const AtlasSidebarTemplate = (props) => {
                   {[1, 2, 3, 4, 5].map((n) => (
                     <span
                       key={n}
-                      className="h-[6px] w-[6px] rounded-full"
+                      className="h-[6px] w-[6px] "
                       style={{ background: n <= level ? accentColor : tint(accentColor, 0.78) }}
                     />
                   ))}

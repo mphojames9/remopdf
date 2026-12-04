@@ -108,7 +108,7 @@ const ChronicleTemplate = (props) => {
   // Accent is exposed as a CSS variable so the heading marker/underline also work
   // on headings rendered by the shared extra-section helpers.
   const headingStyle = { '--accent': accentColor };
-  const headingClass = `relative mb-3 pb-1.5 text-[13px] font-bold tracking-tight text-slate-900 border-b border-slate-200 before:content-[''] before:absolute before:left-[-30px] before:top-[4px] before:h-[11px] before:w-[11px] before:rounded-[2px] before:bg-[var(--accent,#0f172a)] after:content-[''] after:absolute after:left-0 after:-bottom-px after:h-[2px] after:w-10 after:bg-[var(--accent,#0f172a)]`;
+  const headingClass = `relative mb-3 pb-1.5 text-[13px] font-bold tracking-tight text-slate-900 border-b border-slate-200 before:content-[''] before:absolute before:left-[-30px] before:top-[4px] before:h-[11px] before:w-[11px] before:bg-[var(--accent,#0f172a)] after:content-[''] after:absolute after:left-0 after:-bottom-px after:h-[2px] after:w-10 after:bg-[var(--accent,#0f172a)]`;
   const heading = (key, text) => (
     <h3 key={`${key}-h`} className={headingClass} style={headingStyle}>{text}</h3>
   );
@@ -116,7 +116,7 @@ const ChronicleTemplate = (props) => {
   // Title row: node on the timeline line + date in the rail + bold title.
   const entryHead = (key, title, date) => (
     <div key={key} className="relative mb-0.5">
-      <span className="absolute h-[9px] w-[9px] rounded-full border-2 bg-white" style={{ left: -28.5, top: 4, borderColor: accentColor }} />
+      <span className="absolute h-[9px] w-[9px] border-2 bg-white" style={{ left: -28.5, top: 4, borderColor: accentColor }} />
       {date && (
         <span className="absolute w-[150px] text-right text-[11px] leading-4 tabular-nums text-slate-500" style={{ right: 'calc(100% + 40px)', top: 2 }}>{date}</span>
       )}
@@ -230,7 +230,7 @@ const ChronicleTemplate = (props) => {
                   {personal.photo ? (
                     <ResumePhoto src={personal.photo} style={personal.photoStyle} borderColor={accentColor} />
                   ) : (
-                    <div className="flex h-[92px] w-[92px] items-center justify-center rounded-full border-2 bg-white text-[30px] font-semibold" style={{ color: accentColor, borderColor: accentColor }}>
+                    <div className="flex h-[92px] w-[92px] items-center justify-center border-2 bg-white text-[30px] font-semibold" style={{ color: accentColor, borderColor: accentColor }}>
                       {initials}
                     </div>
                   )}
@@ -247,7 +247,7 @@ const ChronicleTemplate = (props) => {
                           {contactKind(c) ? (
                             <ContactIcon kind={contactKind(c)} color={accentColor} />
                           ) : (
-                            <span className="mt-[5px] h-1 w-1 shrink-0 rounded-full" style={{ backgroundColor: accentColor }} />
+                            <span className="mt-[5px] h-1 w-1 shrink-0 " style={{ backgroundColor: accentColor }} />
                           )}
                           <span className="min-w-0 [overflow-wrap:anywhere]">{c}</span>
                         </div>

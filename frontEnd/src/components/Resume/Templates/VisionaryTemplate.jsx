@@ -155,7 +155,7 @@ const LINKEDIN_FILLED = 'M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h1
 
 const CONTACT_ICONS = {
   mail: <path strokeLinecap="round" strokeLinejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />,
-  phone: <><rect width="14" height="20" x="5" y="2" rx="2" ry="2" /><path d="M12 18h.01" /></>,
+  phone: <><rect width="14" height="20" x="5" y="2" /><path d="M12 18h.01" /></>,
   pin: <><path strokeLinecap="round" strokeLinejoin="round" d="M12 21s-8-4.5-8-11.8A8 8 0 0112 1.2a8 8 0 018 8C20 16.5 12 21 12 21z" /><circle cx="12" cy="9.2" r="3" /></>,
   globe: <><path strokeLinecap="round" strokeLinejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /><path strokeLinecap="round" strokeLinejoin="round" d="M3.6 9h16.8M3.6 15h16.8" /><path strokeLinecap="round" strokeLinejoin="round" d="M11.5 3a17 17 0 000 18M12.5 3a17 17 0 000 18" /></>,
   github: <><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.4 5.4 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4" /><path d="M9 18c-4.51 2-5-2-7-2" /></>,
@@ -228,7 +228,7 @@ const VisionaryTemplate = (props) => {
   const dot = (glow) => (
     <span
       aria-hidden="true"
-      className="absolute rounded-full"
+      className="absolute "
       style={{ width: 8, height: 8, left: -5, top: 6, backgroundColor: C.cyan400, boxShadow: glow ? `0 0 5px ${C.glowDot}` : 'none' }}
     />
   );
@@ -258,7 +258,7 @@ const VisionaryTemplate = (props) => {
 
   const datePill = (text) => (
     <span
-      className="shrink-0 font-bold uppercase whitespace-nowrap rounded-full"
+      className="shrink-0 font-bold uppercase whitespace-nowrap "
       style={{ fontSize: 11, color: C.indigo700, backgroundColor: C.indigo50, padding: '4px 12px', letterSpacing: '0.05em' }}
     >
       {text}
@@ -300,7 +300,7 @@ const VisionaryTemplate = (props) => {
     summary: summaryBlocks.length > 0 ? [
       <div
         key="summary-card"
-        className="mb-5 rounded-r-lg"
+        className="mb-5 "
         style={{
           fontSize: 14,
           lineHeight: 1.625,
@@ -420,10 +420,10 @@ const VisionaryTemplate = (props) => {
             <div className="font-medium break-words" style={{ fontSize: 13, color: SLATE_700, lineHeight: 1.45 }}>{s.text}</div>
             {rating > 0 && (
               <div
-                className="w-full overflow-hidden rounded-full"
+                className="w-full overflow-hidden "
                 style={{ height: 6, marginTop: 4, padding: 1, backgroundColor: C.skyTrack, border: `1px solid ${C.skyTrackLine}` }}
               >
-                <div className="rounded-full" style={{ height: '100%', width: `${(rating / 5) * 100}%`, backgroundColor: C.sky500, boxShadow: `0 0 6px ${C.glowBar}` }} />
+                <div style={{ height: '100%', width: `${(rating / 5) * 100}%`, backgroundColor: C.sky500, boxShadow: `0 0 6px ${C.glowBar}` }} />
               </div>
             )}
           </div>
@@ -440,7 +440,7 @@ const VisionaryTemplate = (props) => {
             <span className="font-medium break-words" style={{ color: SLATE_700 }}>{l.name}</span>
             {label && (
               <span
-                className="shrink-0 font-bold uppercase rounded"
+                className="shrink-0 font-bold uppercase "
                 style={{ fontSize: 10, color: C.sky700, backgroundColor: C.sky100, border: `1px solid ${C.skyBadgeLine}`, padding: '2px 8px', letterSpacing: '0.1em' }}
               >
                 {label}
@@ -457,7 +457,7 @@ const VisionaryTemplate = (props) => {
         <div key={`hobby-${i}`} className="flex items-start gap-3 mb-4" style={{ fontSize: 13, color: SLATE_600, lineHeight: 1.45 }}>
           <span
             aria-hidden="true"
-            className="shrink-0 rounded-sm"
+            className="shrink-0 "
             style={{ width: 6, height: 6, marginTop: 7, backgroundColor: C.sky500, transform: 'rotate(45deg)', boxShadow: `0 0 4px ${C.glowDiamond}` }}
           />
           <span className="min-w-0 break-words">{renderInline(block.text, `hobby-${i}`)}</span>
@@ -526,11 +526,11 @@ const VisionaryTemplate = (props) => {
                   {hasPhoto && (
                     <div className="flex justify-center" style={{ marginBottom: contacts.length || details.length ? 28 : 0 }}>
                       <div
-                        className="rounded-2xl"
+
                         style={{ width: 144, height: 144, padding: 4, border: `2px solid ${C.sky400}`, boxShadow: `0 4px 15px ${C.glowFrame}`, transform: 'rotate(3deg)' }}
                       >
                         <div
-                          className="w-full h-full overflow-hidden rounded-xl flex items-center justify-center"
+                          className="w-full h-full overflow-hidden flex items-center justify-center"
                           style={{ backgroundColor: C.sky100, transform: 'rotate(-3deg)' }}
                         >
                           <ResumePhoto src={personal.photo} style={{ ...(personal.photoStyle || {}), shape: 'square', border: 'none' }} sizePx={132} />

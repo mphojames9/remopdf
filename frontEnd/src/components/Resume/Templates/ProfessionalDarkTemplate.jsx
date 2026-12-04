@@ -131,7 +131,7 @@ const ProfessionalDarkTemplate = (props) => {
   // Every entry is a FLAT list of elements: no <section>, no wrapper divs, so the paginator can break between them.
   // Headings are <h3>, which the paginator never leaves alone at the bottom of a page.
   const badge = (icon, size) => (
-    <span key="badge" className="shrink-0 rounded-full flex items-center justify-center" style={{ width: size, height: size, border: `1px solid ${GOLD}`, color: GOLD }}>
+    <span key="badge" className="shrink-0 flex items-center justify-center" style={{ width: size, height: size, border: `1px solid ${GOLD}`, color: GOLD }}>
       <Icon name={icon} size={Math.round(size * 0.5)} />
     </span>
   );
@@ -177,7 +177,7 @@ const ProfessionalDarkTemplate = (props) => {
     const dates = datesLines(jobDates(job));
     return (
       <h3 key={`job-${job.id}-h`} className={`relative pt-1 ${padBottom}`} style={timelineStyle}>
-        <span aria-hidden="true" className="absolute rounded-full" style={{ width: 10, height: 10, left: -5.5, top: 6, border: `1.5px solid ${GOLD}`, backgroundColor: PAPER }} />
+        <span aria-hidden="true" className="absolute " style={{ width: 10, height: 10, left: -5.5, top: 6, border: `1.5px solid ${GOLD}`, backgroundColor: PAPER }} />
         {dates && (
           <span className="absolute text-right text-[10px] font-medium leading-snug" style={{ right: '100%', marginRight: 14, top: 4, width: DATE_W, color: SOFT }}>
             {dates}

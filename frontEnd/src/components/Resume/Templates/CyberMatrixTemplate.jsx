@@ -196,7 +196,7 @@ const Glyph = ({ name, size }) => (
 const Badge = ({ name, box, icon }) => (
   <span
     aria-hidden="true"
-    className="flex shrink-0 items-center justify-center rounded text-white shadow-sm"
+    className="flex shrink-0 items-center justify-center text-white shadow-sm"
     style={{ width: box, height: box, backgroundColor: INK }}
   >
     <Glyph name={name} size={icon} />
@@ -264,7 +264,7 @@ const CyberMatrixTemplate = (props) => {
       const dates = jobDates(job);
       blocks.push(
         <h3 key={`job-${job.id}-head`} className="relative pb-2 font-normal" style={{ paddingLeft: 24 }}>
-          <span aria-hidden="true" className="absolute rounded-sm" style={{ left: 7, top: 6, width: 6, height: 6, backgroundColor: accent }} />
+          <span aria-hidden="true" className="absolute " style={{ left: 7, top: 6, width: 6, height: 6, backgroundColor: accent }} />
           {(lines.length > 0 || !lastJob) && timelineLine('line', 12)}
           <div className="flex items-start justify-between">
             <span className="min-w-0 break-words font-bold" style={{ fontSize: 13, lineHeight: 1.35, color: INK }}>{job.title || job.employer}</span>
@@ -360,8 +360,8 @@ const CyberMatrixTemplate = (props) => {
         <div key={`skill-${s.id}`} className="mb-3.5 w-full" style={{ paddingLeft: 8 }} title={rating > 0 ? getSkillLevelLabel(rating) : undefined}>
           <div className="break-words font-semibold" style={{ fontSize: 11, color: INK, marginBottom: rating > 0 ? 6 : 0 }}>{s.text}</div>
           {rating > 0 && (
-            <div className="w-full overflow-hidden rounded-full" style={{ height: 4, backgroundColor: alpha(accent, 0.2) }}>
-              <div className="h-full rounded-full" style={{ width: `${(rating / 5) * 100}%`, backgroundColor: accent }} />
+            <div className="w-full overflow-hidden " style={{ height: 4, backgroundColor: alpha(accent, 0.2) }}>
+              <div className="h-full " style={{ width: `${(rating / 5) * 100}%`, backgroundColor: accent }} />
             </div>
           )}
         </div>
@@ -464,7 +464,7 @@ const CyberMatrixTemplate = (props) => {
     <header {...editAttrs(edit, 'personal')} className="flex w-full shrink-0 items-center justify-between" style={{ gap: HEADER_GAP, padding: `${PAGE_PAD_X}px ${PAGE_PAD_X}px 24px` }}>
       <div className="flex min-w-0 flex-1 items-center" style={{ gap: 32 }}>
         {personal.photo && (
-          <div className="shrink-0 rounded-lg bg-white shadow-sm" style={{ padding: 4, border: `2px solid ${accent}`, transform: 'rotate(3deg)' }}>
+          <div className="shrink-0 bg-white shadow-sm" style={{ padding: 4, border: `2px solid ${accent}`, transform: 'rotate(3deg)' }}>
             <div style={{ transform: 'rotate(-3deg)' }}>
               <ResumePhoto src={personal.photo} style={personal.photoStyle} borderColor={accent} />
             </div>

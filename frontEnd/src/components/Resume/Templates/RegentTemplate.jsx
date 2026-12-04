@@ -79,7 +79,7 @@ const ContactIcon = ({ kind, color }) => (kind && ICONS[kind] ? (
     {ICONS[kind].map((d, i) => <path key={i} d={d} />)}
   </svg>
 ) : (
-  <span className="mt-[6px] h-1 w-1 shrink-0 rounded-full" style={{ backgroundColor: color }} />
+  <span className="mt-[6px] h-1 w-1 shrink-0 " style={{ backgroundColor: color }} />
 ));
 
 const chunk = (arr, n) => arr.reduce((rows, item, i) => {

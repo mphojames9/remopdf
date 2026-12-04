@@ -5,7 +5,9 @@
 //
 // Each page is drawn exactly as it looks in the preview (so every template, colour,
 // photo and page number matches), then an invisible text layer is laid over it so the
-// PDF stays searchable / selectable and ATS parsers can read the words.
+// PDF stays searchable / selectable and ATS parsers can read the words. The text layer is written in Unicode
+// (utils/pdfTextLayer.js), so names and skills in any script (Latin with accents, Cyrillic, Greek, Arabic,
+// Hebrew, Chinese, Japanese, Korean, Thai...) are searchable too, not just Latin-1.
 //
 // No window.print() is involved, so it works in the Android WebView.
 //
@@ -14,44 +16,11 @@
 //    colours such as oklch(), which Tailwind v4 uses. pdf-lib is already in the project.)
 
 import html2canvas from 'html2canvas-pro';
-import { PDFDocument, StandardFonts } from 'pdf-lib';
+import { PDFDocument } from 'pdf-lib';
+import { createUnicodeTextFont, drawInvisibleWord } from './pdfTextLayer';
 
 const A4_W = 595.28; // PDF points
 const A4_H = 841.89;
-
-// The invisible text layer uses Helvetica, which writes text in WinAnsi (Windows-1252): Latin-1 plus a few extras
-// such as Š š Ž ž Œ œ Ÿ, curly quotes, en/em dashes, bullets and the ellipsis. Those are kept as they are, so names
-// like "Šimon" or "Žanet" and bullet characters reach ATS scanners intact.
-const WIN_ANSI_EXTRA = new Set(
-  '\u0152\u0153\u0160\u0161\u0178\u017D\u017E\u0192\u02C6\u02DC\u2013\u2014\u2018\u2019\u201A\u201C\u201D\u201E'
-  + '\u2020\u2021\u2022\u2026\u2030\u2039\u203A\u20AC\u2122',
-);
-
-// Letters WinAnsi has no glyph for and that do not split into "letter + accent": written as the plain letter.
-const PLAIN_LETTER = {
-  '\u0141': 'L', '\u0142': 'l', '\u0110': 'D', '\u0111': 'd', '\u0126': 'H', '\u0127': 'h',
-  '\u0131': 'i', '\u0138': 'k', '\u013F': 'L', '\u0140': 'l', '\u0149': 'n', '\u014A': 'N',
-  '\u014B': 'n', '\u0166': 'T', '\u0167': 't', '\u017F': 's', '\u1E9E': 'SS',
-};
-
-const isWinAnsi = (ch) => {
-  const code = ch.codePointAt(0);
-  return (code >= 0x20 && code <= 0x7E) || (code >= 0xA0 && code <= 0xFF) || WIN_ANSI_EXTRA.has(ch);
-};
-
-// Anything Helvetica can write stays. Other accented letters become the letter without its accent ("Ł" -> "L",
-// "ő" -> "o", "ń" -> "n") instead of being deleted, so a name is never read with letters missing. Emoji and other
-// scripts cannot be written in this font and are left out of the invisible layer (the page image still shows them).
-const toWinAnsi = (text) => {
-  let out = '';
-  for (const ch of text) {
-    if (isWinAnsi(ch)) { out += ch; continue; }
-    if (PLAIN_LETTER[ch]) { out += PLAIN_LETTER[ch]; continue; }
-    const base = ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    if (base && base !== ch && [...base].every(isWinAnsi)) out += base;
-  }
-  return out;
-};
 
 // Invisible words placed exactly where the real words are on the page.
 function addTextLayer(page, root, font, pxToPt) {
@@ -77,15 +46,12 @@ function addTextLayer(page, root, font, pxToPt) {
         const r = range.getBoundingClientRect();
         if (!r.width || !r.height) continue;
 
-        const word = toWinAnsi(upper ? match[0].toUpperCase() : match[0]);
-        if (!word) continue;
-
-        page.drawText(`${word} `, {
+        const word = upper ? match[0].toUpperCase() : match[0];
+        drawInvisibleWord(page, font, word, {
           x: (r.left - rootRect.left) * pxToPt,
           y: A4_H - (r.top - rootRect.top + r.height * 0.82) * pxToPt,
           size: Math.max(1, r.height * pxToPt * 0.8),
-          font,
-          opacity: 0,
+          widthPt: r.width * pxToPt,
         });
       } catch {
         // skip a word that can't be placed; the page image is still complete
@@ -143,7 +109,7 @@ export async function buildResumePdf(pageNodes, { pageWidthPx, title = 'Resume',
   try {
     const pdf = await PDFDocument.create();
     pdf.setTitle(title);
-    const font = await pdf.embedFont(StandardFonts.Helvetica);
+    const font = createUnicodeTextFont(pdf);
 
     for (const node of pageNodes) {
       const el = node.cloneNode(true);

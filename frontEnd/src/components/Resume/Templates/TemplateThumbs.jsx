@@ -471,7 +471,7 @@ const TEMPLATE_GROUPS = [
     id: 'sidebar',
     title: 'Sidebar',
     icon: 'columns',
-    note: 'Two columns. Best sent to a person',
+    note: 'Two columns with a premium look. Best sent to a person',
     templates: [
       { id: 'parchment', label: 'Parchment', Thumb: SidebarThumb },
       { id: 'gold-executive', label: 'Gold Executive' },

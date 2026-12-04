@@ -133,7 +133,7 @@ const skillDots = (rating, activeColor, inactiveColor) => (
       {[1, 2, 3, 4, 5].map((i) => (
         <span
           key={i}
-          className="inline-block w-1.5 h-1.5 rounded-full"
+          className="inline-block w-1.5 h-1.5 "
           style={{ backgroundColor: i <= rating ? activeColor : inactiveColor }}
         />
       ))}
@@ -154,7 +154,7 @@ const languageDots = (rating, label, activeColor, inactiveColor) => (
       {[1, 2, 3, 4, 5].map((i) => (
         <span
           key={i}
-          className="inline-block w-1.5 h-1.5 rounded-full"
+          className="inline-block w-1.5 h-1.5 "
           style={{ backgroundColor: i <= rating ? activeColor : inactiveColor }}
         />
       ))}

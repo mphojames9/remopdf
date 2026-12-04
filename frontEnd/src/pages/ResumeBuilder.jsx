@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useLayoutEffect, useMemo, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import PersonalInfo from '../components/Resume/Sections/PersonalInfo';
 import ExperienceField, { createJob } from '../components/Resume/Sections/ExperienceField';
 import EducationField, { createEducation, normalizeEducation } from '../components/Resume/Sections/EducationField';
@@ -394,6 +395,21 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
 
   const [sectionOrderOpen, setSectionOrderOpen] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
+  // Template picker: the search box, the active filter ('all', 'recommended' or a group id) and the full-screen view.
+  const [tplQuery, setTplQuery] = useState('');
+  const [tplFilter, setTplFilter] = useState('all');
+  const [tplFull, setTplFull] = useState(false);
+  useEffect(() => {
+    if (!tplFull) return undefined;
+    // Escape closes the full-screen picker only, not the whole preview behind it.
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      e.stopImmediatePropagation();
+      setTplFull(false);
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [tplFull]);
   // Small screens: the footer actions (Edit / Download / Close) live in a menu instead of a footer bar.
   const [actionsOpen, setActionsOpen] = useState(false);
   // True while the PDF is being rendered, so the Download buttons can't be tapped twice.
@@ -759,6 +775,139 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
   // change this to `const thumbProps = demoProps;`.
   const demoProps = { ...DEMO_TEMPLATE_PROPS, sectionOrder };
   const thumbProps = isEmpty ? demoProps : templateProps;
+
+  // ---- Template picker (inline list and full-screen view share these) ----
+  const tplNeedle = tplQuery.trim().toLowerCase();
+  const tplSections = TEMPLATE_SECTIONS
+    .filter((group) => tplFilter === 'all' || tplFilter === 'recommended' || group.id === tplFilter)
+    .map((group) => ({
+      ...group,
+      templates: group.templates.filter((card) => (
+        (tplFilter !== 'recommended' || card.recommended)
+        && (!tplNeedle || card.label.toLowerCase().includes(tplNeedle))
+      )),
+    }))
+    .filter((group) => group.templates.length > 0);
+  const tplTotal = TEMPLATE_SECTIONS.reduce((sum, group) => sum + group.templates.length, 0);
+  const tplShown = tplSections.reduce((sum, group) => sum + group.templates.length, 0);
+  const tplFilters = [
+    { id: 'all', label: 'All', count: tplTotal },
+    { id: 'recommended', label: 'Recommended', count: TEMPLATE_SECTIONS.reduce((sum, group) => sum + group.templates.filter((card) => card.recommended).length, 0) },
+    ...TEMPLATE_SECTIONS.map((group) => ({ id: group.id, label: group.title, count: group.templates.length })),
+  ];
+
+  const renderTplControls = (full) => (
+    <div className={full ? '' : 'mb-5'}>
+      <div className="flex items-center gap-2">
+        <div className="relative min-w-0 flex-1">
+          <svg className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
+          <input
+            type="search"
+            value={tplQuery}
+            onChange={(e) => setTplQuery(e.target.value)}
+            placeholder="Search templates"
+            aria-label="Search templates"
+            className="w-full rounded-full border border-white/10 bg-white/[0.06] py-2 pl-8 pr-3 text-[12px] text-white placeholder:text-slate-500 focus:border-[#d9856b] focus:outline-none"
+          />
+        </div>
+        <button
+          type="button"
+          onClick={() => setTplFull(!full)}
+          aria-label={full ? 'Exit full screen' : 'View templates full screen'}
+          title={full ? 'Exit full screen' : 'Full screen'}
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-slate-200 transition-colors hover:bg-white/10 focus:outline-none focus-visible:border-[#d9856b]"
+        >
+          {full ? (
+            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 3v3a2 2 0 0 1-2 2H3" /><path d="M21 8h-3a2 2 0 0 1-2-2V3" /><path d="M3 16h3a2 2 0 0 1 2 2v3" /><path d="M16 21v-3a2 2 0 0 1 2-2h3" /></svg>
+          ) : (
+            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3" /><path d="M21 8V5a2 2 0 0 0-2-2h-3" /><path d="M3 16v3a2 2 0 0 0 2 2h3" /><path d="M16 21h3a2 2 0 0 0 2-2v-3" /></svg>
+          )}
+        </button>
+      </div>
+      <div className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label="Filter templates">
+        {tplFilters.map((f) => (
+          <button
+            key={f.id}
+            type="button"
+            aria-pressed={tplFilter === f.id}
+            onClick={() => setTplFilter(f.id)}
+            className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-[11px] font-medium transition-colors focus:outline-none ${
+              tplFilter === f.id
+                ? 'border-[#d9856b] bg-[#d9856b]/20 text-white'
+                : 'border-white/10 text-slate-300 hover:bg-white/10'
+            }`}
+          >
+            {f.label}
+            <span className="ml-1.5 tabular-nums text-slate-400">{f.count}</span>
+          </button>
+        ))}
+      </div>
+      <p className="mt-2 text-[11px] text-slate-400" aria-live="polite">{tplShown} of {tplTotal} templates</p>
+    </div>
+  );
+
+  const renderTplSections = (full) => (
+    <>
+      {tplSections.length === 0 && (
+        <p className="py-10 text-center text-[12px] text-slate-400">No templates match. Try another word or filter.</p>
+      )}
+      {tplSections.map((group) => (
+        <section key={group.id} aria-label={group.title} className="mb-9 last:mb-0">
+          <div className={`sticky top-0 z-20 mb-3 flex items-center gap-3 bg-[#091122]/85 py-2.5 backdrop-blur-md ${full ? '' : '-mx-6 px-6'}`}>
+            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ring-1 ${group.id === 'ats-safe' ? 'bg-gradient-to-br from-[#f6a96b]/30 to-[#e8785c]/10 text-[#f7bf94] ring-[#f6a96b]/40' : 'bg-white/[0.06] text-slate-300 ring-white/10'}`}>
+              <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                {GROUP_ICONS[group.icon] || GROUP_ICONS.grid}
+              </svg>
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <h4 className="truncate text-[13px] font-semibold tracking-tight text-white">{group.title}</h4>
+                <span className="rounded-full bg-white/10 px-1.5 py-px text-[10px] font-medium tabular-nums text-slate-300">{group.templates.length}</span>
+              </div>
+              {group.note && <p className={`mt-0.5 text-[11px] leading-snug text-slate-400 ${full ? '' : 'truncate'}`}>{group.note}</p>}
+            </div>
+          </div>
+          <div className={full ? 'grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6' : 'grid grid-cols-2 gap-4'}>
+            {group.templates.map(({ id, label, recommended }) => {
+              // Render the real template (same as the showcase) so a new template needs no separate thumbnail.
+              const Template = TEMPLATE_COMPONENTS[id];
+              if (!Template) return null;
+              return (
+                <div
+                  key={id}
+                  onClick={() => { setTemplate(id); if (full) setTplFull(false); }}
+                  className={`relative group cursor-pointer overflow-hidden rounded-xl border-2 ring-1 ring-white/10 transition duration-200 hover:z-10 hover:scale-[1.03] active:scale-[0.97] motion-reduce:hover:scale-100 motion-reduce:active:scale-100 ${template === id ? 'border-[#d9856b]' : 'border-transparent'}`}
+                >
+                  <TemplateThumb>
+                    <div className="pointer-events-none select-none" aria-hidden="true">
+                      <Template
+                        {...thumbProps}
+                        accentColor={color || DEFAULT_ACCENT[id]}
+                        edit={{ enabled: false }}
+                      />
+                    </div>
+                  </TemplateThumb>
+                  {recommended && (
+                    /* Angled sash across the top-left corner; the box clips both ends of the band. */
+                    <div className="pointer-events-none absolute left-0 top-0 z-10 h-[100px] w-[100px] overflow-hidden">
+                      <div className="absolute left-[-36px] top-[25px] flex w-[144px] -rotate-45 items-center justify-center gap-[3px] border-y border-white/40 bg-gradient-to-r from-[#fbd38d] via-[#f6a96b] to-[#e8785c] py-1 text-[8px] font-semibold uppercase leading-none tracking-[0.12em] text-[#3a1608]">
+                        <svg className="h-2 w-2" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" /></svg>
+                        Recommended
+                        <span className="sr-only"> for applicant tracking systems</span>
+                      </div>
+                    </div>
+                  )}
+                  <div className="absolute bottom-0 left-0 w-full bg-slate-900/50 py-1 text-center text-[9px] font-semibold uppercase tracking-widest text-white backdrop-blur-md">
+                    {label}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+    </>
+  );
 
   const renderActiveTemplate = () => {
     const Template = TEMPLATE_COMPONENTS[template] || TEMPLATE_COMPONENTS[DEFAULT_TEMPLATE];
@@ -1365,73 +1514,21 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
 
             {/* Templates Grid */}
             <div className="pro-scroll pro-scroll-dark flex-1 bg-[#091122] p-6 overflow-y-auto">
-              <div className="mb-6">
-                <h3 className="text-white text-[14px] font-semibold tracking-tight">All templates</h3>
-                <p className="mt-1 text-[11px] leading-snug text-slate-400">
-                  {TEMPLATE_SECTIONS.reduce((sum, group) => sum + group.templates.length, 0)} layouts in {TEMPLATE_SECTIONS.length} groups.
-                  {' '}The gold ribbon marks the layouts that scan most reliably in applicant tracking systems.
-                </p>
-              </div>
-              {TEMPLATE_SECTIONS.map((group) => (
-                <section key={group.id} aria-label={group.title} className="mb-9 last:mb-0">
-                  <div className="sticky top-0 z-20 -mx-6 mb-3 flex items-center gap-3 bg-[#091122]/85 px-6 py-2.5 backdrop-blur-md">
-                    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ring-1 ${group.id === 'ats-safe' ? 'bg-gradient-to-br from-[#f6a96b]/30 to-[#e8785c]/10 text-[#f7bf94] ring-[#f6a96b]/40' : 'bg-white/[0.06] text-slate-300 ring-white/10'}`}>
-                      <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        {GROUP_ICONS[group.icon] || GROUP_ICONS.grid}
-                      </svg>
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <h4 className="truncate text-[13px] font-semibold tracking-tight text-white">{group.title}</h4>
-                        <span className="rounded-full bg-white/10 px-1.5 py-px text-[10px] font-medium tabular-nums text-slate-300">{group.templates.length}</span>
-                      </div>
-                      {group.note && <p className="mt-0.5 truncate text-[11px] leading-snug text-slate-400">{group.note}</p>}
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-4">
-                    {group.templates.map(({ id, label, recommended }) => {
-                      // Render the real template (same as the showcase) so a new template needs no separate thumbnail.
-                      const Template = TEMPLATE_COMPONENTS[id];
-                      if (!Template) return null;
-                      return (
-                      <div
-                        key={id}
-                        onClick={() => setTemplate(id)}
-                        className={`relative group cursor-pointer overflow-hidden rounded-xl border-2 ring-1 ring-white/10 transition duration-200 hover:z-10 hover:scale-[1.03] active:scale-[0.97] motion-reduce:hover:scale-100 motion-reduce:active:scale-100 ${template === id ? 'border-[#d9856b]' : 'border-transparent'}`}
-                      >
-                        <TemplateThumb>
-                          <div className="pointer-events-none select-none" aria-hidden="true">
-                            <Template
-                              {...thumbProps}
-                              accentColor={color || DEFAULT_ACCENT[id]}
-                              edit={{ enabled: false }}
-                            />
-                          </div>
-                        </TemplateThumb>
-                        {recommended && (
-                          /* Angled sash across the top-left corner; the box clips both ends of the band. */
-                          <div className="pointer-events-none absolute left-0 top-0 z-10 h-[100px] w-[100px] overflow-hidden">
-                            <div className="absolute left-[-36px] top-[25px] flex w-[144px] -rotate-45 items-center justify-center gap-[3px] border-y border-white/40 bg-gradient-to-r from-[#fbd38d] via-[#f6a96b] to-[#e8785c] py-1 text-[8px] font-semibold uppercase leading-none tracking-[0.12em] text-[#3a1608]">
-                              <svg className="h-2 w-2" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" /></svg>
-                              Recommended
-                              <span className="sr-only"> for applicant tracking systems</span>
-                            </div>
-                          </div>
-                        )}
-                        <div className="absolute bottom-0 left-0 w-full bg-slate-900/50 backdrop-blur-md text-white text-[9px] font-semibold text-center py-1 uppercase tracking-widest">
-                          {label}
-                        </div>
-                      </div>
-                      );
-                    })}
-                  </div>
-                </section>
-              ))}
+              {renderTplControls(false)}
+              {renderTplSections(false)}
             </div>
               </>
             )}
           </div>
         </div>
+
+        {tplFull && createPortal(
+          <div role="dialog" aria-modal="true" aria-label="All templates" className="fixed inset-0 z-[70] flex flex-col bg-[#091122]">
+            <div className="shrink-0 border-b border-white/10 px-6 py-4">{renderTplControls(true)}</div>
+            <div className="pro-scroll pro-scroll-dark flex-1 overflow-y-auto px-6 pb-8 pt-4">{renderTplSections(true)}</div>
+          </div>,
+          document.body,
+        )}
 
         {/* Footer Actions */}
         <div className="hidden sm:flex items-center justify-end px-6 py-4 border-t border-slate-200 gap-3 shrink-0 bg-white">

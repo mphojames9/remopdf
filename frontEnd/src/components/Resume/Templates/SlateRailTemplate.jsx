@@ -209,7 +209,7 @@ const SlateRailTemplate = (props) => {
   const ratingDots = (rating) => (
     <div className="flex gap-1 shrink-0">
       {[1, 2, 3, 4, 5].map((i) => (
-        <span key={i} className="rounded-full" style={{ width: 5, height: 5, backgroundColor: i <= rating ? accentColor : dotOff }} />
+        <span key={i} style={{ width: 5, height: 5, backgroundColor: i <= rating ? accentColor : dotOff }} />
       ))}
     </div>
   );

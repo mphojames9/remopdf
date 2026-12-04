@@ -74,13 +74,13 @@ const contactKind = (c) => {
 };
 
 const ContactBadge = ({ kind, accentColor }) => (
-  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full" style={{ backgroundColor: tint(accentColor, 0.9) }}>
+  <span className="flex h-5 w-5 shrink-0 items-center justify-center " style={{ backgroundColor: tint(accentColor, 0.9) }}>
     {kind && ICONS[kind] ? (
       <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke={accentColor} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
         {ICONS[kind].map((d, i) => <path key={i} d={d} />)}
       </svg>
     ) : (
-      <span className="h-1 w-1 rounded-full" style={{ backgroundColor: accentColor }} />
+      <span className="h-1 w-1 " style={{ backgroundColor: accentColor }} />
     )}
   </span>
 );
@@ -114,7 +114,7 @@ const AtelierTemplate = (props) => {
   // Accent + hairline colour travel as CSS variables so headings rendered by the
   // shared extra-section helpers get the same bar-and-rule treatment.
   const headingStyle = { '--accent': accentColor, '--line': tint(accentColor, 0.8) };
-  const headingClass = `flex items-center gap-3 mb-4 text-[18px] font-bold tracking-tight text-slate-900 before:content-[''] before:h-6 before:w-1.5 before:shrink-0 before:rounded-sm before:bg-[color:var(--accent,#0f172a)] after:content-[''] after:h-px after:flex-1 after:bg-[color:var(--line,#e2e8f0)]`;
+  const headingClass = `flex items-center gap-3 mb-4 text-[18px] font-bold tracking-tight text-slate-900 before:content-[''] before:h-6 before:w-1.5 before:shrink-0 before:bg-[color:var(--accent,#0f172a)] after:content-[''] after:h-px after:flex-1 after:bg-[color:var(--line,#e2e8f0)]`;
   const heading = (key, text) => <h3 key={`${key}-h`} className={headingClass} style={headingStyle}>{text}</h3>;
 
   // Title on the left, dates in a soft pill on the right.
@@ -223,8 +223,8 @@ const AtelierTemplate = (props) => {
               <>
                 <div {...editAttrs(edit, 'personal')} className="relative flex items-center justify-between gap-6 overflow-hidden px-10 pb-14 pt-9 text-white" style={{ backgroundColor: accentColor }}>
                   {/* Soft geometry (white at low opacity, so it works on any accent colour) */}
-                  <div className="absolute -right-20 -top-24 h-72 w-72 rounded-full bg-white" style={{ opacity: 0.08 }} />
-                  <div className="absolute -bottom-20 right-28 h-44 w-44 rounded-full bg-white" style={{ opacity: 0.06 }} />
+                  <div className="absolute -right-20 -top-24 h-72 w-72 bg-white" style={{ opacity: 0.08 }} />
+                  <div className="absolute -bottom-20 right-28 h-44 w-44 bg-white" style={{ opacity: 0.06 }} />
                   <div className="relative min-w-0 flex-1">
                     <h1 className="text-[42px] font-extrabold leading-[1.05] tracking-tight break-words">{fullName || 'Your Name'}</h1>
                     {personal.profession && (
@@ -239,7 +239,7 @@ const AtelierTemplate = (props) => {
                 {contactList.length > 0 && (
                   <div
                     {...editAttrs(edit, 'personal')}
-                    className="relative z-10 -mt-7 mx-10 flex flex-wrap gap-x-6 gap-y-2 rounded-lg border bg-white px-5 py-3 text-[11px] text-slate-700"
+                    className="relative z-10 -mt-7 mx-10 flex flex-wrap gap-x-6 gap-y-2 border bg-white px-5 py-3 text-[11px] text-slate-700"
                     style={{ borderColor: tint(accentColor, 0.82) }}
                   >
                     {contactList.map((c, i) => (

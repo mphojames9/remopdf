@@ -326,8 +326,8 @@ const BordeauxEliteTemplate = (props) => {
           <div key={`skill-${s.id || i}`} className="mb-4" title={rating ? getSkillLevelLabel(rating) : undefined}>
             <p className="text-[13px] font-medium tracking-wide" style={{ color: SIDE_TEXT }}>{s.text}</p>
             {rating > 0 && (
-              <div className="mt-1.5 w-full overflow-hidden rounded-full" style={{ height: 2, backgroundColor: TRACK }}>
-                <div className="h-full rounded-full" style={{ width: `${(rating / 5) * 100}%`, backgroundColor: GOLD }} />
+              <div className="mt-1.5 w-full overflow-hidden " style={{ height: 2, backgroundColor: TRACK }}>
+                <div className="h-full " style={{ width: `${(rating / 5) * 100}%`, backgroundColor: GOLD }} />
               </div>
             )}
           </div>

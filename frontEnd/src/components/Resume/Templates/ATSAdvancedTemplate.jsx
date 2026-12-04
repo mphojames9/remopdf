@@ -84,7 +84,7 @@ const VALUE_ONLY_LABELS = new Set(['email', 'phone', 'tel', 'telephone', 'mobile
 
 // Heading: plain text with a thin rule under it. The rule is a CSS border, so the heading stays plain text.
 // The shared renderers receive the same class and style, so their headings match.
-const HEADING = 'relative mb-3 border-b pb-1.5 text-[22px] font-semibold leading-tight tracking-[-0.01em] after:absolute after:-bottom-[2px] after:left-0 after:h-[3px] after:w-14 after:rounded-full after:bg-[var(--tick)]';
+const HEADING = 'relative mb-3 border-b pb-1.5 text-[22px] font-semibold leading-tight tracking-[-0.01em] after:absolute after:-bottom-[2px] after:left-0 after:h-[3px] after:w-14 after:bg-[var(--tick)]';
 
 // Decorative botanicals: vector shapes only (no text, no images), faint, and behind everything. A spray is drawn
 // around a page corner (x <= 0, y >= 0, in px) and placed with a transform. Leaves are placed along each branch by

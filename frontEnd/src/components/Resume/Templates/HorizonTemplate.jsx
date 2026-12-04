@@ -82,18 +82,18 @@ const alpha = (hex, a) => {
 // Section heading: a filled dot, the title, then a rule that fades out.
 // The accent and the rule gradient come in through custom properties in headingStyle.
 const HEADING_BASE =
-  `flex items-center gap-2.5 mb-3 font-medium tracking-tight before:h-2 before:w-2 before:shrink-0 before:rounded-full before:bg-[var(--accent)] before:content-[''] after:h-px after:flex-1 after:[background-image:var(--rule)] after:content-['']`;
+  `flex items-center gap-2.5 mb-3 font-medium tracking-tight before:h-2 before:w-2 before:shrink-0 before:bg-[var(--accent)] before:content-[''] after:h-px after:flex-1 after:[background-image:var(--rule)] after:content-['']`;
 const MAIN_HEADING = `${HEADING_BASE} text-[15px]`;
 const SIDE_HEADING = `${HEADING_BASE} text-[13px]`;
 
 // Contact icons (stroke, 24px grid), chosen from what the entry looks like.
 const ICON_PATHS = {
-  mail: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>,
+  mail: <><rect x="3" y="5" width="18" height="14" /><path d="m3 7 9 6 9-6" /></>,
   phone: <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" />,
   pin: <><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z" /><circle cx="12" cy="10" r="2.5" /></>,
   globe: <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></>,
-  linkedin: <><rect x="3" y="3" width="18" height="18" rx="3" /><path d="M8 11v6M8 7.5v.01M12 17v-6M12 13.5a2.5 2.5 0 0 1 5 0V17" /></>,
-  calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></>,
+  linkedin: <><rect x="3" y="3" width="18" height="18" /><path d="M8 11v6M8 7.5v.01M12 17v-6M12 13.5a2.5 2.5 0 0 1 5 0V17" /></>,
+  calendar: <><rect x="3" y="5" width="18" height="16" /><path d="M3 10h18M8 3v4M16 3v4" /></>,
   flag: <path d="M5 21V4M5 4h11l-2 4 2 4H5" />,
   user: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>,
   heart: <path d="M12 20.5C5 15.5 3 12 3 9a4.5 4.5 0 0 1 9-1.5A4.5 4.5 0 0 1 21 9c0 3-2 6.5-9 11.5z" />,
@@ -273,14 +273,14 @@ const HorizonTemplate = (props) => {
               <div
                 {...editAttrs(edit, 'personal')}
                 className="flex shrink-0 items-center gap-7 overflow-hidden px-9 text-white"
-                style={{ height: HEADER_H, background: bandBg, borderBottomLeftRadius: 30, borderBottomRightRadius: 30 }}
+                style={{ height: HEADER_H, background: bandBg, }}
               >
                 <div className="shrink-0">
                   {personal.photo ? (
                     <ResumePhoto src={personal.photo} style={personal.photoStyle} borderColor="rgba(255,255,255,0.35)" />
                   ) : (
                     <div
-                      className="flex h-[88px] w-[88px] items-center justify-center rounded-[26px] text-[30px] font-light"
+                      className="flex h-[88px] w-[88px] items-center justify-center text-[30px] font-light"
                       style={{ background: 'rgba(255,255,255,0.1)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.22)' }}
                     >
                       {initials}
@@ -318,7 +318,7 @@ const HorizonTemplate = (props) => {
               className="flex min-h-0 flex-1"
               style={{ paddingTop: index === 0 ? ROW_PAD_TOP_FIRST : ROW_PAD_TOP_NEXT, paddingBottom: ROW_PAD_BOTTOM, paddingLeft: ROW_PAD_X }}
             >
-              <div className="flex shrink-0 flex-col" style={{ width: SIDEBAR_W, background: panelBg, borderRadius: 22 }}>
+              <div className="flex shrink-0 flex-col" style={{ width: SIDEBAR_W, background: panelBg, }}>
                 <div
                   ref={index === 0 ? side.firstBodyRef : undefined}
                   className="min-h-0 flex-1 overflow-hidden"

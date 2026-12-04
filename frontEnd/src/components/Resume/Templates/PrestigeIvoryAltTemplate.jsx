@@ -268,8 +268,8 @@ const PrestigeIvoryAltTemplate = (props) => {
           <div key={`skill-${s.id || i}`} className="mb-4" title={rating ? getSkillLevelLabel(rating) : undefined}>
             <p className="text-[13px] font-semibold" style={{ color: N800 }}>{s.text}</p>
             {rating > 0 && (
-              <div className="mt-1.5 w-full overflow-hidden rounded-full" style={{ height: 3, backgroundColor: LINE }}>
-                <div className="h-full rounded-full" style={{ width: `${(rating / 5) * 100}%`, backgroundColor: INK }} />
+              <div className="mt-1.5 w-full overflow-hidden " style={{ height: 3, backgroundColor: LINE }}>
+                <div className="h-full " style={{ width: `${(rating / 5) * 100}%`, backgroundColor: INK }} />
               </div>
             )}
           </div>
@@ -292,7 +292,7 @@ const PrestigeIvoryAltTemplate = (props) => {
       sideHeading('hobbies', 'Interests'),
       ...hobbyItems.map((item, i) => (
         <div key={`hobby-${i}`} className="flex items-center gap-3 mb-4 text-[13px]" style={{ color: N700 }}>
-          <span className="rounded-full shrink-0" style={{ width: 3, height: 3, backgroundColor: N400 }} />
+          <span className="shrink-0" style={{ width: 3, height: 3, backgroundColor: N400 }} />
           <span className="min-w-0 break-words">{renderInline(item, `hobby-${i}`)}</span>
         </div>
       )),

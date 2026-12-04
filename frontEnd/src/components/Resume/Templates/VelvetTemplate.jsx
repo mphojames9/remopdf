@@ -153,13 +153,13 @@ const resolveContactKinds = (lines) => {
 };
 
 const ICON_PATHS = {
-  mail: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>,
+  mail: <><rect x="3" y="5" width="18" height="14" /><path d="m3 7 9 6 9-6" /></>,
   phone: <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" />,
   pin: <><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z" /><circle cx="12" cy="10" r="2.5" /></>,
   globe: <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></>,
-  linkedin: <><rect x="3" y="3" width="18" height="18" rx="3" /><path d="M8 11v6M8 7.5v.01M12 17v-6M12 13.5a2.5 2.5 0 0 1 5 0V17" /></>,
+  linkedin: <><rect x="3" y="3" width="18" height="18" /><path d="M8 11v6M8 7.5v.01M12 17v-6M12 13.5a2.5 2.5 0 0 1 5 0V17" /></>,
   github: <><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.4 5.4 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4" /><path d="M9 18c-4.51 2-5-2-7-2" /></>,
-  calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></>,
+  calendar: <><rect x="3" y="5" width="18" height="16" /><path d="M3 10h18M8 3v4M16 3v4" /></>,
   person: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>,
   dot: <circle cx="12" cy="12" r="3" />,
 };
@@ -176,7 +176,7 @@ const breakAfterSlashes = (text) => {
 
 const ContactBadge = ({ name, rose }) => (
   <span
-    className="flex shrink-0 items-center justify-center rounded-full"
+    className="flex shrink-0 items-center justify-center "
     style={{ width: 28, height: 28, border: `1px solid ${alpha(rose, 0.4)}`, backgroundColor: alpha(rose, 0.1) }}
     aria-hidden="true"
   >
@@ -209,7 +209,7 @@ const VelvetTemplate = (props) => {
       className="flex items-center gap-3 text-[11px] font-bold uppercase mb-5"
       style={{ color: C.sideHead, letterSpacing: '0.3em' }}
     >
-      <span aria-hidden="true" className="shrink-0 rounded-full" style={{ width: 6, height: 6, backgroundColor: C.rose }} />
+      <span aria-hidden="true" className="shrink-0 " style={{ width: 6, height: 6, backgroundColor: C.rose }} />
       <span>{text}</span>
     </h3>
   );
@@ -220,7 +220,7 @@ const VelvetTemplate = (props) => {
     const style = { fontSize: 13, lineHeight: 1.9, fontWeight: 300, color: C.sideText, ...extra };
     return block.bullet ? (
       <div key={key} className="flex items-start gap-4 mb-2" style={style}>
-        <span aria-hidden="true" className="shrink-0 rounded-full" style={{ width: 4, height: 4, marginTop: 12, backgroundColor: alpha(C.rose, 0.7) }} />
+        <span aria-hidden="true" className="shrink-0 " style={{ width: 4, height: 4, marginTop: 12, backgroundColor: alpha(C.rose, 0.7) }} />
         <span className="min-w-0 break-words">{renderInline(block.text, key)}</span>
       </div>
     ) : (
@@ -258,7 +258,7 @@ const VelvetTemplate = (props) => {
       sideHeading('hobbies', 'Interests'),
       ...hobbyBlocks.map((block, i) => (
         <div key={`hobby-${i}`} className="flex items-start gap-4 mb-5" style={{ fontSize: 12, fontWeight: 300, color: C.sideText, letterSpacing: '0.025em', lineHeight: 1.5 }}>
-          <span aria-hidden="true" className="shrink-0 rounded-full" style={{ width: 4, height: 4, marginTop: 7, backgroundColor: alpha(C.rose, 0.7) }} />
+          <span aria-hidden="true" className="shrink-0 " style={{ width: 4, height: 4, marginTop: 7, backgroundColor: alpha(C.rose, 0.7) }} />
           <span className="min-w-0 break-words">{renderInline(block.text, `hobby-${i}`)}</span>
         </div>
       )),
@@ -299,7 +299,7 @@ const VelvetTemplate = (props) => {
       >
         <span
           aria-hidden="true"
-          className="flex shrink-0 items-center justify-center rounded-sm"
+          className="flex shrink-0 items-center justify-center "
           style={{ width: 24, height: 24, border: `1px solid ${alpha(C.rose, 0.6)}`, backgroundColor: alpha(C.rose, 0.1) }}
         >
           <svg viewBox="0 0 24 24" width={icon.size} height={icon.size} fill="none" stroke={C.roseMid} strokeWidth="2">{icon.path}</svg>
@@ -323,7 +323,7 @@ const VelvetTemplate = (props) => {
         {dot && (
           <span
             aria-hidden="true"
-            className="absolute rounded-full"
+            className="absolute "
             style={dot === 'solid'
               ? { width: 10, height: 10, left: -5, top: 14, backgroundColor: C.rose, boxShadow: `0 0 6px ${alpha(C.rose, 0.5)}` }
               : { width: 10, height: 10, left: -5, top: 14, backgroundColor: C.cream, border: `2px solid ${C.rose}` }}
@@ -422,7 +422,7 @@ const VelvetTemplate = (props) => {
             <div className="shrink-0 break-words font-medium" style={{ width: 180, fontSize: 13, color: C.inkBody, letterSpacing: '0.025em', lineHeight: 1.4, paddingRight: 8 }}>{s.text}</div>
             {pct > 0 && (
               <div className="flex min-w-0 flex-1 items-center gap-4" style={{ paddingRight: 40 }}>
-                <div className="relative flex-1 overflow-hidden rounded" style={{ height: 3, backgroundColor: C.track }}>
+                <div className="relative flex-1 overflow-hidden " style={{ height: 3, backgroundColor: C.track }}>
                   <div
                     className="absolute left-0 top-0"
                     style={{ height: '100%', width: `${pct}%`, backgroundImage: `linear-gradient(to right, ${alpha(C.rose, 0.7)}, ${C.roseMid})` }}
@@ -539,10 +539,10 @@ const VelvetTemplate = (props) => {
                           style={{ inset: -16, backgroundImage: `radial-gradient(circle closest-side at 50% 50%, ${alpha(C.rose, 0.18)} 0%, ${alpha(C.rose, 0)} 100%)` }}
                         />
                         <div
-                          className="relative w-full h-full overflow-hidden rounded-full"
+                          className="relative w-full h-full overflow-hidden "
                           style={{ padding: 4, border: `2px solid ${alpha(C.rose, 0.4)}` }}
                         >
-                          <div className="w-full h-full overflow-hidden rounded-full" style={{ backgroundColor: C.sideBg, filter: 'grayscale(0.1) sepia(0.2)' }}>
+                          <div className="w-full h-full overflow-hidden " style={{ backgroundColor: C.sideBg, filter: 'grayscale(0.1) sepia(0.2)' }}>
                             <ResumePhoto src={personal.photo} style={{ ...(personal.photoStyle || {}), shape: 'circle', border: 'none' }} sizePx={180} />
                           </div>
                         </div>

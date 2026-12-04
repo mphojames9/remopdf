@@ -67,12 +67,12 @@ const SIDE_HEADING = `${HEADING_BASE} text-[11.5px] tracking-[0.2em]`;
 
 // Small stroke icons for the contact column.
 const ICON_PATHS = {
-  mail: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>,
+  mail: <><rect x="3" y="5" width="18" height="14" /><path d="m3 7 9 6 9-6" /></>,
   phone: <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" />,
   pin: <><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z" /><circle cx="12" cy="10" r="2.5" /></>,
   globe: <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></>,
-  linkedin: <><rect x="3" y="3" width="18" height="18" rx="3" /><path d="M8 11v6M8 7.5v.01M12 17v-6M12 13.5a2.5 2.5 0 0 1 5 0V17" /></>,
-  calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></>,
+  linkedin: <><rect x="3" y="3" width="18" height="18" /><path d="M8 11v6M8 7.5v.01M12 17v-6M12 13.5a2.5 2.5 0 0 1 5 0V17" /></>,
+  calendar: <><rect x="3" y="5" width="18" height="16" /><path d="M3 10h18M8 3v4M16 3v4" /></>,
   flag: <path d="M5 21V4M5 4h11l-2 4 2 4H5" />,
   user: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>,
   heart: <path d="M12 20.5C5 15.5 3 12 3 9a4.5 4.5 0 0 1 9-1.5A4.5 4.5 0 0 1 21 9c0 3-2 6.5-9 11.5z" />,
@@ -199,7 +199,7 @@ const GoldExecutiveTemplate = (props) => {
       heading('skills', 'Skills', SIDE_HEADING),
       ...namedSkills.map((s, i) => (
         <div key={`skill-${s.id ?? i}`} className="flex items-start gap-2.5 py-[2.5px] text-[12px] leading-snug text-slate-800">
-          <span className="mt-[6px] h-[5px] w-[5px] shrink-0 rounded-full" style={{ backgroundColor: accentColor }} />
+          <span className="mt-[6px] h-[5px] w-[5px] shrink-0 " style={{ backgroundColor: accentColor }} />
           <span className="min-w-0 [overflow-wrap:anywhere]">{s.text}</span>
         </div>
       )),

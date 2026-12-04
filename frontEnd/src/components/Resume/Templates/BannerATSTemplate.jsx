@@ -56,15 +56,15 @@ const darken = (color, amount) => {
 /* ------------------------------ Contact icons ------------------------------ */
 // Small stroke icons (24x24 grid). They are shapes only: aria-hidden, no text.
 const CONTACT_ICON_PATHS = {
-  mail: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" /></>,
+  mail: <><rect x="3" y="5" width="18" height="14" /><path d="M3 7l9 6 9-6" /></>,
   phone: <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />,
   location: <><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></>,
   web: <><circle cx="12" cy="12" r="10" /><line x1="2" y1="12" x2="22" y2="12" /><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" /></>,
-  born: <><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></>,
+  born: <><rect x="3" y="4" width="18" height="18" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></>,
   nationality: <><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" /><line x1="4" y1="22" x2="4" y2="15" /></>,
   gender: <><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></>,
   marital: <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />,
-  licence: <><rect x="2" y="5" width="20" height="14" rx="2" /><circle cx="8" cy="12" r="2" /><path d="M13 10h5M13 14h5" /></>,
+  licence: <><rect x="2" y="5" width="20" height="14" /><circle cx="8" cy="12" r="2" /><path d="M13 10h5M13 14h5" /></>,
 };
 
 // Which icon a contact entry gets. The entries are plain strings, so the type is read from the wording
@@ -154,7 +154,7 @@ const BannerATSTemplate = (props) => {
     <div key={`${kind}-${item.id}-title`} className={`flex justify-between items-start gap-3 ${meta ? 'mb-0.5' : 'mb-2'}`}>
       <p className="font-bold text-[13px] leading-snug" style={{ color: INK }}>{title}</p>
       {date && (
-        <span className="shrink-0 px-2 py-0.5 mt-px rounded-full text-[10px] font-semibold whitespace-nowrap" style={{ backgroundColor: pillBg, color: accentText }}>{date}</span>
+        <span className="shrink-0 px-2 py-0.5 mt-px text-[10px] font-semibold whitespace-nowrap" style={{ backgroundColor: pillBg, color: accentText }}>{date}</span>
       )}
     </div>,
     meta && (
@@ -238,8 +238,8 @@ const BannerATSTemplate = (props) => {
   const headerBlocks = markSection(edit, 'personal', [
     <div key="page-header" className="relative flex flex-col w-full h-full">
       {/* decorative shapes (no text) */}
-      <div aria-hidden="true" className="absolute rounded-full" style={{ width: 260, height: 260, right: -70, top: -110, backgroundColor: 'rgba(255,255,255,0.05)' }} />
-      <div aria-hidden="true" className="absolute rounded-full" style={{ width: 150, height: 150, right: 90, top: -80, border: '1px solid rgba(255,255,255,0.12)' }} />
+      <div aria-hidden="true" className="absolute " style={{ width: 260, height: 260, right: -70, top: -110, backgroundColor: 'rgba(255,255,255,0.05)' }} />
+      <div aria-hidden="true" className="absolute " style={{ width: 150, height: 150, right: 90, top: -80, border: '1px solid rgba(255,255,255,0.12)' }} />
 
       <div className="relative flex flex-col justify-center shrink-0" style={{ height: TOP_H, padding: '0 40px' }}>
         <h1 className="break-words" style={{ fontFamily: NAME_FONT, fontSize: nameSize, lineHeight: 1.08, letterSpacing: '-0.01em', color: '#FFFFFF' }}>

@@ -155,13 +155,13 @@ const CorporateLegacyTemplate = (props) => {
   // Headings (and entry headers) are <h3>, which the paginator never leaves alone at the bottom of a page.
   const sideHeading = (key, text) => (
     <h3 key={`${key}-h`} className="flex items-center gap-3 mb-4 text-[11px] font-black uppercase" style={{ letterSpacing: '0.3em', color: WHITE }}>
-      <span className="rounded-full shrink-0" style={{ width: 6, height: 6, backgroundColor: GOLD }} />
+      <span className="shrink-0" style={{ width: 6, height: 6, backgroundColor: GOLD }} />
       {text}
     </h3>
   );
   const mainHeading = (key, text, icon) => (
     <h3 key={`${key}-h`} className="flex items-center gap-3 mb-4 text-[12px] font-black uppercase" style={{ letterSpacing: '0.3em', color: WHITE }}>
-      <span className="shrink-0 rounded flex items-center justify-center" style={{ width: 24, height: 24, border: `1px solid ${BOX_EDGE}`, color: GOLD }}>
+      <span className="shrink-0 flex items-center justify-center" style={{ width: 24, height: 24, border: `1px solid ${BOX_EDGE}`, color: GOLD }}>
         <Icon name={icon} size={13} />
       </span>
       {text}
@@ -205,7 +205,7 @@ const CorporateLegacyTemplate = (props) => {
     <h3 key={key} className="flex relative pt-2 pb-1" style={TIMELINE}>
       <span
         aria-hidden="true"
-        className="absolute rounded-full"
+        className="absolute "
         style={filled
           ? { left: -5, top: 14, width: 10, height: 10, backgroundColor: GOLD, boxShadow: '0 0 8px rgba(212, 175, 55, 0.6)' }
           : { left: -5, top: 14, width: 10, height: 10, backgroundColor: 'rgba(255, 255, 255, 0.2)', border: `2px solid ${pageBg}` }}
@@ -281,7 +281,7 @@ const CorporateLegacyTemplate = (props) => {
             <div className="shrink-0 text-[13px] font-medium" style={{ width: NAME_COL, letterSpacing: '0.025em', color: TEXT }}>{s.text}</div>
             {rating > 0 && (
               <div className="flex-1 min-w-0 flex items-center gap-4">
-                <div className="flex-1 relative overflow-hidden rounded" style={{ height: 2, backgroundColor: LINE }}>
+                <div className="flex-1 relative overflow-hidden " style={{ height: 2, backgroundColor: LINE }}>
                   <div className="absolute top-0 left-0 h-full" style={{ width: `${(rating / 5) * 100}%`, backgroundImage: `linear-gradient(to right, rgba(212, 175, 55, 0.5), ${GOLD})` }} />
                 </div>
                 <span className="text-[11px] font-medium text-right shrink-0" style={{ width: 68, color: DIM }}>{label}</span>
@@ -347,7 +347,7 @@ const CorporateLegacyTemplate = (props) => {
       sideHeading('hobbies', 'Interests'),
       ...hobbyItems.map((item, i) => (
         <div key={`hobby-${i}`} className="flex items-center gap-4 text-[12px] font-light mb-3" style={{ letterSpacing: '0.025em', color: MUTED }}>
-          <span className="rounded-full shrink-0" style={{ width: 4, height: 4, backgroundColor: 'rgba(212, 175, 55, 0.5)' }} />
+          <span className="shrink-0" style={{ width: 4, height: 4, backgroundColor: 'rgba(212, 175, 55, 0.5)' }} />
           <span className="min-w-0 break-words">{renderInline(item, `hobby-${i}`)}</span>
         </div>
       )),
@@ -368,7 +368,7 @@ const CorporateLegacyTemplate = (props) => {
         {/* The glow is a soft radial gradient, which the PDF export draws the same way as the screen. */}
         <div
           aria-hidden="true"
-          className="absolute rounded-full"
+          className="absolute "
           style={{ top: -16, right: -16, bottom: -16, left: -16, backgroundImage: 'radial-gradient(circle, rgba(212,175,55,0.22) 0%, rgba(212,175,55,0.08) 55%, rgba(212,175,55,0) 72%)' }}
         />
         <div className="relative">
@@ -416,7 +416,7 @@ const CorporateLegacyTemplate = (props) => {
     sideHeading('contact', 'Contact'),
     ...contactLines.map((line, i) => (
       <div key={`contact-${i}`} className="flex items-center gap-3 mb-3 text-[12px]">
-        <span className="shrink-0 rounded-full flex items-center justify-center" style={{ width: 28, height: 28, border: `1px solid ${GOLD_EDGE}`, backgroundColor: GOLD_FILL, color: GOLD }}>
+        <span className="shrink-0 flex items-center justify-center" style={{ width: 28, height: 28, border: `1px solid ${GOLD_EDGE}`, backgroundColor: GOLD_FILL, color: GOLD }}>
           <Icon name={contactIcons[i]} size={14} strokeWidth={1.5} />
         </span>
         <span className="min-w-0 break-words font-light" style={{ letterSpacing: '0.01em', color: MUTED }}>{withBreaks(line.replace(/^https?:\/\//i, ''))}</span>
