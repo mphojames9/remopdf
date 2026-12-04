@@ -39,6 +39,11 @@ import BasicCenteredTemplate from './Resume/Templates/BasicCenteredTemplate';
 import BasicSplitTemplate from './Resume/Templates/BasicSplitTemplate';
 import BasicSidebarTemplate from './Resume/Templates/BasicSidebarTemplate';
 import BasicCompactTemplate from './Resume/Templates/BasicCompactTemplate';
+import PlainClassicTemplate from './Resume/Templates/PlainClassicTemplate';
+import PlainSerifTemplate from './Resume/Templates/PlainSerifTemplate';
+import PlainGutterTemplate from './Resume/Templates/PlainGutterTemplate';
+import PlainSidebarTemplate from './Resume/Templates/PlainSidebarTemplate';
+import PlainCompactTemplate from './Resume/Templates/PlainCompactTemplate';
 import { DEFAULT_ACCENT } from './Resume/Templates/templateShared';
 
 const STORAGE_KEY_TEMPLATE = 'resumeBuilder:selectedTemplate';
@@ -522,6 +527,11 @@ const TEMPLATE_CARDS = [
   { id: 'basic-split', label: 'Basic Split', note: 'Dates in a left gutter, details on the right.', Template: BasicSplitTemplate },
   { id: 'basic-sidebar', label: 'Basic Sidebar', note: 'Plain two columns with a light sidebar.', Template: BasicSidebarTemplate },
   { id: 'basic-compact', label: 'Basic Compact', note: 'Dense single column that fits more on a page.', Template: BasicCompactTemplate },
+  { id: 'plain-classic', label: 'Plain Classic', note: 'Bare left-aligned single column with thin rules.', Template: PlainClassicTemplate },
+  { id: 'plain-serif', label: 'Plain Serif', note: 'Bare serif page with a centred header.', Template: PlainSerifTemplate },
+  { id: 'plain-gutter', label: 'Plain Gutter', note: 'Section names in a left margin, content on the right.', Template: PlainGutterTemplate },
+  { id: 'plain-sidebar', label: 'Plain Sidebar', note: 'Two plain columns split by a single line.', Template: PlainSidebarTemplate },
+  { id: 'plain-compact', label: 'Plain Compact', note: 'Tight, small-type page that fits more.', Template: PlainCompactTemplate },
 ];
 
 const TEMPLATE_IDS = TEMPLATE_CARDS.map((c) => c.id);

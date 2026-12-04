@@ -449,6 +449,11 @@ const TEMPLATE_CARDS = [
   { id: 'basic-split', label: 'Basic Split' },
   { id: 'basic-sidebar', label: 'Basic Sidebar' },
   { id: 'basic-compact', label: 'Basic Compact' },
+  { id: 'plain-classic', label: 'Plain Classic' },
+  { id: 'plain-serif', label: 'Plain Serif' },
+  { id: 'plain-gutter', label: 'Plain Gutter' },
+  { id: 'plain-sidebar', label: 'Plain Sidebar' },
+  { id: 'plain-compact', label: 'Plain Compact' },
 ];
 
 export { TemplateThumb, TEMPLATE_CARDS, DEMO_RESUME, SidebarThumb, GreenHeaderThumb, PinkHeaderThumb, DarkTopThumb };

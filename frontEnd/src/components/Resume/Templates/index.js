@@ -33,6 +33,11 @@ import BasicCenteredTemplate from './BasicCenteredTemplate';
 import BasicSplitTemplate from './BasicSplitTemplate';
 import BasicSidebarTemplate from './BasicSidebarTemplate';
 import BasicCompactTemplate from './BasicCompactTemplate';
+import PlainClassicTemplate from './PlainClassicTemplate';
+import PlainSerifTemplate from './PlainSerifTemplate';
+import PlainGutterTemplate from './PlainGutterTemplate';
+import PlainSidebarTemplate from './PlainSidebarTemplate';
+import PlainCompactTemplate from './PlainCompactTemplate';
 
 // One entry per template, keyed by the id that ResumeBuilder saves.
 export const TEMPLATE_COMPONENTS = {
@@ -71,6 +76,11 @@ export const TEMPLATE_COMPONENTS = {
   'basic-split': BasicSplitTemplate,
   'basic-sidebar': BasicSidebarTemplate,
   'basic-compact': BasicCompactTemplate,
+  'plain-classic': PlainClassicTemplate,
+  'plain-serif': PlainSerifTemplate,
+  'plain-gutter': PlainGutterTemplate,
+  'plain-sidebar': PlainSidebarTemplate,
+  'plain-compact': PlainCompactTemplate,
 };
 
 export const TEMPLATE_IDS = Object.keys(TEMPLATE_COMPONENTS);
@@ -101,6 +111,11 @@ export { BlueSidebarTemplate, GreenHeaderTemplate, PinkHeaderTemplate, DarkTopTe
   BasicSplitTemplate,
   BasicSidebarTemplate,
   BasicCompactTemplate,
+  PlainClassicTemplate,
+  PlainSerifTemplate,
+  PlainGutterTemplate,
+  PlainSidebarTemplate,
+  PlainCompactTemplate,
 };
 export { TemplateThumb, TEMPLATE_CARDS } from './TemplateThumbs';
 export {

@@ -24,6 +24,10 @@ export const SKILL_LEVEL_DISPLAY = {
   'basic-centered': { name: 'Basic Centered', shows: 'words' },
   'basic-split': { name: 'Basic Split', shows: 'words' },
   'basic-sidebar': { name: 'Basic Sidebar', shows: 'words' },
+  'plain-classic': { name: 'Plain Classic', shows: 'words' },
+  'plain-serif': { name: 'Plain Serif', shows: 'words' },
+  'plain-gutter': { name: 'Plain Gutter', shows: 'words' },
+  'plain-sidebar': { name: 'Plain Sidebar', shows: 'words' },
 
   'green-header': { name: 'Accent', shows: 'visual' },
   'pink-header': { name: 'Modern', shows: 'visual' },
@@ -51,6 +55,7 @@ export const SKILL_LEVEL_DISPLAY = {
   'khaki-pioneer': { name: 'Pioneer', shows: 'none' },
   'stone-journal': { name: 'Journal', shows: 'none' },
   'basic-compact': { name: 'Basic Compact', shows: 'none' },
+  'plain-compact': { name: 'Plain Compact', shows: 'none' },
 };
 
 export const skillLevelDisplay = (templateId) => (SKILL_LEVEL_DISPLAY[templateId] ? SKILL_LEVEL_DISPLAY[templateId].shows : 'visual');

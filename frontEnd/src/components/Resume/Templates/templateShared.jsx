@@ -198,6 +198,11 @@ const DEFAULT_ACCENT = {
   'basic-split': '#1e3a8a',
   'basic-sidebar': '#0f766e',
   'basic-compact': '#1d4ed8',
+  'plain-classic': '#111827',
+  'plain-serif': '#44403c',
+  'plain-gutter': '#334155',
+  'plain-sidebar': '#1f2937',
+  'plain-compact': '#475569',
 };
 
 // Deep, muted tones that read as professional. Each is dark enough to carry white
