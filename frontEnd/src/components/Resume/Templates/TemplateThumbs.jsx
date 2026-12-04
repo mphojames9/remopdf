@@ -422,11 +422,15 @@ const ChronicleThumb = ({ accent = DEFAULT_ACCENT['chronicle'] }) => {
 //   modern         one column under a designed header. Fine for most employers.
 //   sidebar        two columns. Some scanners read the columns in the wrong order.
 //   creative       photos, timelines, decorative headers. Best sent straight to a person.
+//
+// Each group has `icon` (a key of GROUP_ICONS in pages/ResumeBuilder.jsx) and a one-line `note` shown under its
+// title, so keep the note short. `recommended` cards get the angled "Recommended" ribbon on their corner.
 const TEMPLATE_GROUPS = [
   {
     id: 'sa-traditional',
     title: 'SA traditional',
-    note: 'The standard South African CV: a framed page with a Personal Details table.',
+    icon: 'flag',
+    note: 'The classic South African CV layout',
     templates: [
       { id: 'sa-standard', label: 'SA traditional template' },
     ],
@@ -434,7 +438,8 @@ const TEMPLATE_GROUPS = [
   {
     id: 'ats-safe',
     title: 'ATS-safe',
-    note: 'One column, plain text, no photo. Best for online application forms.',
+    icon: 'shield',
+    note: 'Text-only single column for online forms',
     templates: [
       { id: 'ats-clean', label: 'Plain ATS', recommended: true },
       { id: 'classic-ats', label: 'Classic ATS', recommended: true },
@@ -450,7 +455,8 @@ const TEMPLATE_GROUPS = [
   {
     id: 'modern',
     title: 'Modern single column',
-    note: 'One column under a designed header. Fine for most employers.',
+    icon: 'sparkles',
+    note: 'Single column with a designed header',
     templates: [
       { id: 'indigo-ledger', label: 'Indigo Ledger' },
       { id: 'halo-soft', label: 'Halo Soft' },
@@ -464,7 +470,8 @@ const TEMPLATE_GROUPS = [
   {
     id: 'sidebar',
     title: 'Sidebar',
-    note: 'Two columns. Look best sent to a person; some scanners read the columns in the wrong order.',
+    icon: 'columns',
+    note: 'Two columns. Best sent to a person',
     templates: [
       { id: 'parchment', label: 'Parchment', Thumb: SidebarThumb },
       { id: 'gold-executive', label: 'Gold Executive' },
@@ -488,7 +495,8 @@ const TEMPLATE_GROUPS = [
   {
     id: 'creative',
     title: 'Executive & creative',
-    note: 'Photos, timelines and decorative headers. Best sent straight to a person.',
+    icon: 'palette',
+    note: 'Eye-catching. Best sent to a person',
     templates: [
       { id: 'regent', label: 'Regent', Thumb: RegentThumb },
       { id: 'atelier', label: 'Atelier', Thumb: AtelierThumb },

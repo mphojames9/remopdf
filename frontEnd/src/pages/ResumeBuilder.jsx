@@ -154,6 +154,16 @@ const normalizeSectionOrder = (saved) => {
   return [...kept, ...DEFAULT_SECTION_ORDER.filter((key) => !kept.includes(key))];
 };
 
+// Line icons for the picker's group headers (24x24, stroke). A group names its icon in TEMPLATE_GROUPS.
+const GROUP_ICONS = {
+  flag: (<><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" /><path d="M4 22v-7" /></>),
+  shield: (<><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /><path d="m9 12 2 2 4-4" /></>),
+  sparkles: (<path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.14-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.14a.5.5 0 0 1 .96 0L14.06 8.5a2 2 0 0 0 1.44 1.44l6.14 1.58a.5.5 0 0 1 0 .96L15.5 14.06a2 2 0 0 0-1.44 1.44l-1.58 6.14a.5.5 0 0 1-.96 0z" />),
+  columns: (<><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M9 3v18" /></>),
+  palette: (<><circle cx="13.5" cy="6.5" r=".6" fill="currentColor" /><circle cx="17.5" cy="10.5" r=".6" fill="currentColor" /><circle cx="8.5" cy="7.5" r=".6" fill="currentColor" /><circle cx="6.5" cy="12.5" r=".6" fill="currentColor" /><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13-.29-.29-.44-.65-.44-1.12a1.64 1.64 0 0 1 1.67-1.67h2c3.05 0 5.55-2.5 5.55-5.55C21.97 6.01 17.46 2 12 2z" /></>),
+  grid: (<><rect width="7" height="7" x="3" y="3" rx="1" /><rect width="7" height="7" x="14" y="3" rx="1" /><rect width="7" height="7" x="14" y="14" rx="1" /><rect width="7" height="7" x="3" y="14" rx="1" /></>),
+};
+
 // The "All templates" picker, in groups (see TEMPLATE_GROUPS in Templates/TemplateThumbs.jsx). A template that is
 // registered but not in any group yet still shows, in a "More" group at the end, so it is never hidden by accident.
 const TEMPLATE_SECTIONS = (() => {
@@ -162,7 +172,7 @@ const TEMPLATE_SECTIONS = (() => {
     id,
     label: id.split('-').map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' '),
   }));
-  return rest.length ? [...TEMPLATE_GROUPS, { id: 'more', title: 'More', templates: rest }] : TEMPLATE_GROUPS;
+  return rest.length ? [...TEMPLATE_GROUPS, { id: 'more', title: 'More', icon: 'grid', note: 'Other layouts', templates: rest }] : TEMPLATE_GROUPS;
 })();
 
 // Demo resume for the "All templates" thumbnails. It is only shown while the user's own resume is
@@ -1355,11 +1365,29 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
 
             {/* Templates Grid */}
             <div className="pro-scroll pro-scroll-dark flex-1 bg-[#091122] p-6 overflow-y-auto">
-              <h3 className="text-white text-[13px] font-extrabold mb-5">All templates</h3>
+              <div className="mb-6">
+                <h3 className="text-white text-[14px] font-semibold tracking-tight">All templates</h3>
+                <p className="mt-1 text-[11px] leading-snug text-slate-400">
+                  {TEMPLATE_SECTIONS.reduce((sum, group) => sum + group.templates.length, 0)} layouts in {TEMPLATE_SECTIONS.length} groups.
+                  {' '}The gold ribbon marks the layouts that scan most reliably in applicant tracking systems.
+                </p>
+              </div>
               {TEMPLATE_SECTIONS.map((group) => (
-                <section key={group.id} aria-label={group.title} className="mb-8 last:mb-0">
-                  <h4 className="text-white text-[12px] font-semibold">{group.title}</h4>
-                  {group.note && <p className="mt-1 mb-3 text-[11px] leading-snug text-slate-400">{group.note}</p>}
+                <section key={group.id} aria-label={group.title} className="mb-9 last:mb-0">
+                  <div className="sticky top-0 z-20 -mx-6 mb-3 flex items-center gap-3 bg-[#091122]/85 px-6 py-2.5 backdrop-blur-md">
+                    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ring-1 ${group.id === 'ats-safe' ? 'bg-gradient-to-br from-[#f6a96b]/30 to-[#e8785c]/10 text-[#f7bf94] ring-[#f6a96b]/40' : 'bg-white/[0.06] text-slate-300 ring-white/10'}`}>
+                      <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        {GROUP_ICONS[group.icon] || GROUP_ICONS.grid}
+                      </svg>
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <h4 className="truncate text-[13px] font-semibold tracking-tight text-white">{group.title}</h4>
+                        <span className="rounded-full bg-white/10 px-1.5 py-px text-[10px] font-medium tabular-nums text-slate-300">{group.templates.length}</span>
+                      </div>
+                      {group.note && <p className="mt-0.5 truncate text-[11px] leading-snug text-slate-400">{group.note}</p>}
+                    </div>
+                  </div>
                   <div className="grid grid-cols-2 gap-4">
                     {group.templates.map(({ id, label, recommended }) => {
                       // Render the real template (same as the showcase) so a new template needs no separate thumbnail.
@@ -1369,7 +1397,7 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
                       <div
                         key={id}
                         onClick={() => setTemplate(id)}
-                        className={`relative group cursor-pointer overflow-hidden border-2 transition duration-200 hover:z-10 hover:scale-[1.03] active:scale-[0.97] motion-reduce:hover:scale-100 motion-reduce:active:scale-100 ${template === id ? 'border-[#d9856b]' : 'border-transparent'}`}
+                        className={`relative group cursor-pointer overflow-hidden rounded-xl border-2 ring-1 ring-white/10 transition duration-200 hover:z-10 hover:scale-[1.03] active:scale-[0.97] motion-reduce:hover:scale-100 motion-reduce:active:scale-100 ${template === id ? 'border-[#d9856b]' : 'border-transparent'}`}
                       >
                         <TemplateThumb>
                           <div className="pointer-events-none select-none" aria-hidden="true">
@@ -1381,12 +1409,13 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
                           </div>
                         </TemplateThumb>
                         {recommended && (
-                          <div
-                            title="One column, plain text: the most reliable with applicant tracking systems"
-                            className="absolute top-1.5 left-1.5 z-10 flex items-center gap-1 rounded-full bg-slate-900/50 backdrop-blur-md px-2 py-0.5 text-white text-[8px] font-semibold uppercase tracking-widest"
-                          >
-                            <svg className="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
-                            Recommended
+                          /* Angled sash across the top-left corner; the box clips both ends of the band. */
+                          <div className="pointer-events-none absolute left-0 top-0 z-10 h-[100px] w-[100px] overflow-hidden">
+                            <div className="absolute left-[-36px] top-[25px] flex w-[144px] -rotate-45 items-center justify-center gap-[3px] border-y border-white/40 bg-gradient-to-r from-[#fbd38d] via-[#f6a96b] to-[#e8785c] py-1 text-[8px] font-semibold uppercase leading-none tracking-[0.12em] text-[#3a1608]">
+                              <svg className="h-2 w-2" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" /></svg>
+                              Recommended
+                              <span className="sr-only"> for applicant tracking systems</span>
+                            </div>
                           </div>
                         )}
                         <div className="absolute bottom-0 left-0 w-full bg-slate-900/50 backdrop-blur-md text-white text-[9px] font-semibold text-center py-1 uppercase tracking-widest">
