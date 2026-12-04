@@ -37,7 +37,7 @@ import {
   DEFAULT_TEMPLATE,
   resolveTemplateId,
   TemplateThumb,
-  TEMPLATE_CARDS,
+  TEMPLATE_GROUPS,
   IconPencil,
   IconTrash,
   PAGE_NUMBER_FORMATS,
@@ -153,6 +153,17 @@ const normalizeSectionOrder = (saved) => {
     : [];
   return [...kept, ...DEFAULT_SECTION_ORDER.filter((key) => !kept.includes(key))];
 };
+
+// The "All templates" picker, in groups (see TEMPLATE_GROUPS in Templates/TemplateThumbs.jsx). A template that is
+// registered but not in any group yet still shows, in a "More" group at the end, so it is never hidden by accident.
+const TEMPLATE_SECTIONS = (() => {
+  const grouped = new Set(TEMPLATE_GROUPS.flatMap((group) => group.templates.map((card) => card.id)));
+  const rest = TEMPLATE_IDS.filter((id) => !grouped.has(id)).map((id) => ({
+    id,
+    label: id.split('-').map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' '),
+  }));
+  return rest.length ? [...TEMPLATE_GROUPS, { id: 'more', title: 'More', templates: rest }] : TEMPLATE_GROUPS;
+})();
 
 // Demo resume for the "All templates" thumbnails. It is only shown while the user's own resume is
 // still empty, so every template previews with real-looking content in every section instead of
@@ -1345,33 +1356,48 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
             {/* Templates Grid */}
             <div className="pro-scroll pro-scroll-dark flex-1 bg-[#091122] p-6 overflow-y-auto">
               <h3 className="text-white text-[13px] font-extrabold mb-5">All templates</h3>
-              <div className="grid grid-cols-2 gap-4">
-                {TEMPLATE_CARDS.map(({ id, label }) => {
-                  // Render the real template (same as the showcase) so a new template needs no separate thumbnail.
-                  const Template = TEMPLATE_COMPONENTS[id];
-                  if (!Template) return null;
-                  return (
-                  <div
-                    key={id}
-                    onClick={() => setTemplate(id)}
-                    className={`relative group cursor-pointer overflow-hidden border-2 transition duration-200 hover:z-10 hover:scale-[1.03] active:scale-[0.97] motion-reduce:hover:scale-100 motion-reduce:active:scale-100 ${template === id ? 'border-[#d9856b]' : 'border-transparent'}`}
-                  >
-                    <TemplateThumb>
-                      <div className="pointer-events-none select-none" aria-hidden="true">
-                        <Template
-                          {...thumbProps}
-                          accentColor={color || DEFAULT_ACCENT[id]}
-                          edit={{ enabled: false }}
-                        />
+              {TEMPLATE_SECTIONS.map((group) => (
+                <section key={group.id} aria-label={group.title} className="mb-8 last:mb-0">
+                  <h4 className="text-white text-[12px] font-semibold">{group.title}</h4>
+                  {group.note && <p className="mt-1 mb-3 text-[11px] leading-snug text-slate-400">{group.note}</p>}
+                  <div className="grid grid-cols-2 gap-4">
+                    {group.templates.map(({ id, label, recommended }) => {
+                      // Render the real template (same as the showcase) so a new template needs no separate thumbnail.
+                      const Template = TEMPLATE_COMPONENTS[id];
+                      if (!Template) return null;
+                      return (
+                      <div
+                        key={id}
+                        onClick={() => setTemplate(id)}
+                        className={`relative group cursor-pointer overflow-hidden border-2 transition duration-200 hover:z-10 hover:scale-[1.03] active:scale-[0.97] motion-reduce:hover:scale-100 motion-reduce:active:scale-100 ${template === id ? 'border-[#d9856b]' : 'border-transparent'}`}
+                      >
+                        <TemplateThumb>
+                          <div className="pointer-events-none select-none" aria-hidden="true">
+                            <Template
+                              {...thumbProps}
+                              accentColor={color || DEFAULT_ACCENT[id]}
+                              edit={{ enabled: false }}
+                            />
+                          </div>
+                        </TemplateThumb>
+                        {recommended && (
+                          <div
+                            title="One column, plain text: the most reliable with applicant tracking systems"
+                            className="absolute top-1.5 left-1.5 z-10 flex items-center gap-1 rounded-full bg-slate-900/50 backdrop-blur-md px-2 py-0.5 text-white text-[8px] font-semibold uppercase tracking-widest"
+                          >
+                            <svg className="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
+                            Recommended
+                          </div>
+                        )}
+                        <div className="absolute bottom-0 left-0 w-full bg-slate-900/50 backdrop-blur-md text-white text-[9px] font-semibold text-center py-1 uppercase tracking-widest">
+                          {label}
+                        </div>
                       </div>
-                    </TemplateThumb>
-                    <div className="absolute bottom-0 left-0 w-full bg-slate-900/50 backdrop-blur-md text-white text-[9px] font-semibold text-center py-1 uppercase tracking-widest">
-                      {label}
-                    </div>
+                      );
+                    })}
                   </div>
-                  );
-                })}
-              </div>
+                </section>
+              ))}
             </div>
               </>
             )}

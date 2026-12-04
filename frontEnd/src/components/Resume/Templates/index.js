@@ -119,7 +119,7 @@ export { ParchmentTemplate, RegentTemplate, AtelierTemplate, ChronicleTemplate, 
   BordeauxEliteTemplate,
   LegacyEliteTemplate,
 };
-export { TemplateThumb, TEMPLATE_CARDS } from './TemplateThumbs';
+export { TemplateThumb, TEMPLATE_CARDS, TEMPLATE_GROUPS } from './TemplateThumbs';
 export {
   IconPencil,
   IconTrash,

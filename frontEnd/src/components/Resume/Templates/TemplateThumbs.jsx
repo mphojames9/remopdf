@@ -412,48 +412,95 @@ const ChronicleThumb = ({ accent = DEFAULT_ACCENT['chronicle'] }) => {
   );
 };
 
-// One entry per card in the picker. Every label pill shares the same frosted-glass look (see the card markup).
-const TEMPLATE_CARDS = [
-  { id: 'parchment', label: 'Parchment', Thumb: SidebarThumb },
-  { id: 'regent', label: 'Regent', Thumb: RegentThumb },
-  { id: 'atelier', label: 'Atelier', Thumb: AtelierThumb },
-  { id: 'chronicle', label: 'Chronicle', Thumb: ChronicleThumb },
-  { id: 'gold-executive', label: 'Gold Executive' },
-  { id: 'horizon', label: 'Horizon' },
-  { id: 'visionary', label: 'Visionary' },
-  { id: 'apex-executive', label: 'Apex Executive' },
-  { id: 'atlas-sidebar', label: 'Atlas Sidebar' },
-  { id: 'indigo-ledger', label: 'Indigo Ledger' },
-  { id: 'pinnacle', label: 'Pinnacle' },
-  { id: 'architect', label: 'Architect' },
-  { id: 'atlas-banner', label: 'Atlas Banner' },
-  { id: 'bar-ats', label: 'Bar ATS' },
-  { id: 'slate-rail', label: 'Slate Rail' },
-  { id: 'banner-ats', label: 'Banner ATS' },
-  { id: 'slate-split', label: 'Slate Split' },
-  { id: 'banner-rail', label: 'Banner Rail' },
-  { id: 'ats-bloom', label: 'ATS Bloom' },
-  { id: 'ats-advanced', label: 'ATS Advanced' },
-  { id: 'halo-soft', label: 'Halo Soft' },
-  { id: 'halo-frost', label: 'Halo Frost' },
-  { id: 'halo-pill', label: 'Halo Pill' },
-  { id: 'classic-ats', label: 'Classic ATS' },
-  { id: 'ats-clean', label: 'Plain ATS' },
-  { id: 'halo-timeline', label: 'Halo Timeline' },
-  { id: 'slate-ats', label: 'Slate ATS' },
-  { id: 'halo-wave', label: 'Halo Wave' },
-  { id: 'halo-bloom', label: 'Halo Bloom' },
-  { id: 'velvet', label: 'Velvet' },
-  { id: 'quantum-obsidian', label: 'Quantum Obsidian' },
-  { id: 'sa-standard', label: 'SA Standard' },
-  { id: 'professional-dark', label: 'Professional Dark' },
-  { id: 'nova-standard', label: 'Nova Standard' },
-  { id: 'prestige-ivory', label: 'Prestige Ivory' },
-  { id: 'prestige-ivory-alt', label: 'Prestige Ivory Alt' },
-  { id: 'corporate-legacy', label: 'Corporate Legacy' },
-  { id: 'cyber-matrix', label: 'Cyber Matrix' },
-  { id: 'bordeaux-elite', label: 'Bordeaux Elite' },
-  { id: 'legacy-elite', label: 'Legacy Elite' },
+// The picker's groups, in the order they are shown. SA traditional is always first. Inside a group, templates are
+// listed in the order shown; `recommended: true` puts the "Recommended" badge on a card: it marks the templates that
+// read most reliably in applicant tracking systems (one column, plain text, no photo, no icons, no tables, no
+// decorative graphics). To add a template, add its card to the group it belongs to. A template that is registered in
+// Templates/index.js but missing here still appears, in a "More" group at the end of the picker.
+//
+//   ats-safe       one column, text only, no photo. Best for online application forms.
+//   modern         one column under a designed header. Fine for most employers.
+//   sidebar        two columns. Some scanners read the columns in the wrong order.
+//   creative       photos, timelines, decorative headers. Best sent straight to a person.
+const TEMPLATE_GROUPS = [
+  {
+    id: 'sa-traditional',
+    title: 'SA traditional',
+    note: 'The standard South African CV: a framed page with a Personal Details table.',
+    templates: [
+      { id: 'sa-standard', label: 'SA traditional template' },
+    ],
+  },
+  {
+    id: 'ats-safe',
+    title: 'ATS-safe',
+    note: 'One column, plain text, no photo. Best for online application forms.',
+    templates: [
+      { id: 'ats-clean', label: 'Plain ATS', recommended: true },
+      { id: 'classic-ats', label: 'Classic ATS', recommended: true },
+      { id: 'slate-ats', label: 'Slate ATS', recommended: true },
+      { id: 'bar-ats', label: 'Bar ATS', recommended: true },
+      { id: 'slate-split', label: 'Slate Split' },
+      { id: 'banner-ats', label: 'Banner ATS' },
+      { id: 'legacy-elite', label: 'Legacy Elite' },
+      { id: 'ats-bloom', label: 'ATS Bloom' },
+      { id: 'ats-advanced', label: 'ATS Advanced' },
+    ],
+  },
+  {
+    id: 'modern',
+    title: 'Modern single column',
+    note: 'One column under a designed header. Fine for most employers.',
+    templates: [
+      { id: 'indigo-ledger', label: 'Indigo Ledger' },
+      { id: 'halo-soft', label: 'Halo Soft' },
+      { id: 'halo-frost', label: 'Halo Frost' },
+      { id: 'halo-pill', label: 'Halo Pill' },
+      { id: 'halo-timeline', label: 'Halo Timeline' },
+      { id: 'halo-wave', label: 'Halo Wave' },
+      { id: 'halo-bloom', label: 'Halo Bloom' },
+    ],
+  },
+  {
+    id: 'sidebar',
+    title: 'Sidebar',
+    note: 'Two columns. Look best sent to a person; some scanners read the columns in the wrong order.',
+    templates: [
+      { id: 'parchment', label: 'Parchment', Thumb: SidebarThumb },
+      { id: 'gold-executive', label: 'Gold Executive' },
+      { id: 'horizon', label: 'Horizon' },
+      { id: 'visionary', label: 'Visionary' },
+      { id: 'apex-executive', label: 'Apex Executive' },
+      { id: 'atlas-sidebar', label: 'Atlas Sidebar' },
+      { id: 'atlas-banner', label: 'Atlas Banner' },
+      { id: 'pinnacle', label: 'Pinnacle' },
+      { id: 'slate-rail', label: 'Slate Rail' },
+      { id: 'banner-rail', label: 'Banner Rail' },
+      { id: 'velvet', label: 'Velvet' },
+      { id: 'professional-dark', label: 'Professional Dark' },
+      { id: 'nova-standard', label: 'Nova Standard' },
+      { id: 'prestige-ivory', label: 'Prestige Ivory' },
+      { id: 'prestige-ivory-alt', label: 'Prestige Ivory Alt' },
+      { id: 'corporate-legacy', label: 'Corporate Legacy' },
+      { id: 'bordeaux-elite', label: 'Bordeaux Elite' },
+    ],
+  },
+  {
+    id: 'creative',
+    title: 'Executive & creative',
+    note: 'Photos, timelines and decorative headers. Best sent straight to a person.',
+    templates: [
+      { id: 'regent', label: 'Regent', Thumb: RegentThumb },
+      { id: 'atelier', label: 'Atelier', Thumb: AtelierThumb },
+      { id: 'chronicle', label: 'Chronicle', Thumb: ChronicleThumb },
+      { id: 'architect', label: 'Architect' },
+      { id: 'quantum-obsidian', label: 'Quantum Obsidian' },
+      { id: 'cyber-matrix', label: 'Cyber Matrix' },
+    ],
+  },
 ];
 
-export { TemplateThumb, TEMPLATE_CARDS, DEMO_RESUME, SidebarThumb, RegentThumb, AtelierThumb, ChronicleThumb };
+// The same cards as one flat list, in picker order (every label pill shares the same frosted-glass look).
+const TEMPLATE_CARDS = TEMPLATE_GROUPS.flatMap((group) => group.templates.map((card) => ({ ...card, group: group.id })));
+
+export { TemplateThumb, TEMPLATE_CARDS, TEMPLATE_GROUPS, DEMO_RESUME, SidebarThumb, RegentThumb, AtelierThumb, ChronicleThumb };
