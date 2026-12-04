@@ -30,6 +30,7 @@ import PreviewLoadingOverlay from '../components/Resume/PreviewLoadingOverlay';
 import { usePreviewGuard, PreviewShield, PreviewLockScreen } from '../components/Resume/PreviewGuard';
 import { sanitizeJobTarget, hasJobTarget } from '../components/Resume/Sections/jobMatchAI';
 import { buildResumePdf } from '../utils/resumePdf';
+import { buildResumePdfOnServer } from '../utils/resumePdfServer';
 import { 
   TEMPLATE_COMPONENTS,
   TEMPLATE_IDS,
@@ -697,11 +698,22 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
       // Premium gets a clean PDF; everyone else gets a small "Created with RemoPDF" label at the bottom of each page.
       const isPremium = typeof checkPremium === 'function' ? await checkPremium() : false;
       await nextPaint();
-      const bytes = await buildResumePdf(pageNodes, {
+      const pdfOptions = {
         pageWidthPx: PAGE_WIDTH_PX,
         title: baseName,
         watermark: isPremium ? null : DOWNLOAD_WATERMARK,
-      });
+      };
+      let bytes;
+      try {
+        // First choice: the backend's Chromium print engine. Real vector text with embedded fonts, one text run
+        // per line, so ATS scanners and the PDF editor read whole lines and sentences.
+        bytes = await buildResumePdfOnServer(pageNodes, pdfOptions);
+      } catch (serverErr) {
+        // Backend asleep, offline, busy, or the page count did not match: the in-browser export still works
+        // (a page image with an invisible text layer), so the download never fails because of the server.
+        console.warn('Server PDF export failed, using the in-browser export instead', serverErr);
+        bytes = await buildResumePdf(pageNodes, pdfOptions);
+      }
       downloadBlob(new Blob([bytes], { type: 'application/pdf' }), `${baseName}.pdf`);
     } catch (err) {
       console.error('Resume PDF export failed', err);

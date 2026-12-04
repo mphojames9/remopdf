@@ -1,4 +1,7 @@
-// Builds a real, downloadable PDF from the resume's rendered A4 pages.
+// Builds a real, downloadable PDF from the resume's rendered A4 pages, in the browser.
+//
+// This is the FALLBACK export. ResumeBuilder first asks the backend for a Chromium-printed PDF
+// (utils/resumePdfServer.js: real vector text) and only comes here when that fails (server asleep, offline, busy).
 //
 // Each page is drawn exactly as it looks in the preview (so every template, colour,
 // photo and page number matches), then an invisible text layer is laid over it so the
@@ -16,14 +19,39 @@ import { PDFDocument, StandardFonts } from 'pdf-lib';
 const A4_W = 595.28; // PDF points
 const A4_H = 841.89;
 
-// Characters Helvetica can't encode are mapped or dropped (the invisible text layer only).
-const CHAR_MAP = {
-  '\u2018': "'", '\u2019': "'", '\u201C': '"', '\u201D': '"',
-  '\u2013': '-', '\u2014': '-', '\u2022': '-', '\u2026': '...',
+// The invisible text layer uses Helvetica, which writes text in WinAnsi (Windows-1252): Latin-1 plus a few extras
+// such as Š š Ž ž Œ œ Ÿ, curly quotes, en/em dashes, bullets and the ellipsis. Those are kept as they are, so names
+// like "Šimon" or "Žanet" and bullet characters reach ATS scanners intact.
+const WIN_ANSI_EXTRA = new Set(
+  '\u0152\u0153\u0160\u0161\u0178\u017D\u017E\u0192\u02C6\u02DC\u2013\u2014\u2018\u2019\u201A\u201C\u201D\u201E'
+  + '\u2020\u2021\u2022\u2026\u2030\u2039\u203A\u20AC\u2122',
+);
+
+// Letters WinAnsi has no glyph for and that do not split into "letter + accent": written as the plain letter.
+const PLAIN_LETTER = {
+  '\u0141': 'L', '\u0142': 'l', '\u0110': 'D', '\u0111': 'd', '\u0126': 'H', '\u0127': 'h',
+  '\u0131': 'i', '\u0138': 'k', '\u013F': 'L', '\u0140': 'l', '\u0149': 'n', '\u014A': 'N',
+  '\u014B': 'n', '\u0166': 'T', '\u0167': 't', '\u017F': 's', '\u1E9E': 'SS',
 };
-const toLatin1 = (text) => text
-  .replace(/[\u2018\u2019\u201C\u201D\u2013\u2014\u2022\u2026]/g, (ch) => CHAR_MAP[ch])
-  .replace(/[^\x20-\x7E\xA0-\xFF]/g, '');
+
+const isWinAnsi = (ch) => {
+  const code = ch.codePointAt(0);
+  return (code >= 0x20 && code <= 0x7E) || (code >= 0xA0 && code <= 0xFF) || WIN_ANSI_EXTRA.has(ch);
+};
+
+// Anything Helvetica can write stays. Other accented letters become the letter without its accent ("Ł" -> "L",
+// "ő" -> "o", "ń" -> "n") instead of being deleted, so a name is never read with letters missing. Emoji and other
+// scripts cannot be written in this font and are left out of the invisible layer (the page image still shows them).
+const toWinAnsi = (text) => {
+  let out = '';
+  for (const ch of text) {
+    if (isWinAnsi(ch)) { out += ch; continue; }
+    if (PLAIN_LETTER[ch]) { out += PLAIN_LETTER[ch]; continue; }
+    const base = ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    if (base && base !== ch && [...base].every(isWinAnsi)) out += base;
+  }
+  return out;
+};
 
 // Invisible words placed exactly where the real words are on the page.
 function addTextLayer(page, root, font, pxToPt) {
@@ -49,7 +77,7 @@ function addTextLayer(page, root, font, pxToPt) {
         const r = range.getBoundingClientRect();
         if (!r.width || !r.height) continue;
 
-        const word = toLatin1(upper ? match[0].toUpperCase() : match[0]);
+        const word = toWinAnsi(upper ? match[0].toUpperCase() : match[0]);
         if (!word) continue;
 
         page.drawText(`${word} `, {
