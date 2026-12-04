@@ -1,5 +1,15 @@
 @import "tailwindcss";
 
+/* Resume pages: the same web fonts in the preview, the in-browser export and the server PDF.
+   System fonts (Segoe UI, Roboto, SF) are not on the server, so lines would wrap differently there.
+   Delete this block to go back to system fonts (the server PDF may then wrap differently). */
+.a4-page {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-serif: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+  font-family: var(--font-sans);
+}
+
 .modal-body {
   position: relative;
 }

@@ -1,14 +1,9 @@
 # backend/main.py
-import io
-import sys
-import asyncio
 import os
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
-from playwright.sync_api import sync_playwright
 from openai import OpenAI
 
 from routers.editor import router as editor_router
@@ -17,6 +12,7 @@ from routers.onet import router as onet_router
 from routers.writing_ai import router as writing_router
 from routers.job_match import router as job_match_router
 from routers.suggest import router as suggest_router
+from routers.resume_pdf import router as resume_pdf_router
 from routers import resume
 from routers import resume_parser
 
@@ -35,9 +31,6 @@ app.add_middleware(
 
 # Global holder for the AI client to prevent crashing on server startup
 openai_client = None
-
-class ResumePayload(BaseModel):
-    html_content: str
 
 class SummaryRequest(BaseModel):
     current_text: str
@@ -86,48 +79,6 @@ async def suggest_summary(data: SummaryRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@app.post("/api/resume/download")
-def generate_pdf(payload: ResumePayload):
-    if sys.platform == "win32":
-        asyncio.set_event_loop_policy(asyncio.WindowsProactorEventLoopPolicy())
-
-    try:
-        with sync_playwright() as p:
-            browser = p.chromium.launch(headless=True)
-            page = browser.new_page()
-            
-            # FIX: Use "domcontentloaded" instead of waiting for full network assets.
-            # This stops external fonts or heavy styles from triggering the 30000ms timeout.
-            page.set_content(payload.html_content, wait_until="domcontentloaded")
-            
-            page.add_style_tag(content="""
-                @page { margin: 0 !important; size: A4 !important; }
-                html, body { margin: 0 !important; padding: 0 !important; box-sizing: border-box !important; }
-                body > * { margin-top: 0 !important; }
-            """)
-            
-            # Give your Tailwind compilation exactly 2 seconds to settle down layout-wise
-            page.wait_for_timeout(2000)
-            
-            pdf_bytes = page.pdf(
-                format="A4",
-                print_background=True,
-                margin={"top": "0", "right": "0", "bottom": "0", "left": "0"},
-                prefer_css_page_size=True
-            )
-            
-            browser.close()
-        
-        return StreamingResponse(
-            io.BytesIO(pdf_bytes),
-            media_type="application/pdf",
-            headers={"Content-Disposition": "attachment; filename=resume.pdf"}
-        )
-
-    except Exception as e:
-        print(f"\n🔥 FATAL PDF ENGINE ERROR: {str(e)}\n")
-        raise HTTPException(status_code=500, detail=f"Engine Error: {str(e)}")
-
 @app.get("/")
 def root():
     return {"status": "online"}
@@ -138,6 +89,7 @@ app.include_router(onet_router)
 app.include_router(writing_router)  # POST /api/writing/analyze (Groq, GROQ_API_KEY)
 app.include_router(job_match_router)  # POST /api/jobmatch/target | skills | rewrite (Premium: Groq + O*NET)
 app.include_router(suggest_router)  # POST /api/suggest/skills | education | achievements (Premium: Groq)
+app.include_router(resume_pdf_router)  # POST /api/resume/download (Chromium print -> real PDF)
 app.include_router(resume.router) 
 # POST /api/resume-parser (the other routers carry their own prefixes, this one gets /api here)
 app.include_router(resume_parser.router, prefix="/api")
