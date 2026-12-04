@@ -13,8 +13,8 @@ import {
 } from './templateShared';
 
 /*
- * Shared pieces of the five "Plain" templates (plain-classic, plain-serif, plain-gutter, plain-sidebar,
- * plain-compact). They are deliberately bare: white page, black text, no photo frames, no icons, no
+ * Shared pieces of the five former "Plain" templates (prestige-ivory-alt, corporate-legacy, cyber-matrix,
+ * bordeaux-elite, legacy-elite). They are deliberately bare: white page, black text, no photo frames, no icons, no
  * coloured blocks. The accent colour only draws thin rules and the profession line.
  *
  *   buildPlainModel(props)      the resume as plain data (strings and small objects), the same for every layout

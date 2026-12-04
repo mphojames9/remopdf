@@ -1,121 +1,123 @@
-import BlueSidebarTemplate from './BlueSidebarTemplate';
-import GreenHeaderTemplate from './GreenHeaderTemplate';
-import PinkHeaderTemplate from './PinkHeaderTemplate';
-import DarkTopTemplate from './DarkTopTemplate';
-import TealTimelineTemplate from './TealTimelineTemplate';
-import BurgundyExecutiveTemplate from './BurgundyExecutiveTemplate';
-import SteelMinimalTemplate from './SteelMinimalTemplate';
-import ForestClassicTemplate from './ForestClassicTemplate';
-import CharcoalCompactTemplate from './CharcoalCompactTemplate';
-import IndigoCreativeTemplate from './IndigoCreativeTemplate';
-import PlumElegantTemplate from './PlumElegantTemplate';
-import CrimsonBoldTemplate from './CrimsonBoldTemplate';
-import CobaltContemporaryTemplate from './CobaltContemporaryTemplate';
-import CopperStudioTemplate from './CopperStudioTemplate';
-import CyanMetroTemplate from './CyanMetroTemplate';
-import OliveHeritageTemplate from './OliveHeritageTemplate';
-import SkyNordicTemplate from './SkyNordicTemplate';
-import MagentaVividTemplate from './MagentaVividTemplate';
-import GoldPrestigeTemplate from './GoldPrestigeTemplate';
-import KhakiPioneerTemplate from './KhakiPioneerTemplate';
-import SlateRefinedTemplate from './SlateRefinedTemplate';
-import MidnightCorporateTemplate from './MidnightCorporateTemplate';
-import EmeraldFreshTemplate from './EmeraldFreshTemplate';
-import UmberScholarTemplate from './UmberScholarTemplate';
-import StoneJournalTemplate from './StoneJournalTemplate';
-import RoseGracefulTemplate from './RoseGracefulTemplate';
-import VioletGalleryTemplate from './VioletGalleryTemplate';
-import SageSereneTemplate from './SageSereneTemplate';
-import DenimEditorialTemplate from './DenimEditorialTemplate';
-import OrchidBoutiqueTemplate from './OrchidBoutiqueTemplate';
-import BasicClassicTemplate from './BasicClassicTemplate';
-import BasicCenteredTemplate from './BasicCenteredTemplate';
-import BasicSplitTemplate from './BasicSplitTemplate';
-import BasicSidebarTemplate from './BasicSidebarTemplate';
-import BasicCompactTemplate from './BasicCompactTemplate';
-import PlainClassicTemplate from './PlainClassicTemplate';
-import PlainSerifTemplate from './PlainSerifTemplate';
-import PlainGutterTemplate from './PlainGutterTemplate';
-import PlainSidebarTemplate from './PlainSidebarTemplate';
-import PlainCompactTemplate from './PlainCompactTemplate';
+import ParchmentTemplate from './ParchmentTemplate';
+import RegentTemplate from './RegentTemplate';
+import AtelierTemplate from './AtelierTemplate';
+import ChronicleTemplate from './ChronicleTemplate';
+import GoldExecutiveTemplate from './GoldExecutiveTemplate';
+import HorizonTemplate from './HorizonTemplate';
+import VisionaryTemplate from './VisionaryTemplate';
+import ApexExecutiveTemplate from './ApexExecutiveTemplate';
+import AtlasSidebarTemplate from './AtlasSidebarTemplate';
+import IndigoLedgerTemplate from './IndigoLedgerTemplate';
+import PinnacleTemplate from './PinnacleTemplate';
+import ArchitectTemplate from './ArchitectTemplate';
+import AtlasBannerTemplate from './AtlasBannerTemplate';
+import BarATSTemplate from './BarATSTemplate';
+import SlateRailTemplate from './SlateRailTemplate';
+import BannerATSTemplate from './BannerATSTemplate';
+import SlateSplitTemplate from './SlateSplitTemplate';
+import BannerRailTemplate from './BannerRailTemplate';
+import ATSBloomTemplate from './ATSBloomTemplate';
+import ATSAdvancedTemplate from './ATSAdvancedTemplate';
+import HaloSoftTemplate from './HaloSoftTemplate';
+import HaloFrostTemplate from './HaloFrostTemplate';
+import HaloPillTemplate from './HaloPillTemplate';
+import ClassicATSTemplate from './ClassicATSTemplate';
+import PlainATSTemplate from './PlainATSTemplate';
+import HaloTimelineTemplate from './HaloTimelineTemplate';
+import SlateATSTemplate from './SlateATSTemplate';
+import HaloWaveTemplate from './HaloWaveTemplate';
+import HaloBloomTemplate from './HaloBloomTemplate';
+import VelvetTemplate from './VelvetTemplate';
+import QuantumObsidianTemplate from './QuantumObsidianTemplate';
+import SAStandardTemplate from './SAStandardTemplate';
+import ProfessionalDarkTemplate from './ProfessionalDarkTemplate';
+import NovaStandardTemplate from './NovaStandardTemplate';
+import PrestigeIvoryTemplate from './PrestigeIvoryTemplate';
+import PrestigeIvoryAltTemplate from './PrestigeIvoryAltTemplate';
+import CorporateLegacyTemplate from './CorporateLegacyTemplate';
+import CyberMatrixTemplate from './CyberMatrixTemplate';
+import BordeauxEliteTemplate from './BordeauxEliteTemplate';
+import LegacyEliteTemplate from './LegacyEliteTemplate';
 
 // One entry per template, keyed by the id that ResumeBuilder saves.
 export const TEMPLATE_COMPONENTS = {
-  'blue-sidebar': BlueSidebarTemplate,
-  'green-header': GreenHeaderTemplate,
-  'pink-header': PinkHeaderTemplate,
-  'dark-top': DarkTopTemplate,
-  'teal-timeline': TealTimelineTemplate,
-  'burgundy-executive': BurgundyExecutiveTemplate,
-  'steel-minimal': SteelMinimalTemplate,
-  'forest-classic': ForestClassicTemplate,
-  'charcoal-compact': CharcoalCompactTemplate,
-  'indigo-creative': IndigoCreativeTemplate,
-  'plum-elegant': PlumElegantTemplate,
-  'crimson-bold': CrimsonBoldTemplate,
-  'cobalt-contemporary': CobaltContemporaryTemplate,
-  'copper-studio': CopperStudioTemplate,
-  'cyan-metro': CyanMetroTemplate,
-  'olive-heritage': OliveHeritageTemplate,
-  'sky-nordic': SkyNordicTemplate,
-  'magenta-vivid': MagentaVividTemplate,
-  'gold-prestige': GoldPrestigeTemplate,
-  'khaki-pioneer': KhakiPioneerTemplate,
-  'slate-refined': SlateRefinedTemplate,
-  'midnight-corporate': MidnightCorporateTemplate,
-  'emerald-fresh': EmeraldFreshTemplate,
-  'umber-scholar': UmberScholarTemplate,
-  'stone-journal': StoneJournalTemplate,
-  'rose-graceful': RoseGracefulTemplate,
-  'violet-gallery': VioletGalleryTemplate,
-  'sage-serene': SageSereneTemplate,
-  'denim-editorial': DenimEditorialTemplate,
-  'orchid-boutique': OrchidBoutiqueTemplate,
-  'basic-classic': BasicClassicTemplate,
-  'basic-centered': BasicCenteredTemplate,
-  'basic-split': BasicSplitTemplate,
-  'basic-sidebar': BasicSidebarTemplate,
-  'basic-compact': BasicCompactTemplate,
-  'plain-classic': PlainClassicTemplate,
-  'plain-serif': PlainSerifTemplate,
-  'plain-gutter': PlainGutterTemplate,
-  'plain-sidebar': PlainSidebarTemplate,
-  'plain-compact': PlainCompactTemplate,
+  'parchment': ParchmentTemplate,
+  'regent': RegentTemplate,
+  'atelier': AtelierTemplate,
+  'chronicle': ChronicleTemplate,
+  'gold-executive': GoldExecutiveTemplate,
+  'horizon': HorizonTemplate,
+  'visionary': VisionaryTemplate,
+  'apex-executive': ApexExecutiveTemplate,
+  'atlas-sidebar': AtlasSidebarTemplate,
+  'indigo-ledger': IndigoLedgerTemplate,
+  'pinnacle': PinnacleTemplate,
+  'architect': ArchitectTemplate,
+  'atlas-banner': AtlasBannerTemplate,
+  'bar-ats': BarATSTemplate,
+  'slate-rail': SlateRailTemplate,
+  'banner-ats': BannerATSTemplate,
+  'slate-split': SlateSplitTemplate,
+  'banner-rail': BannerRailTemplate,
+  'ats-bloom': ATSBloomTemplate,
+  'ats-advanced': ATSAdvancedTemplate,
+  'halo-soft': HaloSoftTemplate,
+  'halo-frost': HaloFrostTemplate,
+  'halo-pill': HaloPillTemplate,
+  'classic-ats': ClassicATSTemplate,
+  'ats-clean': PlainATSTemplate,
+  'halo-timeline': HaloTimelineTemplate,
+  'slate-ats': SlateATSTemplate,
+  'halo-wave': HaloWaveTemplate,
+  'halo-bloom': HaloBloomTemplate,
+  'velvet': VelvetTemplate,
+  'quantum-obsidian': QuantumObsidianTemplate,
+  'sa-standard': SAStandardTemplate,
+  'professional-dark': ProfessionalDarkTemplate,
+  'nova-standard': NovaStandardTemplate,
+  'prestige-ivory': PrestigeIvoryTemplate,
+  'prestige-ivory-alt': PrestigeIvoryAltTemplate,
+  'corporate-legacy': CorporateLegacyTemplate,
+  'cyber-matrix': CyberMatrixTemplate,
+  'bordeaux-elite': BordeauxEliteTemplate,
+  'legacy-elite': LegacyEliteTemplate,
 };
 
 export const TEMPLATE_IDS = Object.keys(TEMPLATE_COMPONENTS);
-export const DEFAULT_TEMPLATE = 'blue-sidebar';
+export const DEFAULT_TEMPLATE = 'parchment';
 
-export { BlueSidebarTemplate, GreenHeaderTemplate, PinkHeaderTemplate, DarkTopTemplate, TealTimelineTemplate, BurgundyExecutiveTemplate, SteelMinimalTemplate, ForestClassicTemplate, CharcoalCompactTemplate, IndigoCreativeTemplate, PlumElegantTemplate,
-  CrimsonBoldTemplate,
-  CobaltContemporaryTemplate,
-  CopperStudioTemplate,
-  CyanMetroTemplate,
-  OliveHeritageTemplate,
-  SkyNordicTemplate,
-  MagentaVividTemplate,
-  GoldPrestigeTemplate,
-  KhakiPioneerTemplate,
-  SlateRefinedTemplate,
-  MidnightCorporateTemplate,
-  EmeraldFreshTemplate,
-  UmberScholarTemplate,
-  StoneJournalTemplate,
-  RoseGracefulTemplate,
-  VioletGalleryTemplate,
-  SageSereneTemplate,
-  DenimEditorialTemplate,
-  OrchidBoutiqueTemplate,
-  BasicClassicTemplate,
-  BasicCenteredTemplate,
-  BasicSplitTemplate,
-  BasicSidebarTemplate,
-  BasicCompactTemplate,
-  PlainClassicTemplate,
-  PlainSerifTemplate,
-  PlainGutterTemplate,
-  PlainSidebarTemplate,
-  PlainCompactTemplate,
+export { LEGACY_TEMPLATE_IDS, resolveTemplateId } from './legacyTemplateIds';
+
+export { ParchmentTemplate, RegentTemplate, AtelierTemplate, ChronicleTemplate, GoldExecutiveTemplate, HorizonTemplate, VisionaryTemplate, ApexExecutiveTemplate, AtlasSidebarTemplate, IndigoLedgerTemplate, PinnacleTemplate,
+  ArchitectTemplate,
+  AtlasBannerTemplate,
+  BarATSTemplate,
+  SlateRailTemplate,
+  BannerATSTemplate,
+  SlateSplitTemplate,
+  BannerRailTemplate,
+  ATSBloomTemplate,
+  ATSAdvancedTemplate,
+  HaloSoftTemplate,
+  HaloFrostTemplate,
+  HaloPillTemplate,
+  ClassicATSTemplate,
+  PlainATSTemplate,
+  HaloTimelineTemplate,
+  SlateATSTemplate,
+  HaloWaveTemplate,
+  HaloBloomTemplate,
+  VelvetTemplate,
+  QuantumObsidianTemplate,
+  SAStandardTemplate,
+  ProfessionalDarkTemplate,
+  NovaStandardTemplate,
+  PrestigeIvoryTemplate,
+  PrestigeIvoryAltTemplate,
+  CorporateLegacyTemplate,
+  CyberMatrixTemplate,
+  BordeauxEliteTemplate,
+  LegacyEliteTemplate,
 };
 export { TemplateThumb, TEMPLATE_CARDS } from './TemplateThumbs';
 export {

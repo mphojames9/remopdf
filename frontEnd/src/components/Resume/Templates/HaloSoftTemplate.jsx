@@ -1,7 +1,6 @@
 import React from 'react';
 import { renderAchievements } from '../Sections/richText';
 import renderCertificates from '../Sections/renderCertificates';
-import ResumePhoto from '../Sections/ResumePhoto';
 import {
   PAGE_WIDTH_PX,
   PAGE_HEIGHT_PX,
@@ -18,31 +17,28 @@ import {
 } from './templateShared';
 
 /**
- * Halo (id: halo). A light, modern single-column layout.
+ * Halo Soft (id: halo-soft). A light, modern single-column layout.
  *
- *   header   (100% width) a bold gradient panel in the accent colour (sliding into a neighbouring hue) with
- *            rounded bottom corners, white text, and circles, a ring and a dot grid behind it. Big name,
- *            profession, and the contact details as plain white text with a small icon each (email, phone,
- *            location, then links) under a hairline. The profile photo, when there is one, sits on the
- *            right. The gradient is darkened only as far as white text needs.
+ *   header   (100% width) a soft pastel panel with rounded bottom corners and two quiet circles in the
+ *            corner. Big name, profession in the accent colour, and the contact details as rounded
+ *            pills with a small icon each (email, phone, location, then links).
  *   body     one column, in sectionOrder order. Section headings are plain sentence case with a short
  *            accent bar above. Experience and Education are airy: title and a soft date pill on one
  *            line, employer and location underneath. Skills and Languages are rounded pills.
  *
  * Reading order stays sensible for parsers: header text first (name, profession, contact details), then
- * each section top to bottom. Everything is real text. The gradient, the circles, the ring, the dot grid,
- * the bars, the dots and all icons are decoration only (CSS shapes and inline SVG marked aria-hidden), so
- * extracted text is unchanged.
+ * each section top to bottom. Everything is real text. The panel, the circles, the bars, the dots and all
+ * icons are decoration only (CSS shapes and inline SVG marked aria-hidden), so extracted text is unchanged.
  *
- * The body is paginated with usePaginatedBlocks. Pages after the first get a thin gradient strip along the
- * top and nothing else (no repeated name). Gaps are padding (never margin on an atom), display
+ * The body is paginated with usePaginatedBlocks. Every page has a thin accent strip along the top, and
+ * pages after the first also get a small running name. Gaps are padding (never margin on an atom), display
  * fonts are inline on the atoms, and all body margins are inline px, so the hidden measuring box matches
  * the real body.
  *
  * Type: Outfit for display, Inter for body (the same two fonts the Atlas templates use, so nothing new to
  * load). Small coloured text uses a darkened accent; the pure accent is used for shapes only.
  *
- * To register: add 'halo' to DEFAULT_ACCENT (suggested #4F46E5) and to your template list.
+ * To register: add 'halo-soft' to DEFAULT_ACCENT (suggested #4F46E5) and to your template list.
  * A missing key falls back to FALLBACK_ACCENT. Use a #rrggbb accent.
  */
 
@@ -82,52 +78,6 @@ const shade = (hex, amount) => {
   const f = 1 - amount;
   return `rgb(${Math.round(((n >> 16) & 255) * f)}, ${Math.round(((n >> 8) & 255) * f)}, ${Math.round((n & 255) * f)})`;
 };
-
-// Colour helpers for the header gradient. White text sits on the gradient, so each end is darkened only as far
-// as needed to stay readable: a vivid accent (indigo, teal, magenta) is used as it is, a light one (orange,
-// yellow) is deepened until white text on it has enough contrast.
-const rgbOf = (hex) => {
-  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
-  const n = m ? parseInt(m[1], 16) : 0x4f46e5;
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-};
-const luminance = ([r, g, b]) => {
-  const f = (c) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
-  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
-};
-const darkenTo = (rgb, maxLuminance) => {
-  let k = 1;
-  let out = rgb;
-  while (luminance(out) > maxLuminance && k > 0.1) { k -= 0.04; out = rgb.map((c) => Math.round(c * k)); }
-  return out;
-};
-// Turn the hue by `deg` degrees (keeps saturation and lightness), for the second colour of the gradient.
-// Warm hues (red, orange, yellow) turn the other way, towards red, because turning them forwards ends in a
-// muddy olive once the colour is darkened.
-const rotateHue = ([r8, g8, b8], deg) => {
-  const r = r8 / 255, g = g8 / 255, b = b8 / 255;
-  const max = Math.max(r, g, b), min = Math.min(r, g, b);
-  const l = (max + min) / 2;
-  if (max === min) return [r8, g8, b8]; // a pure grey has no hue to turn
-  const d = max - min;
-  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-  let h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  h /= 6;
-  h = (h + (h * 360 < 100 ? -deg : deg) / 360 + 1) % 1;
-  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
-  const p = 2 * l - q;
-  const ch = (t0) => {
-    let t = t0;
-    if (t < 0) t += 1;
-    if (t > 1) t -= 1;
-    if (t < 1 / 6) return p + (q - p) * 6 * t;
-    if (t < 1 / 2) return q;
-    if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
-    return p;
-  };
-  return [ch(h + 1 / 3), ch(h), ch(h - 1 / 3)].map((v) => Math.round(v * 255));
-};
-const cssRgb = ([r, g, b]) => `rgb(${r}, ${g}, ${b})`;
 
 // Turn a rating into 0-5 filled dots. Accepts 0-5 or a 0-100 percentage; null when there is no usable level.
 const levelSteps = (value) => {
@@ -253,13 +203,11 @@ const contactKind = (value) => {
   return 'location';
 };
 
-const HaloTemplate = (props) => {
+const HaloSoftTemplate = (props) => {
   const { fullName, contactList, jobs, educations, namedSkills, personal, summary, hobbies, languages, projects, references, certificates, isEmpty, sectionOrder, edit } = props;
   const accentColor = props.accentColor || DEFAULT_ACCENT.halo || FALLBACK_ACCENT;
   const accentText = shade(accentColor, 0.3);
-  // Header gradient: the accent, sliding into a neighbouring hue and a little deeper, diagonally.
-  const baseRgb = rgbOf(accentColor);
-  const heroBg = `linear-gradient(120deg, ${cssRgb(darkenTo(baseRgb, 0.16))} 0%, ${cssRgb(darkenTo(rotateHue(baseRgb, 32), 0.07))} 100%)`;
+  const heroBg = tint(accentColor, 0.94);
   const pillBg = tint(accentColor, 0.9);
   const dotOff = tint(accentColor, 0.7);
 
@@ -413,8 +361,6 @@ const HaloTemplate = (props) => {
   const restName = nameParts.slice(1).join(' ');
   const nameSize = name.length > 26 ? 36 : name.length > 18 ? 44 : 54;
   const professionParts = ((personal && personal.profession) || '').split('|').map((s) => s.trim()).filter(Boolean);
-  const photo = (personal && personal.photo) || '';
-  const photoStyle = personal && personal.photoStyle;
   // Contact details, typed and put in a fixed order (email, phone, location, then links); personal details keep
   // their entered order between location and links. The sort is stable.
   const contacts = (contactList || [])
@@ -439,77 +385,58 @@ const HaloTemplate = (props) => {
             className="relative flex h-full w-full flex-col overflow-hidden bg-white text-left antialiased"
             style={{ fontFamily: BODY_FONT, color: TEXT, WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}
           >
-            {/* Pages 2+: just a thin gradient strip along the top (CSS only, no text). */}
+            {/* Accent strip along the top of every page: CSS only, no text. */}
+            <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-10" style={{ height: STRIP_H, background: accentColor }} />
             {index > 0 && (
-              <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-10" style={{ height: STRIP_H, background: heroBg }} />
+              <p className="absolute text-[10.5px] font-medium text-slate-400" style={{ left: PAD_X, top: 24, fontFamily: DISPLAY_FONT }}>{name}</p>
             )}
 
-            {/* Page 1: the gradient panel with rounded bottom corners and white text. Circles, a ring and a dot grid
-                sit behind the text as decoration (CSS only); the contact details are frosted pills. */}
+            {/* Page 1: the pastel panel with rounded bottom corners, two quiet circles, then name, profession and contact pills. */}
             {index === 0 && (
               <div
                 {...editAttrs(edit, 'personal')}
                 className="relative w-full shrink-0 overflow-hidden"
                 style={{
                   background: heroBg,
-                  borderBottomLeftRadius: 40,
-                  borderBottomRightRadius: 40,
+                  borderBottomLeftRadius: 36,
+                  borderBottomRightRadius: 36,
                   paddingTop: TOP,
-                  paddingBottom: 34,
+                  paddingBottom: 30,
                   paddingLeft: PAD_X,
                   paddingRight: PAD_X,
                 }}
               >
-                <div aria-hidden="true" className="pointer-events-none absolute rounded-full" style={{ right: -90, top: -110, width: 320, height: 320, background: 'rgba(255, 255, 255, 0.09)' }} />
-                <div aria-hidden="true" className="pointer-events-none absolute rounded-full" style={{ right: 150, bottom: -90, width: 190, height: 190, background: 'rgba(255, 255, 255, 0.07)' }} />
-                {!photo && (
-                  <div aria-hidden="true" className="pointer-events-none absolute rounded-full border-2" style={{ right: 64, top: 128, width: 72, height: 72, borderColor: 'rgba(255, 255, 255, 0.3)' }} />
-                )}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute"
-                  style={{ right: 190, top: 34, width: 98, height: 70, backgroundImage: 'radial-gradient(rgba(255, 255, 255, 0.45) 1.6px, transparent 1.8px)', backgroundSize: '14px 14px' }}
-                />
+                <div aria-hidden="true" className="pointer-events-none absolute rounded-full" style={{ right: -70, top: -80, width: 250, height: 250, background: tint(accentColor, 0.87) }} />
+                <div aria-hidden="true" className="pointer-events-none absolute rounded-full border-2" style={{ right: 70, top: 118, width: 64, height: 64, borderColor: tint(accentColor, 0.8) }} />
 
-                <div className="relative flex items-start justify-between gap-8">
-                  <div className="min-w-0 flex-1">
-                    <h1 className="break-words leading-[1.02] tracking-[-0.045em]" style={{ fontFamily: DISPLAY_FONT, fontSize: nameSize, color: '#FFFFFF' }}>
-                      <span className="font-light">{firstName}</span>
-                      {restName && (<>{' '}<span className="font-semibold">{restName}</span></>)}
-                    </h1>
-                    {professionParts.length > 0 && (
-                      <p className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[16px] font-medium" style={{ fontFamily: DISPLAY_FONT, color: 'rgba(255, 255, 255, 0.9)' }}>
-                        {professionParts.map((part, i) => (
-                          <React.Fragment key={i}>
-                            {i > 0 && <span aria-hidden="true" className="h-1 w-1 rounded-full" style={{ backgroundColor: 'rgba(255, 255, 255, 0.55)' }} />}
-                            <span>{part}</span>
-                          </React.Fragment>
-                        ))}
-                      </p>
-                    )}
-                    {/* Contact details: plain white text with a small icon, no background, under a hairline. */}
-                    {contacts.length > 0 && (
-                      <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2.5 border-t pt-4" style={{ borderColor: 'rgba(255, 255, 255, 0.28)' }}>
-                        {contacts.map((c) => (
-                          <span key={c.i} className="inline-flex max-w-full items-center gap-2 text-[12px] leading-snug" style={{ color: '#FFFFFF' }}>
-                            <Icon name={CONTACT_ICON[c.kind]} size={13} className="shrink-0" style={{ color: 'rgba(255, 255, 255, 0.78)' }} />
-                            <span className="min-w-0 [overflow-wrap:anywhere]">{c.text}</span>
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Profile photo, on the right. Drawn by the shared ResumePhoto so it matches the form's preview
-                      (shape, size, border, zoom and framing). Renders nothing when there is no photo. Last in the
-                      source order so the name stays first for parsers. */}
-                  {photo && (
-                    <ResumePhoto
-                      src={photo}
-                      style={photoStyle}
-                      borderColor="#FFFFFF"
-                      className="shadow-[0_10px_28px_rgba(0,0,0,0.28)]"
-                    />
+                <div className="relative">
+                  <h1 className="break-words leading-[1.02] tracking-[-0.045em]" style={{ fontFamily: DISPLAY_FONT, fontSize: nameSize, color: INK }}>
+                    <span className="font-light">{firstName}</span>
+                    {restName && (<>{' '}<span className="font-semibold">{restName}</span></>)}
+                  </h1>
+                  {professionParts.length > 0 && (
+                    <p className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[16px] font-medium" style={{ fontFamily: DISPLAY_FONT, color: accentText }}>
+                      {professionParts.map((part, i) => (
+                        <React.Fragment key={i}>
+                          {i > 0 && <span aria-hidden="true" className="h-1 w-1 rounded-full" style={{ backgroundColor: tint(accentColor, 0.45) }} />}
+                          <span>{part}</span>
+                        </React.Fragment>
+                      ))}
+                    </p>
+                  )}
+                  {contacts.length > 0 && (
+                    <div className="mt-5 flex flex-wrap gap-2">
+                      {contacts.map((c) => (
+                        <span
+                          key={c.i}
+                          className="inline-flex max-w-full items-center gap-1.5 rounded-full border bg-white px-3 py-[5px] text-[11.5px] leading-snug"
+                          style={{ borderColor: tint(accentColor, 0.8), color: INK }}
+                        >
+                          <Icon name={CONTACT_ICON[c.kind]} size={12} className="shrink-0" style={{ color: accentText }} />
+                          <span className="min-w-0 [overflow-wrap:anywhere]">{c.text}</span>
+                        </span>
+                      ))}
+                    </div>
                   )}
                 </div>
               </div>
@@ -533,4 +460,4 @@ const HaloTemplate = (props) => {
   );
 };
 
-export default HaloTemplate;
+export default HaloSoftTemplate;

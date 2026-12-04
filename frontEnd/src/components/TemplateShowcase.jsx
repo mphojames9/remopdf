@@ -4,46 +4,46 @@ import ResumePhoto, { PHOTO_DEFAULTS } from './Resume/Sections/ResumePhoto';
 import profile2 from '../assets/profile2.webp';
 
 // Import actual templates
-import BlueSidebarTemplate from './Resume/Templates/BlueSidebarTemplate';
-import GreenHeaderTemplate from './Resume/Templates/GreenHeaderTemplate';
-import PinkHeaderTemplate from './Resume/Templates/PinkHeaderTemplate';
-import DarkTopTemplate from './Resume/Templates/DarkTopTemplate';
-import TealTimelineTemplate from './Resume/Templates/TealTimelineTemplate';
-import BurgundyExecutiveTemplate from './Resume/Templates/BurgundyExecutiveTemplate';
-import SteelMinimalTemplate from './Resume/Templates/SteelMinimalTemplate';
-import ForestClassicTemplate from './Resume/Templates/ForestClassicTemplate';
-import CharcoalCompactTemplate from './Resume/Templates/CharcoalCompactTemplate';
-import IndigoCreativeTemplate from './Resume/Templates/IndigoCreativeTemplate';
-import PlumElegantTemplate from './Resume/Templates/PlumElegantTemplate';
-import CrimsonBoldTemplate from './Resume/Templates/CrimsonBoldTemplate';
-import CobaltContemporaryTemplate from './Resume/Templates/CobaltContemporaryTemplate';
-import CopperStudioTemplate from './Resume/Templates/CopperStudioTemplate';
-import CyanMetroTemplate from './Resume/Templates/CyanMetroTemplate';
-import OliveHeritageTemplate from './Resume/Templates/OliveHeritageTemplate';
-import SkyNordicTemplate from './Resume/Templates/SkyNordicTemplate';
-import MagentaVividTemplate from './Resume/Templates/MagentaVividTemplate';
-import GoldPrestigeTemplate from './Resume/Templates/GoldPrestigeTemplate';
-import KhakiPioneerTemplate from './Resume/Templates/KhakiPioneerTemplate';
-import SlateRefinedTemplate from './Resume/Templates/SlateRefinedTemplate';
-import MidnightCorporateTemplate from './Resume/Templates/MidnightCorporateTemplate';
-import EmeraldFreshTemplate from './Resume/Templates/EmeraldFreshTemplate';
-import UmberScholarTemplate from './Resume/Templates/UmberScholarTemplate';
-import StoneJournalTemplate from './Resume/Templates/StoneJournalTemplate';
-import RoseGracefulTemplate from './Resume/Templates/RoseGracefulTemplate';
-import VioletGalleryTemplate from './Resume/Templates/VioletGalleryTemplate';
-import SageSereneTemplate from './Resume/Templates/SageSereneTemplate';
-import DenimEditorialTemplate from './Resume/Templates/DenimEditorialTemplate';
-import OrchidBoutiqueTemplate from './Resume/Templates/OrchidBoutiqueTemplate';
-import BasicClassicTemplate from './Resume/Templates/BasicClassicTemplate';
-import BasicCenteredTemplate from './Resume/Templates/BasicCenteredTemplate';
-import BasicSplitTemplate from './Resume/Templates/BasicSplitTemplate';
-import BasicSidebarTemplate from './Resume/Templates/BasicSidebarTemplate';
-import BasicCompactTemplate from './Resume/Templates/BasicCompactTemplate';
-import PlainClassicTemplate from './Resume/Templates/PlainClassicTemplate';
-import PlainSerifTemplate from './Resume/Templates/PlainSerifTemplate';
-import PlainGutterTemplate from './Resume/Templates/PlainGutterTemplate';
-import PlainSidebarTemplate from './Resume/Templates/PlainSidebarTemplate';
-import PlainCompactTemplate from './Resume/Templates/PlainCompactTemplate';
+import ParchmentTemplate from './Resume/Templates/ParchmentTemplate';
+import RegentTemplate from './Resume/Templates/RegentTemplate';
+import AtelierTemplate from './Resume/Templates/AtelierTemplate';
+import ChronicleTemplate from './Resume/Templates/ChronicleTemplate';
+import GoldExecutiveTemplate from './Resume/Templates/GoldExecutiveTemplate';
+import HorizonTemplate from './Resume/Templates/HorizonTemplate';
+import VisionaryTemplate from './Resume/Templates/VisionaryTemplate';
+import ApexExecutiveTemplate from './Resume/Templates/ApexExecutiveTemplate';
+import AtlasSidebarTemplate from './Resume/Templates/AtlasSidebarTemplate';
+import IndigoLedgerTemplate from './Resume/Templates/IndigoLedgerTemplate';
+import PinnacleTemplate from './Resume/Templates/PinnacleTemplate';
+import ArchitectTemplate from './Resume/Templates/ArchitectTemplate';
+import AtlasBannerTemplate from './Resume/Templates/AtlasBannerTemplate';
+import BarATSTemplate from './Resume/Templates/BarATSTemplate';
+import SlateRailTemplate from './Resume/Templates/SlateRailTemplate';
+import BannerATSTemplate from './Resume/Templates/BannerATSTemplate';
+import SlateSplitTemplate from './Resume/Templates/SlateSplitTemplate';
+import BannerRailTemplate from './Resume/Templates/BannerRailTemplate';
+import ATSBloomTemplate from './Resume/Templates/ATSBloomTemplate';
+import ATSAdvancedTemplate from './Resume/Templates/ATSAdvancedTemplate';
+import HaloSoftTemplate from './Resume/Templates/HaloSoftTemplate';
+import HaloFrostTemplate from './Resume/Templates/HaloFrostTemplate';
+import HaloPillTemplate from './Resume/Templates/HaloPillTemplate';
+import ClassicATSTemplate from './Resume/Templates/ClassicATSTemplate';
+import PlainATSTemplate from './Resume/Templates/PlainATSTemplate';
+import HaloTimelineTemplate from './Resume/Templates/HaloTimelineTemplate';
+import SlateATSTemplate from './Resume/Templates/SlateATSTemplate';
+import HaloWaveTemplate from './Resume/Templates/HaloWaveTemplate';
+import HaloBloomTemplate from './Resume/Templates/HaloBloomTemplate';
+import VelvetTemplate from './Resume/Templates/VelvetTemplate';
+import QuantumObsidianTemplate from './Resume/Templates/QuantumObsidianTemplate';
+import SAStandardTemplate from './Resume/Templates/SAStandardTemplate';
+import ProfessionalDarkTemplate from './Resume/Templates/ProfessionalDarkTemplate';
+import NovaStandardTemplate from './Resume/Templates/NovaStandardTemplate';
+import PrestigeIvoryTemplate from './Resume/Templates/PrestigeIvoryTemplate';
+import PrestigeIvoryAltTemplate from './Resume/Templates/PrestigeIvoryAltTemplate';
+import CorporateLegacyTemplate from './Resume/Templates/CorporateLegacyTemplate';
+import CyberMatrixTemplate from './Resume/Templates/CyberMatrixTemplate';
+import BordeauxEliteTemplate from './Resume/Templates/BordeauxEliteTemplate';
+import LegacyEliteTemplate from './Resume/Templates/LegacyEliteTemplate';
 import { DEFAULT_ACCENT } from './Resume/Templates/templateShared';
 
 const STORAGE_KEY_TEMPLATE = 'resumeBuilder:selectedTemplate';
@@ -492,46 +492,46 @@ const TemplateThumb = ({ children, className = 'w-full' }) => {
 };
 
 const TEMPLATE_CARDS = [
-  { id: 'blue-sidebar', label: 'Sidebar', note: 'Contact details and skills in a side column.', Template: BlueSidebarTemplate },
-  { id: 'green-header', label: 'Accent', note: 'A colour header over a clean single column.', Template: GreenHeaderTemplate },
-  { id: 'pink-header', label: 'Modern', note: 'Bold header with generous spacing.', Template: PinkHeaderTemplate },
-  { id: 'dark-top', label: 'Professional', note: 'A dark banner for a formal tone.', Template: DarkTopTemplate },
-  { id: 'teal-timeline', label: 'Timeline', note: 'Experience and education on a vertical timeline.', Template: TealTimelineTemplate },
-  { id: 'burgundy-executive', label: 'Executive', note: 'Clean single column with burgundy accents.', Template: BurgundyExecutiveTemplate },
-  { id: 'steel-minimal', label: 'Minimal', note: 'Clean single column with steel accents.', Template: SteelMinimalTemplate },
-  { id: 'forest-classic', label: 'Classic', note: 'Clean single column with forest accents.', Template: ForestClassicTemplate },
-  { id: 'charcoal-compact', label: 'Compact', note: 'Clean single column with charcoal accents.', Template: CharcoalCompactTemplate },
-  { id: 'indigo-creative', label: 'Creative', note: 'Clean single column with indigo accents.', Template: IndigoCreativeTemplate },
-  { id: 'plum-elegant', label: 'Elegant', note: 'Clean single column with plum accents.', Template: PlumElegantTemplate },
-  { id: 'crimson-bold', label: 'Bold', note: 'Clean single column with crimson accents.', Template: CrimsonBoldTemplate },
-  { id: 'cobalt-contemporary', label: 'Contemporary', note: 'Clean single column with cobalt accents.', Template: CobaltContemporaryTemplate },
-  { id: 'copper-studio', label: 'Studio', note: 'Clean single column with copper accents.', Template: CopperStudioTemplate },
-  { id: 'cyan-metro', label: 'Metro', note: 'Clean single column with cyan accents.', Template: CyanMetroTemplate },
-  { id: 'olive-heritage', label: 'Heritage', note: 'Clean single column with olive accents.', Template: OliveHeritageTemplate },
-  { id: 'sky-nordic', label: 'Nordic', note: 'Clean single column with sky accents.', Template: SkyNordicTemplate },
-  { id: 'magenta-vivid', label: 'Vivid', note: 'Clean single column with magenta accents.', Template: MagentaVividTemplate },
-  { id: 'gold-prestige', label: 'Prestige', note: 'Clean single column with gold accents.', Template: GoldPrestigeTemplate },
-  { id: 'khaki-pioneer', label: 'Pioneer', note: 'Clean single column with khaki accents.', Template: KhakiPioneerTemplate },
-  { id: 'slate-refined', label: 'Refined', note: 'Clean single column with slate accents.', Template: SlateRefinedTemplate },
-  { id: 'midnight-corporate', label: 'Corporate', note: 'Clean single column with midnight accents.', Template: MidnightCorporateTemplate },
-  { id: 'emerald-fresh', label: 'Fresh', note: 'Clean single column with emerald accents.', Template: EmeraldFreshTemplate },
-  { id: 'umber-scholar', label: 'Scholar', note: 'Clean single column with umber accents.', Template: UmberScholarTemplate },
-  { id: 'stone-journal', label: 'Journal', note: 'Clean single column with stone accents.', Template: StoneJournalTemplate },
-  { id: 'rose-graceful', label: 'Graceful', note: 'Clean single column with rose accents.', Template: RoseGracefulTemplate },
-  { id: 'violet-gallery', label: 'Gallery', note: 'Clean single column with violet accents.', Template: VioletGalleryTemplate },
-  { id: 'sage-serene', label: 'Serene', note: 'Clean single column with sage accents.', Template: SageSereneTemplate },
-  { id: 'denim-editorial', label: 'Editorial', note: 'Clean single column with denim accents.', Template: DenimEditorialTemplate },
-  { id: 'orchid-boutique', label: 'Boutique', note: 'Clean single column with orchid accents.', Template: OrchidBoutiqueTemplate },
-  { id: 'basic-classic', label: 'Basic Classic', note: 'Plain left-aligned single column.', Template: BasicClassicTemplate },
-  { id: 'basic-centered', label: 'Basic Centered', note: 'Plain single column with a centred header.', Template: BasicCenteredTemplate },
-  { id: 'basic-split', label: 'Basic Split', note: 'Dates in a left gutter, details on the right.', Template: BasicSplitTemplate },
-  { id: 'basic-sidebar', label: 'Basic Sidebar', note: 'Plain two columns with a light sidebar.', Template: BasicSidebarTemplate },
-  { id: 'basic-compact', label: 'Basic Compact', note: 'Dense single column that fits more on a page.', Template: BasicCompactTemplate },
-  { id: 'plain-classic', label: 'Plain Classic', note: 'Bare left-aligned single column with thin rules.', Template: PlainClassicTemplate },
-  { id: 'plain-serif', label: 'Plain Serif', note: 'Bare serif page with a centred header.', Template: PlainSerifTemplate },
-  { id: 'plain-gutter', label: 'Plain Gutter', note: 'Section names in a left margin, content on the right.', Template: PlainGutterTemplate },
-  { id: 'plain-sidebar', label: 'Plain Sidebar', note: 'Two plain columns split by a single line.', Template: PlainSidebarTemplate },
-  { id: 'plain-compact', label: 'Plain Compact', note: 'Tight, small-type page that fits more.', Template: PlainCompactTemplate },
+  { id: 'parchment', label: 'Parchment', note: 'Serif header band on cream paper with a left sidebar.', Template: ParchmentTemplate },
+  { id: 'regent', label: 'Regent', note: 'Serif-led executive page with a double-rule header.', Template: RegentTemplate },
+  { id: 'atelier', label: 'Atelier', note: 'Solid accent header with soft shapes, white body.', Template: AtelierTemplate },
+  { id: 'chronicle', label: 'Chronicle', note: 'Timeline layout with a tinted rail and dates in the margin.', Template: ChronicleTemplate },
+  { id: 'gold-executive', label: 'Gold Executive', note: 'Cream header over two columns.', Template: GoldExecutiveTemplate },
+  { id: 'horizon', label: 'Horizon', note: 'Tonal hero band with a rounded sidebar panel.', Template: HorizonTemplate },
+  { id: 'visionary', label: 'Visionary', note: 'Pale sky-blue sidebar beside a white main column.', Template: VisionaryTemplate },
+  { id: 'apex-executive', label: 'Apex Executive', note: 'Dark sidebar with a gold accent beside an off-white column.', Template: ApexExecutiveTemplate },
+  { id: 'atlas-sidebar', label: 'Atlas Sidebar', note: 'Timeline main column with a right-hand tinted sidebar.', Template: AtlasSidebarTemplate },
+  { id: 'indigo-ledger', label: 'Indigo Ledger', note: 'Dark banner over a ledger-style single column.', Template: IndigoLedgerTemplate },
+  { id: 'pinnacle', label: 'Pinnacle', note: 'Light sidebar with a serif name and a timeline.', Template: PinnacleTemplate },
+  { id: 'architect', label: 'Architect', note: 'Single column with section titles on a left label rail.', Template: ArchitectTemplate },
+  { id: 'atlas-banner', label: 'Atlas Banner', note: 'Full-width header with contact grid and a right sidebar.', Template: AtlasBannerTemplate },
+  { id: 'bar-ats', label: 'Bar ATS', note: 'ATS-friendly single column with shaded section bars.', Template: BarATSTemplate },
+  { id: 'slate-rail', label: 'Slate Rail', note: 'Wide main column with a tinted rail on the right.', Template: SlateRailTemplate },
+  { id: 'banner-ats', label: 'Banner ATS', note: 'Dark banner on top, one plain-text column below.', Template: BannerATSTemplate },
+  { id: 'slate-split', label: 'Slate Split', note: 'Split header and bar-marked headings in one column.', Template: SlateSplitTemplate },
+  { id: 'banner-rail', label: 'Banner Rail', note: 'Dark banner with a contact strip and a right rail.', Template: BannerRailTemplate },
+  { id: 'ats-bloom', label: 'ATS Bloom', note: 'Text-only ATS layout with faint flowers in the corners.', Template: ATSBloomTemplate },
+  { id: 'ats-advanced', label: 'ATS Advanced', note: 'Text-only ATS layout with a botanical background.', Template: ATSAdvancedTemplate },
+  { id: 'halo-soft', label: 'Halo Soft', note: 'Pastel header panel with contact pills and airy entries.', Template: HaloSoftTemplate },
+  { id: 'halo-frost', label: 'Halo Frost', note: 'Gradient header with frosted contact pills.', Template: HaloFrostTemplate },
+  { id: 'halo-pill', label: 'Halo Pill', note: 'Rounded gradient header with pill-style skills.', Template: HaloPillTemplate },
+  { id: 'classic-ats', label: 'Classic ATS', note: 'Centred serif name, one column, ruled headings.', Template: ClassicATSTemplate },
+  { id: 'ats-clean', label: 'Plain ATS', note: 'Text-only single column, built for applicant tracking systems.', Template: PlainATSTemplate },
+  { id: 'halo-timeline', label: 'Halo Timeline', note: 'Gradient header with a timeline and icon badge headings.', Template: HaloTimelineTemplate },
+  { id: 'slate-ats', label: 'Slate ATS', note: 'One plain-text column with a top strip and heading markers.', Template: SlateATSTemplate },
+  { id: 'halo-wave', label: 'Halo Wave', note: 'Gradient header with a wavy diagonal edge and a timeline.', Template: HaloWaveTemplate },
+  { id: 'halo-bloom', label: 'Halo Bloom', note: 'Gradient wave header with pale flowers behind the body.', Template: HaloBloomTemplate },
+  { id: 'velvet', label: 'Velvet', note: 'Burgundy sidebar with rose accents beside cream.', Template: VelvetTemplate },
+  { id: 'quantum-obsidian', label: 'Quantum Obsidian', note: 'Dark header band with a cyan accent and a timeline.', Template: QuantumObsidianTemplate },
+  { id: 'sa-standard', label: 'SA Standard', note: 'Framed South African standard CV in Times New Roman.', Template: SAStandardTemplate },
+  { id: 'professional-dark', label: 'Professional Dark', note: 'Dark blue sidebar with gold details and a timeline.', Template: ProfessionalDarkTemplate },
+  { id: 'nova-standard', label: 'Nova Standard', note: 'Near-black technical sidebar with a white main column.', Template: NovaStandardTemplate },
+  { id: 'prestige-ivory', label: 'Prestige Ivory', note: 'Black and white page with a grey sidebar and heavy header.', Template: PrestigeIvoryTemplate },
+  { id: 'prestige-ivory-alt', label: 'Prestige Ivory Alt', note: 'Identical copy of Prestige Ivory (safe to remove).', Template: PrestigeIvoryAltTemplate },
+  { id: 'corporate-legacy', label: 'Corporate Legacy', note: 'Charcoal sidebar with gold details and a dated timeline.', Template: CorporateLegacyTemplate },
+  { id: 'cyber-matrix', label: 'Cyber Matrix', note: 'Soft paper page with plum ink and icon badge headings.', Template: CyberMatrixTemplate },
+  { id: 'bordeaux-elite', label: 'Bordeaux Elite', note: 'Bordeaux sidebar with gold details and a cream page.', Template: BordeauxEliteTemplate },
+  { id: 'legacy-elite', label: 'Legacy Elite', note: 'Classic one column, centred serif name, ruled headings.', Template: LegacyEliteTemplate },
 ];
 
 const TEMPLATE_IDS = TEMPLATE_CARDS.map((c) => c.id);

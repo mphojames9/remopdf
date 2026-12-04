@@ -16,7 +16,7 @@ import {
 } from './templateShared';
 
 /**
- * Plain ATS (id: ats-clean). A single-column, text-only résumé laid out the way applicant tracking systems
+ * ATS Bloom (id: ats-bloom). A single-column, text-only résumé laid out the way applicant tracking systems
  * expect to read it.
  *
  *   header   (page 1 only) the name on one line, the profession under it, then the contact details as a
@@ -48,7 +48,7 @@ import {
  * Headings are large and semibold so each section stands out at a glance. Small coloured text uses a darkened
  * accent; the pure accent is used for shapes only.
  *
- * To register: add 'ats-clean' to DEFAULT_ACCENT (suggested #1F4E79) and to your template list. A missing key
+ * To register: add 'ats-bloom' to DEFAULT_ACCENT (suggested #1F4E79) and to your template list. A missing key
  * falls back to FALLBACK_ACCENT. Use a #rrggbb accent.
  *
  * Note: this only helps if the exported PDF keeps real, selectable text. A PDF made from a screenshot of the page
@@ -235,7 +235,7 @@ const unifyDatesIn = (sections) => Object.fromEntries(
   ]),
 );
 
-const AtsCleanTemplate = (props) => {
+const ATSBloomTemplate = (props) => {
   const { fullName, contactList, jobs, educations, namedSkills, personal, summary, hobbies, languages, projects: rawProjects, references, certificates: rawCertificates, isEmpty, sectionOrder, edit } = props;
   const projects = withFormattedDates(rawProjects);
   const certificates = withFormattedDates(rawCertificates);
@@ -405,4 +405,4 @@ const AtsCleanTemplate = (props) => {
   );
 };
 
-export default AtsCleanTemplate;
+export default ATSBloomTemplate;

@@ -1,7 +1,6 @@
 import React from 'react';
 import { renderAchievements } from '../Sections/richText';
 import renderCertificates from '../Sections/renderCertificates';
-import ResumePhoto from '../Sections/ResumePhoto';
 import {
   PAGE_WIDTH_PX,
   PAGE_HEIGHT_PX,
@@ -18,40 +17,30 @@ import {
 } from './templateShared';
 
 /**
- * Halo (id: halo). A light, modern single-column layout.
+ * Halo Frost (id: halo-frost). A light, modern single-column layout.
  *
  *   header   (100% width) a bold gradient panel in the accent colour (sliding into a neighbouring hue) with
- *            white text, and circles, a ring and a dot grid behind it. Its bottom edge is skewed and wavy:
- *            three wave layers (two see-through, one solid white) ride a steep diagonal baseline that climbs
- *            from the left to the right, so the gradient is deepest under the contact details and thinnest at
- *            the far right, and a fine highlight line follows each of the two back waves. Big name, profession, and the
- *            contact details as plain white text with a small icon each (email, phone, location, then links)
- *            under a hairline. The profile photo, when there is one, sits on the right. The gradient is
- *            darkened only as far as white text needs.
- *   body     one column, in sectionOrder order. Every section heading starts with a small icon badge (the
- *            same gradient as the header) and runs on into a hairline rule. Experience and Education hang
- *            off a slim timeline: a ringed icon node per entry (briefcase, graduation cap), the title with
- *            its dates beside it, then the employer and the location, each with its own small icon. Skills
- *            and Languages are outlined chips with level dots. The summary is a lead paragraph with a soft
- *            accent rail on its left. Behind the body, on every page, a few pale flowers grow in from the
- *            right edge and the bottom corners (tinted from the accent and its neighbouring hue).
+ *            rounded bottom corners, white text, and circles, a ring and a dot grid behind it. Big name,
+ *            profession, and the contact details as frosted pills with a small icon each (email, phone,
+ *            location, then links). The gradient is darkened only as far as white text needs.
+ *   body     one column, in sectionOrder order. Section headings are plain sentence case with a short
+ *            accent bar above. Experience and Education are airy: title and a soft date pill on one
+ *            line, employer and location underneath. Skills and Languages are rounded pills.
  *
  * Reading order stays sensible for parsers: header text first (name, profession, contact details), then
  * each section top to bottom. Everything is real text. The gradient, the circles, the ring, the dot grid,
  * the bars, the dots and all icons are decoration only (CSS shapes and inline SVG marked aria-hidden), so
- * extracted text is unchanged. The flowers are the same kind of decoration: aria-hidden svg shapes, drawn first in
- * the page so the header and the body sit on top of them.
+ * extracted text is unchanged.
  *
  * The body is paginated with usePaginatedBlocks. Pages after the first get a thin gradient strip along the
- * top and nothing else (no repeated name). Gaps are padding (never margin on an atom), display
+ * top and a small running name. Gaps are padding (never margin on an atom), display
  * fonts are inline on the atoms, and all body margins are inline px, so the hidden measuring box matches
- * the real body. The timeline rail is drawn per atom (each atom carries its own segment), so it carries on
- * across a page break and never needs a wrapper around the entries.
+ * the real body.
  *
  * Type: Outfit for display, Inter for body (the same two fonts the Atlas templates use, so nothing new to
  * load). Small coloured text uses a darkened accent; the pure accent is used for shapes only.
  *
- * To register: add 'halo' to DEFAULT_ACCENT (suggested #4F46E5) and to your template list.
+ * To register: add 'halo-frost' to DEFAULT_ACCENT (suggested #4F46E5) and to your template list.
  * A missing key falls back to FALLBACK_ACCENT. Use a #rrggbb accent.
  */
 
@@ -77,14 +66,9 @@ const TEXT = '#334155';
 const PAD_X = 50; // left and right padding of the header and the body
 const TOP = 46; // top padding of the header panel
 const STRIP_H = 6; // accent strip along the top of every page
-const WAVE_H = 100; // height of the wave band along the foot of the header
-const HEADER_GAP = 16; // gradient left visible between the contact line and the highest wave crest
-const MARGIN_TOP_FIRST = 14; // body on page 1; the white under the waves already adds space above it
+const MARGIN_TOP_FIRST = 34; // body on page 1, under the header
 const MARGIN_TOP_NEXT = 48; // body on pages 2+
 const MARGIN_BOTTOM = 40;
-const BADGE = 28; // heading icon badge; the timeline rail runs down the middle of this column
-const NODE = 22; // timeline node diameter
-const INDENT = BADGE + 16; // timeline entries start this far in
 
 const CONTENT_W = PAGE_WIDTH_PX - PAD_X * 2; // the hidden measuring box must match
 const NEXT_PAGE_MAX_HEIGHT = PAGE_HEIGHT_PX - MARGIN_TOP_NEXT - MARGIN_BOTTOM; // pages 2+
@@ -143,120 +127,6 @@ const rotateHue = ([r8, g8, b8], deg) => {
 };
 const cssRgb = ([r, g, b]) => `rgb(${r}, ${g}, ${b})`;
 
-// The wave band at the foot of the header. Each layer is a sine wave riding a straight, skewed baseline that
-// runs from yL at the left edge to yR at the right edge (a smaller y is higher, so the white climbs towards the
-// right). `line` is the open curve, `area` is the same curve closed along the bottom so it can be filled, and
-// `top` is its highest point. The band is as wide as the page, drawn with preserveAspectRatio="none".
-const waveLayer = (yL, yR, amp, cycles, phase) => {
-  const step = 6;
-  const pts = [];
-  let top = Infinity;
-  for (let x = 0; ; x += step) {
-    const px = Math.min(x, PAGE_WIDTH_PX);
-    const t = px / PAGE_WIDTH_PX;
-    const y = yL + (yR - yL) * t + amp * Math.sin(Math.PI * 2 * cycles * t + phase);
-    top = Math.min(top, y);
-    pts.push(`${pts.length ? 'L' : 'M'}${px.toFixed(1)} ${y.toFixed(1)}`);
-    if (px === PAGE_WIDTH_PX) break;
-  }
-  const line = pts.join(' ');
-  return { line, area: `${line} L${PAGE_WIDTH_PX} ${WAVE_H + 2} L0 ${WAVE_H + 2} Z`, top };
-};
-// Back to front: the highest and faintest first, the solid white one last.
-const WAVE_LAYERS = [
-  { ...waveLayer(66, 14, 12, 1.4, 0.4), fill: 'rgba(255, 255, 255, 0.2)', crest: true },
-  { ...waveLayer(82, 30, 13, 1.9, 2.0), fill: 'rgba(255, 255, 255, 0.42)', crest: true },
-  { ...waveLayer(97, 46, 12, 2.5, 4.0), fill: '#FFFFFF' },
-];
-const WAVE_TOP = Math.min(...WAVE_LAYERS.map((l) => l.top)); // the header's padding clears this
-
-// Flowers for the body background. Positions are in page pixels (a PAGE_WIDTH_PX by PAGE_HEIGHT_PX canvas); some
-// sit half off the edge on purpose. Tone 'a' is the accent, 'b' its neighbouring hue (the gradient's second colour).
-// The header and the body are painted over them, so on page 1 the ones near the top are hidden by the header and
-// show on the pages after it.
-const FLOWERS = {
-  stems: [
-  { pts: [[700, 1132], [690, 1076], [722, 1022], [706, 962]], tone: 'a' },
-  { pts: [[612, 1132], [606, 1102], [616, 1082], [610, 1066]], tone: 'b' },
-  { pts: [[778, 1132], [770, 1092], [786, 1064], [772, 1046]], tone: 'b' },
-  { pts: [[20, 1132], [26, 1104], [8, 1088], [18, 1072]], tone: 'a' },
-  ],
-  leaves: [
-  { x: 698, y: 1054, len: 46, rot: 58, tone: 'a' },
-  { x: 703, y: 1094, len: 40, rot: -62, tone: 'a' },
-  { x: 610, y: 1098, len: 32, rot: 50, tone: 'b' },
-  { x: 775, y: 1086, len: 34, rot: -55, tone: 'b' },
-  { x: 46, y: 1102, len: 38, rot: 70, tone: 'b' },
-  { x: 770, y: 574, len: 36, rot: -40, tone: 'a' },
-  { x: 30, y: 744, len: 32, rot: 80, tone: 'a' },
-  { x: 744, y: 152, len: 36, rot: -120, tone: 'a' },
-  ],
-  blooms: [
-  { x: 706, y: 958, r: 56, n: 6, rot: 12, tone: 'a' },
-  { x: 610, y: 1062, r: 38, n: 5, rot: 0, tone: 'b' },
-  { x: 772, y: 1040, r: 44, n: 8, rot: 10, tone: 'b' },
-  { x: 652, y: 994, r: 20, n: 5, rot: 20, tone: 'a' },
-  { x: 18, y: 1068, r: 50, n: 7, rot: 5, tone: 'b' },
-  { x: 92, y: 1118, r: 28, n: 6, rot: 0, tone: 'a' },
-  { x: 792, y: 520, r: 58, n: 6, rot: 0, tone: 'a' },
-  { x: 768, y: 614, r: 24, n: 5, rot: 18, tone: 'b' },
-  { x: 2, y: 764, r: 42, n: 6, rot: 20, tone: 'b' },
-  { x: 780, y: 112, r: 52, n: 7, rot: 8, tone: 'a' },
-  { x: 716, y: 46, r: 26, n: 5, rot: 0, tone: 'b' },
-  { x: -2, y: 252, r: 40, n: 6, rot: 0, tone: 'a' },
-  ],
-};
-const tintRgb = (rgb, amount) => cssRgb(rgb.map((c) => Math.round(c + (255 - c) * amount)));
-// Pale tints only (no transparency), so text over a flower keeps its contrast.
-const Flowers = ({ baseRgb }) => {
-  const make = (rgb) => ({ petal: tintRgb(rgb, 0.86), inner: tintRgb(rgb, 0.76), centre: tintRgb(rgb, 0.5), leaf: tintRgb(rgb, 0.88), stem: tintRgb(rgb, 0.8) });
-  const pal = { a: make(baseRgb), b: make(rotateHue(baseRgb, 32)) };
-  return (
-    <svg
-      aria-hidden="true"
-      focusable="false"
-      className="pointer-events-none absolute inset-0"
-      width="100%"
-      height="100%"
-      viewBox={`0 0 ${PAGE_WIDTH_PX} ${PAGE_HEIGHT_PX}`}
-      preserveAspectRatio="xMidYMid slice"
-    >
-      {FLOWERS.stems.map((st, i) => (
-        <path
-          key={`stem-${i}`}
-          d={`M${st.pts[0].join(' ')} C${st.pts[1].join(' ')} ${st.pts[2].join(' ')} ${st.pts[3].join(' ')}`}
-          fill="none"
-          stroke={pal[st.tone].stem}
-          strokeWidth="3"
-          strokeLinecap="round"
-        />
-      ))}
-      {FLOWERS.leaves.map((lf, i) => (
-        <ellipse key={`leaf-${i}`} cx="0" cy={-lf.len / 2} rx={lf.len * 0.22} ry={lf.len / 2} fill={pal[lf.tone].leaf} transform={`translate(${lf.x} ${lf.y}) rotate(${lf.rot})`} />
-      ))}
-      {FLOWERS.blooms.map((b, i) => (
-        <g key={`bloom-${i}`} transform={`translate(${b.x} ${b.y})`}>
-          {/* Outer petals, then a smaller ring turned half a petal, then the centre. */}
-          {[1, 0.62].flatMap((scale, ring) =>
-            Array.from({ length: b.n }, (_, k) => (
-              <ellipse
-                key={`${ring}-${k}`}
-                cx="0"
-                cy={-b.r * scale * 0.58}
-                rx={b.r * scale * 0.3}
-                ry={b.r * scale * 0.5}
-                fill={ring ? pal[b.tone].inner : pal[b.tone].petal}
-                transform={`rotate(${b.rot + (ring ? 180 / b.n : 0) + (360 / b.n) * k})`}
-              />
-            )),
-          )}
-          <circle r={b.r * 0.17} fill={pal[b.tone].centre} />
-        </g>
-      ))}
-    </svg>
-  );
-};
-
 // Turn a rating into 0-5 filled dots. Accepts 0-5 or a 0-100 percentage; null when there is no usable level.
 const levelSteps = (value) => {
   const n = Number(value);
@@ -307,23 +177,6 @@ const ICONS = {
   idcard: { body: (<><path d="M16 10h2" /><path d="M16 14h2" /><path d="M6.17 15a3 3 0 0 1 5.66 0" /><circle cx="9" cy="11" r="2" /><rect x="2" y="5" width="20" height="14" rx="2" /></>) },
   clock: { body: (<><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></>) },
   info: { body: (<><circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" /></>) },
-  // Section and entry icons (Lucide).
-  briefcase: { body: (<><path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" /><rect width="20" height="14" x="2" y="6" rx="2" /></>) },
-  cap: { body: (<><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z" /><path d="M22 10v6" /><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5" /></>) },
-  building: { body: (<><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z" /><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2" /><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2" /><path d="M10 6h4" /><path d="M10 10h4" /><path d="M10 14h4" /><path d="M10 18h4" /></>) },
-  zap: { body: (<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z" />) },
-  languages: { body: (<><path d="m5 8 6 6" /><path d="m4 14 6-6 2-3" /><path d="M2 5h12" /><path d="M7 2h1" /><path d="m22 22-5-10-5 10" /><path d="M14 18h6" /></>) },
-  award: { body: (<><path d="m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526" /><circle cx="12" cy="8" r="6" /></>) },
-  folder: { body: (<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />) },
-  users: { body: (<><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></>) },
-  check: { body: (<path d="M20 6 9 17l-5-5" />) },
-};
-
-// Which icon goes in each section's heading badge. An unknown section key gets a plain check.
-const SECTION_ICON = {
-  summary: 'person', experience: 'briefcase', education: 'cap', skills: 'zap', languages: 'languages',
-  projects: 'folder', hobbies: 'heart', interests: 'heart', references: 'users',
-  certificates: 'award', certifications: 'award', awards: 'award', courses: 'cap',
 };
 
 const Icon = ({ name, size = 12, className, style, strokeWidth = 2 }) => {
@@ -349,12 +202,11 @@ const Icon = ({ name, size = 12, className, style, strokeWidth = 2 }) => {
   );
 };
 
-// Heading: an icon badge, the title in plain sentence case, then a hairline rule that fills the rest of the
-// line. The rule is a CSS pseudo-element and the badge is an aria-hidden svg, so the heading text stays plain
-// text. The gap under the heading is padding, so it is part of the heading's own box.
+// Heading: a short accent bar, then the title in plain sentence case. The bar is a CSS pseudo-element, so the
+// heading text stays plain text. The gap under the heading is padding, so it is part of the heading's own box.
 const HEADING =
-  `flex items-center gap-3 pb-4 text-[16.5px] font-semibold tracking-tight ` +
-  `after:block after:h-px after:flex-1 after:bg-[var(--rule)] after:content-['']`;
+  `flex flex-col items-start gap-2 pb-3.5 text-[16px] font-semibold tracking-tight ` +
+  `before:block before:h-[3px] before:w-7 before:rounded-full before:bg-[var(--accent)] before:content-['']`;
 
 // Contact and personal details: work out what each one is, so it gets the right icon and a stable place.
 // A "Label: value" line is read by its label first ("Born: ...", "Gender: ..."); anything else is read by its value.
@@ -399,120 +251,67 @@ const contactKind = (value) => {
   return 'location';
 };
 
-const HaloTemplate = (props) => {
+const HaloFrostTemplate = (props) => {
   const { fullName, contactList, jobs, educations, namedSkills, personal, summary, hobbies, languages, projects, references, certificates, isEmpty, sectionOrder, edit } = props;
   const accentColor = props.accentColor || DEFAULT_ACCENT.halo || FALLBACK_ACCENT;
   const accentText = shade(accentColor, 0.3);
   // Header gradient: the accent, sliding into a neighbouring hue and a little deeper, diagonally.
   const baseRgb = rgbOf(accentColor);
   const heroBg = `linear-gradient(120deg, ${cssRgb(darkenTo(baseRgb, 0.16))} 0%, ${cssRgb(darkenTo(rotateHue(baseRgb, 32), 0.07))} 100%)`;
+  const pillBg = tint(accentColor, 0.9);
   const dotOff = tint(accentColor, 0.7);
-  const chipBorder = tint(accentColor, 0.72);
-  const railColor = tint(accentColor, 0.78);
 
   // The heading style is also handed to the shared helpers, so projects, hobbies, references and
   // certificates headings match the ones drawn here.
   const headingStyle = { fontFamily: DISPLAY_FONT, color: INK, '--accent': accentColor, '--rule': tint(accentColor, 0.78) };
-
-  // The icon badge: a rounded square in the header's gradient with a white line icon.
-  const badge = (key) => (
-    <span aria-hidden="true" className="flex shrink-0 items-center justify-center rounded-[9px] text-white" style={{ width: BADGE, height: BADGE, background: heroBg }}>
-      <Icon name={SECTION_ICON[key] || 'check'} size={14} strokeWidth={2.2} />
-    </span>
-  );
   const heading = (key, text) => (
-    <h3 key={`${key}-h`} className={HEADING} style={headingStyle}>{badge(key)}{text}</h3>
+    <h3 key={`${key}-h`} className={HEADING} style={headingStyle}>{text}</h3>
   );
-  // Sections drawn by the shared helpers (projects, hobbies, references, certificates) bring their own h3.
-  // Put the badge in front of its text so they match; if the first node is not an h3, leave the section as it is.
-  const withBadge = (key, nodes) => {
-    if (!Array.isArray(nodes) || nodes.length === 0) return nodes;
-    const [first, ...rest] = nodes;
-    if (React.isValidElement(first) && first.type === 'h3') {
-      return [React.cloneElement(first, null, badge(key), first.props.children), ...rest];
-    }
-    return nodes;
-  };
 
-  // Title with the dates beside it (calendar icon, plain text), then the employer (building icon) and the
-  // location (pin icon) underneath.
+  // Title with the dates in a soft pill on the same line, employer and location underneath.
   const entryHead = (title, date, primary, secondary) => (
     <div>
       <div className="flex items-start justify-between gap-4">
         <p className="min-w-0 text-[14.5px] font-semibold leading-snug tracking-tight" style={{ fontFamily: DISPLAY_FONT, color: INK }}>{title}</p>
         {date && (
-          <span className="mt-[3px] inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[11px] font-medium tabular-nums" style={{ color: accentText }}>
-            <Icon name="calendar" size={11} className="shrink-0" />
+          <span
+            className="mt-[1px] shrink-0 whitespace-nowrap rounded-full px-2.5 py-[2px] text-[10.5px] font-medium tabular-nums"
+            style={{ background: pillBg, color: accentText }}
+          >
             {date}
           </span>
         )}
       </div>
       {(primary || secondary) && (
-        <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px] leading-snug">
-          {primary && (
-            <span className="inline-flex items-center gap-1.5 font-medium" style={{ color: accentText }}>
-              <Icon name="building" size={12} className="shrink-0" />
-              <span>{primary}</span>
-            </span>
-          )}
-          {secondary && (
-            <span className="inline-flex items-center gap-1.5 text-slate-500">
-              <Icon name="pin" size={12} className="shrink-0" />
-              <span>{secondary}</span>
-            </span>
-          )}
+        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] leading-snug">
+          {primary && <span className="font-medium" style={{ color: accentText }}>{primary}</span>}
+          {primary && secondary && <span aria-hidden="true" className="h-[3px] w-[3px] rounded-full bg-slate-300" />}
+          {secondary && <span className="text-slate-500">{secondary}</span>}
         </p>
       )}
     </div>
   );
 
-  // Timeline entries. Every atom of an entry carries its own piece of the rail (a 2px line down the middle of
-  // the badge column), and the first atom also carries the ringed icon node, so the rail carries on across a page
-  // break without a wrapper. The gap to the next entry is padding on the entry's last atom, and the rail runs
-  // through it. The rail stops at the end of the very last entry.
-  const entry = (id, icon, head, bodyNodes, isLastEntry) => {
+  // Entries have no rail or box: the gap between them is padding on the last atom of each entry.
+  const entry = (id, head, bodyNodes, isLastEntry) => {
     const list = [head, ...bodyNodes].filter(Boolean);
-    return list.map((node, i) => {
-      const isFirst = i === 0;
-      const isLast = i === list.length - 1;
-      const pad = isLast ? (isLastEntry ? 4 : 20) : 3;
-      const drawRail = !(isFirst && isLast && isLastEntry);
-      return (
-        <div key={`${id}-${i}`} className="relative" style={{ paddingLeft: INDENT, paddingBottom: pad }}>
-          {drawRail && (
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute rounded-full"
-              style={{ left: BADGE / 2 - 1, width: 2, top: isFirst ? NODE - 1 : 0, bottom: isLast && isLastEntry ? pad : 0, background: railColor }}
-            />
-          )}
-          {isFirst && (
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute flex items-center justify-center rounded-full bg-white"
-              style={{ left: (BADGE - NODE) / 2, top: -1, width: NODE, height: NODE, border: `2px solid ${accentColor}`, color: accentColor }}
-            >
-              <Icon name={icon} size={11} strokeWidth={2.3} />
-            </span>
-          )}
-          {node}
-        </div>
-      );
-    });
+    return list.map((node, i) => (
+      <div key={`${id}-${i}`} style={{ paddingBottom: i === list.length - 1 ? (isLastEntry ? 4 : 22) : 3 }}>{node}</div>
+    ));
   };
 
   const richLines = (text, prefix) => (
     text ? renderAchievements(text, prefix).map((el, i) => <div key={`${prefix}-w${i}`}>{el}</div>) : []
   );
 
-  // One chip, used for skills and languages alike: the name, then five small dots when there is a level.
+  // One pill, used for skills and languages alike: the name, then five small dots when there is a level.
   // `note` is the level word. With dots it stays in the page as visually hidden text, so the level can still be
   // read by parsers; without dots (a level we cannot turn into dots) it is shown after the name instead.
   const pill = (key, label, steps, note) => (
     <span
       key={key}
-      className="relative inline-flex items-center gap-2 rounded-[10px] bg-white px-3 py-[5px] text-[11.5px] font-medium leading-snug"
-      style={{ border: `1px solid ${chipBorder}`, color: INK }}
+      className="relative inline-flex items-center gap-2 rounded-full px-3 py-[5px] text-[11.5px] font-medium leading-snug"
+      style={{ background: pillBg, color: shade(accentColor, 0.4) }}
     >
       {label}
       {note && (steps !== null
@@ -545,13 +344,7 @@ const HaloTemplate = (props) => {
     summary: summary ? endGroup([
       heading('summary', 'Professional Summary'),
       ...renderAchievements(summary, 'summary').map((el, i) => (
-        <div
-          key={`summary-w${i}`}
-          className="border-l-[3px] pb-1 pl-4 [&_*]:!text-[13px] [&_*]:!leading-[1.7] [&_*]:!text-[#1E293B]"
-          style={{ borderColor: tint(accentColor, 0.55) }}
-        >
-          {el}
-        </div>
+        <div key={`summary-w${i}`} className="pb-1 [&_*]:!text-[13px] [&_*]:!leading-[1.7] [&_*]:!text-[#1E293B]">{el}</div>
       )),
     ]) : [],
 
@@ -559,7 +352,6 @@ const HaloTemplate = (props) => {
       heading('experience', 'Work Experience'),
       ...jobs.flatMap((job, i) => entry(
         `job-${job.id ?? i}`,
-        'briefcase',
         entryHead(job.title, jobDates(job), job.employer, [job.location, job.remote ? 'Remote' : ''].filter(Boolean).join(', ')),
         richLines(job.achievements, `job-${job.id ?? i}-ach`),
         i === jobs.length - 1,
@@ -573,7 +365,6 @@ const HaloTemplate = (props) => {
         const school = title === ed.institution ? '' : ed.institution;
         return entry(
           `education-${ed.id ?? i}`,
-          'cap',
           entryHead(title, ed.date, school, ed.location),
           richLines(ed.achievements, `education-${ed.id ?? i}-ach`),
           i === educations.length - 1,
@@ -609,7 +400,7 @@ const HaloTemplate = (props) => {
   const extras = renderExtraSections({ projects, languages, hobbies, references, headingClass: HEADING, headingStyle, accentColor });
   const certs = renderCertificates({ certificates, headingClass: HEADING, headingStyle });
 
-  const blocks = sectionOrder.flatMap((key) => markSection(edit, key, sectionMap[key] || withBadge(key, extras[key] || certs[key] || [])));
+  const blocks = sectionOrder.flatMap((key) => markSection(edit, key, sectionMap[key] || extras[key] || certs[key] || []));
   const main = usePaginatedBlocks(blocks, NEXT_PAGE_MAX_HEIGHT);
   const pageCount = Math.max(1, main.pages.length);
 
@@ -620,8 +411,6 @@ const HaloTemplate = (props) => {
   const restName = nameParts.slice(1).join(' ');
   const nameSize = name.length > 26 ? 36 : name.length > 18 ? 44 : 54;
   const professionParts = ((personal && personal.profession) || '').split('|').map((s) => s.trim()).filter(Boolean);
-  const photo = (personal && personal.photo) || '';
-  const photoStyle = personal && personal.photoStyle;
   // Contact details, typed and put in a fixed order (email, phone, location, then links); personal details keep
   // their entered order between location and links. The sort is stable.
   const contacts = (contactList || [])
@@ -646,12 +435,12 @@ const HaloTemplate = (props) => {
             className="relative flex h-full w-full flex-col overflow-hidden bg-white text-left antialiased"
             style={{ fontFamily: BODY_FONT, color: TEXT, WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}
           >
-            {/* Flowers behind everything else on the page (decoration only, no text). */}
-            <Flowers baseRgb={baseRgb} />
-
-            {/* Pages 2+: just a thin gradient strip along the top (CSS only, no text). */}
+            {/* Pages 2+: a thin gradient strip along the top and a small running name. */}
             {index > 0 && (
-              <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-10" style={{ height: STRIP_H, background: heroBg }} />
+              <>
+                <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-10" style={{ height: STRIP_H, background: heroBg }} />
+                <p className="absolute text-[10.5px] font-medium text-slate-400" style={{ left: PAD_X, top: 24, fontFamily: DISPLAY_FONT }}>{name}</p>
+              </>
             )}
 
             {/* Page 1: the gradient panel with rounded bottom corners and white text. Circles, a ring and a dot grid
@@ -662,84 +451,53 @@ const HaloTemplate = (props) => {
                 className="relative w-full shrink-0 overflow-hidden"
                 style={{
                   background: heroBg,
+                  borderBottomLeftRadius: 40,
+                  borderBottomRightRadius: 40,
                   paddingTop: TOP,
-                  paddingBottom: HEADER_GAP + WAVE_H - WAVE_TOP,
+                  paddingBottom: 34,
                   paddingLeft: PAD_X,
                   paddingRight: PAD_X,
                 }}
               >
                 <div aria-hidden="true" className="pointer-events-none absolute rounded-full" style={{ right: -90, top: -110, width: 320, height: 320, background: 'rgba(255, 255, 255, 0.09)' }} />
                 <div aria-hidden="true" className="pointer-events-none absolute rounded-full" style={{ right: 150, bottom: -90, width: 190, height: 190, background: 'rgba(255, 255, 255, 0.07)' }} />
-                {!photo && (
-                  <div aria-hidden="true" className="pointer-events-none absolute rounded-full border-2" style={{ right: 64, top: 128, width: 72, height: 72, borderColor: 'rgba(255, 255, 255, 0.3)' }} />
-                )}
+                <div aria-hidden="true" className="pointer-events-none absolute rounded-full border-2" style={{ right: 64, top: 128, width: 72, height: 72, borderColor: 'rgba(255, 255, 255, 0.3)' }} />
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute"
                   style={{ right: 190, top: 34, width: 98, height: 70, backgroundImage: 'radial-gradient(rgba(255, 255, 255, 0.45) 1.6px, transparent 1.8px)', backgroundSize: '14px 14px' }}
                 />
 
-                <div className="relative flex items-start justify-between gap-8">
-                  <div className="min-w-0 flex-1">
-                    <h1 className="break-words leading-[1.02] tracking-[-0.045em]" style={{ fontFamily: DISPLAY_FONT, fontSize: nameSize, color: '#FFFFFF' }}>
-                      <span className="font-light">{firstName}</span>
-                      {restName && (<>{' '}<span className="font-semibold">{restName}</span></>)}
-                    </h1>
-                    {professionParts.length > 0 && (
-                      <p className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[16px] font-medium" style={{ fontFamily: DISPLAY_FONT, color: 'rgba(255, 255, 255, 0.9)' }}>
-                        {professionParts.map((part, i) => (
-                          <React.Fragment key={i}>
-                            {i > 0 && <span aria-hidden="true" className="h-1 w-1 rounded-full" style={{ backgroundColor: 'rgba(255, 255, 255, 0.55)' }} />}
-                            <span>{part}</span>
-                          </React.Fragment>
-                        ))}
-                      </p>
-                    )}
-                    {/* Contact details: plain white text with a small icon, no background, under a hairline. */}
-                    {contacts.length > 0 && (
-                      <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2.5 border-t pt-4" style={{ borderColor: 'rgba(255, 255, 255, 0.28)' }}>
-                        {contacts.map((c) => (
-                          <span key={c.i} className="inline-flex max-w-full items-center gap-2 text-[12px] leading-snug" style={{ color: '#FFFFFF' }}>
-                            <Icon name={CONTACT_ICON[c.kind]} size={13} className="shrink-0" style={{ color: 'rgba(255, 255, 255, 0.78)' }} />
-                            <span className="min-w-0 [overflow-wrap:anywhere]">{c.text}</span>
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Profile photo, on the right. Drawn by the shared ResumePhoto so it matches the form's preview
-                      (shape, size, border, zoom and framing). Renders nothing when there is no photo. Last in the
-                      source order so the name stays first for parsers. */}
-                  {photo && (
-                    <ResumePhoto
-                      src={photo}
-                      style={photoStyle}
-                      borderColor="#FFFFFF"
-                      className="shadow-[0_10px_28px_rgba(0,0,0,0.28)]"
-                    />
+                <div className="relative">
+                  <h1 className="break-words leading-[1.02] tracking-[-0.045em]" style={{ fontFamily: DISPLAY_FONT, fontSize: nameSize, color: '#FFFFFF' }}>
+                    <span className="font-light">{firstName}</span>
+                    {restName && (<>{' '}<span className="font-semibold">{restName}</span></>)}
+                  </h1>
+                  {professionParts.length > 0 && (
+                    <p className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[16px] font-medium" style={{ fontFamily: DISPLAY_FONT, color: 'rgba(255, 255, 255, 0.9)' }}>
+                      {professionParts.map((part, i) => (
+                        <React.Fragment key={i}>
+                          {i > 0 && <span aria-hidden="true" className="h-1 w-1 rounded-full" style={{ backgroundColor: 'rgba(255, 255, 255, 0.55)' }} />}
+                          <span>{part}</span>
+                        </React.Fragment>
+                      ))}
+                    </p>
+                  )}
+                  {contacts.length > 0 && (
+                    <div className="mt-6 flex flex-wrap gap-2">
+                      {contacts.map((c) => (
+                        <span
+                          key={c.i}
+                          className="inline-flex max-w-full items-center gap-1.5 rounded-full border px-3 py-[5px] text-[11.5px] leading-snug"
+                          style={{ background: 'rgba(255, 255, 255, 0.15)', borderColor: 'rgba(255, 255, 255, 0.32)', color: '#FFFFFF' }}
+                        >
+                          <Icon name={CONTACT_ICON[c.kind]} size={12} className="shrink-0" />
+                          <span className="min-w-0 [overflow-wrap:anywhere]">{c.text}</span>
+                        </span>
+                      ))}
+                    </div>
                   )}
                 </div>
-
-                {/* The wave band: skewed, layered waves that end in solid white, so the header's bottom edge is a
-                    diagonal wave. Decoration only (an aria-hidden svg, no text). */}
-                <svg
-                  aria-hidden="true"
-                  focusable="false"
-                  className="pointer-events-none absolute left-0"
-                  style={{ bottom: -1, width: '100%', height: WAVE_H + 1, display: 'block' }}
-                  viewBox={`0 0 ${PAGE_WIDTH_PX} ${WAVE_H}`}
-                  preserveAspectRatio="none"
-                >
-                  {WAVE_LAYERS.map((layer, k) => (
-                    <React.Fragment key={k}>
-                      <path d={layer.area} fill={layer.fill} />
-                      {layer.crest && (
-                        <path d={layer.line} fill="none" stroke="rgba(255, 255, 255, 0.55)" strokeWidth="1.25" vectorEffect="non-scaling-stroke" />
-                      )}
-                    </React.Fragment>
-                  ))}
-                </svg>
               </div>
             )}
 
@@ -761,4 +519,4 @@ const HaloTemplate = (props) => {
   );
 };
 
-export default HaloTemplate;
+export default HaloFrostTemplate;

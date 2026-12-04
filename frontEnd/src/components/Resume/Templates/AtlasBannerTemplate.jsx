@@ -17,7 +17,7 @@ import {
 } from './templateShared';
 
 /**
- * Atlas Sidebar (id: atlas-sidebar). The Atlas look with a right-hand sidebar.
+ * Atlas Banner (id: atlas-banner). The Atlas look with a right-hand sidebar.
  *
  *   header   (100% width) name and profession on top; contact details underneath in an
  *            aligned grid (email, phone, location, then links), each with an icon badge
@@ -40,7 +40,7 @@ import {
  * Type: Outfit for display, Inter for body (both must be loaded by the app). Small
  * coloured text uses a darkened accent; the pure accent is used for shapes only.
  *
- * To register: add 'atlas-sidebar' to DEFAULT_ACCENT (suggested #F26A21) and to your
+ * To register: add 'atlas-banner' to DEFAULT_ACCENT (suggested #F26A21) and to your
  * template list. A missing key falls back to the 'atlas' accent, then FALLBACK_ACCENT.
  * Use a #rrggbb accent.
  */
@@ -247,7 +247,7 @@ const contactKind = (value) => {
   return 'location';
 };
 
-const AtlasSidebarTemplate = (props) => {
+const AtlasBannerTemplate = (props) => {
   const { fullName, contactList, jobs, educations, namedSkills, personal, summary, hobbies, languages, projects, references, certificates, isEmpty, sectionOrder, edit } = props;
   const accentColor = props.accentColor || DEFAULT_ACCENT['atlas-sidebar'] || DEFAULT_ACCENT.atlas || FALLBACK_ACCENT;
   const accentText = shade(accentColor, 0.3);
@@ -594,4 +594,4 @@ const AtlasSidebarTemplate = (props) => {
   );
 };
 
-export default AtlasSidebarTemplate;
+export default AtlasBannerTemplate;

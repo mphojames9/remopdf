@@ -30,11 +30,11 @@ import PreviewLoadingOverlay from '../components/Resume/PreviewLoadingOverlay';
 import { usePreviewGuard, PreviewShield, PreviewLockScreen } from '../components/Resume/PreviewGuard';
 import { sanitizeJobTarget, hasJobTarget } from '../components/Resume/Sections/jobMatchAI';
 import { buildResumePdf } from '../utils/resumePdf';
-import { buildResumePdfOnServer } from '../utils/resumePdfServer';
 import { 
   TEMPLATE_COMPONENTS,
   TEMPLATE_IDS,
   DEFAULT_TEMPLATE,
+  resolveTemplateId,
   TemplateThumb,
   TEMPLATE_CARDS,
   IconPencil,
@@ -367,7 +367,7 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
   const educations = (Array.isArray(education) ? education : [])
     .filter((e) => e.institution || e.degree)
     .map((e) => ({ ...e, date: [e.gradMonth, e.gradYear].filter(Boolean).join(' ') }));
-  const accentColor = color || DEFAULT_ACCENT[template] || DEFAULT_ACCENT['blue-sidebar'];
+  const accentColor = color || DEFAULT_ACCENT[template] || DEFAULT_ACCENT['parchment'];
   const isCustomColor = color && !ACCENT_SWATCHES.some((s) => s.hex === color);
 
   const [sectionOrderOpen, setSectionOrderOpen] = useState(false);
@@ -697,20 +697,11 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
       // Premium gets a clean PDF; everyone else gets a small "Created with RemoPDF" label at the bottom of each page.
       const isPremium = typeof checkPremium === 'function' ? await checkPremium() : false;
       await nextPaint();
-      const pdfOptions = {
+      const bytes = await buildResumePdf(pageNodes, {
         pageWidthPx: PAGE_WIDTH_PX,
         title: baseName,
         watermark: isPremium ? null : DOWNLOAD_WATERMARK,
-      };
-      // Best quality first: the backend prints the pages with Chromium (sharp vector text, whole lines for the
-      // PDF editor and ATS scanners). If it is asleep, busy or offline, the in-browser export still gives a PDF.
-      let bytes;
-      try {
-        bytes = await buildResumePdfOnServer(pageNodes, pdfOptions);
-      } catch (serverErr) {
-        console.warn('Server PDF unavailable, using the in-browser export instead', serverErr);
-        bytes = await buildResumePdf(pageNodes, pdfOptions);
-      }
+      });
       downloadBlob(new Blob([bytes], { type: 'application/pdf' }), `${baseName}.pdf`);
     } catch (err) {
       console.error('Resume PDF export failed', err);
@@ -1498,7 +1489,7 @@ const normalizePayload = (saved) => {
   const p = saved && typeof saved === 'object' ? saved : {};
   return {
     resumeData: normalizeResumeData(p.resumeData),
-    selectedTemplate: TEMPLATE_IDS.includes(p.selectedTemplate) ? p.selectedTemplate : DEFAULT_TEMPLATE,
+    selectedTemplate: TEMPLATE_IDS.includes(resolveTemplateId(p.selectedTemplate)) ? resolveTemplateId(p.selectedTemplate) : DEFAULT_TEMPLATE,
     sectionOrder: normalizeSectionOrder(p.sectionOrder),
     hiddenSections: Array.isArray(p.hiddenSections) ? p.hiddenSections.filter((key) => DEFAULT_SECTION_ORDER.includes(key)) : [],
     pageNumbers: normalizePageNumbers(p.pageNumbers ?? null),
@@ -1661,7 +1652,7 @@ const renderResumeThumb = (saved) => {
       <div className="pointer-events-none select-none" aria-hidden="true">
         <Template
           {...props}
-          accentColor={DEFAULT_ACCENT[template] || DEFAULT_ACCENT['blue-sidebar']}
+          accentColor={DEFAULT_ACCENT[template] || DEFAULT_ACCENT['parchment']}
           edit={{ enabled: false }}
         />
       </div>
@@ -2916,7 +2907,7 @@ export default function ResumeBuilder({ onBuildCoverLetter }) {
       )}
 
       {previewLoading && (
-        <PreviewLoadingOverlay accent={selectedColor || DEFAULT_ACCENT[selectedTemplate] || DEFAULT_ACCENT['blue-sidebar']} />
+        <PreviewLoadingOverlay accent={selectedColor || DEFAULT_ACCENT[selectedTemplate] || DEFAULT_ACCENT['parchment']} />
       )}
 
       {scoreSheetOpen && !isDesktop && premium && hasJobTarget(jobTarget) && (
@@ -2927,7 +2918,7 @@ export default function ResumeBuilder({ onBuildCoverLetter }) {
         <CoverLetterBuilder
           key={coverLetterKey}
           resumeData={resumeData}
-          accentColor={selectedColor || DEFAULT_ACCENT[selectedTemplate] || DEFAULT_ACCENT['blue-sidebar']}
+          accentColor={selectedColor || DEFAULT_ACCENT[selectedTemplate] || DEFAULT_ACCENT['parchment']}
           storageKey={coverLetterKey}
           checkPremium={checkPremium}
           onClose={() => setCoverLetterOpen(false)}

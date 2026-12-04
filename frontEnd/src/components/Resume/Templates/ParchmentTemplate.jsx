@@ -16,6 +16,10 @@ import {
 } from './templateShared';
 import renderCertificates from '../Sections/renderCertificates';
 
+/**
+ * Parchment (id: parchment). A full-width serif header band over cream paper, with a left sidebar and a main column.
+ */
+
 /* ------------------------------ Design tokens ------------------------------ */
 const INK = '#1F2D3A';      // headings, names, main text
 const MUTED = '#5B6672';    // secondary text
@@ -95,7 +99,7 @@ const contactIcon = (c) => {
   return DotIcon;
 };
 
-const BlueSidebarTemplate = (props) => {
+const ParchmentTemplate = (props) => {
   const { fullName, contactList, jobs, educations, namedSkills, personal, summary, hobbies, languages, projects, references, certificates, isEmpty, accentColor, sectionOrder, edit } = props;
 
   const lineColor = tint(accentColor, 0.5);      // hairlines
@@ -408,4 +412,4 @@ const BlueSidebarTemplate = (props) => {
   );
 };
 
-export default BlueSidebarTemplate;
+export default ParchmentTemplate;

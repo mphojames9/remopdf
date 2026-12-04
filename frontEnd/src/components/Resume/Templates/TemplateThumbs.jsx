@@ -147,7 +147,7 @@ const ThumbJob = ({ job, employerColor = '#475569', stacked = false, maxPoints =
 );
 
 /* Sidebar ------------------------------------------------------------------ */
-const SidebarThumb = ({ accent = DEFAULT_ACCENT['blue-sidebar'] }) => {
+const SidebarThumb = ({ accent = DEFAULT_ACCENT['parchment'] }) => {
   const D = DEMO_RESUME;
   const soft = tint(accent, 0.75);
   const sideHeading = (text) => (
@@ -230,7 +230,7 @@ const SidebarThumb = ({ accent = DEFAULT_ACCENT['blue-sidebar'] }) => {
 };
 
 /* Green header ("Accent") --------------------------------------------------- */
-const GreenHeaderThumb = ({ accent = DEFAULT_ACCENT['green-header'] }) => {
+const RegentThumb = ({ accent = DEFAULT_ACCENT['regent'] }) => {
   const D = DEMO_RESUME;
   const heading = (text) => <ThumbHeading style={{ color: accent }}>{text}</ThumbHeading>;
 
@@ -303,7 +303,7 @@ const GreenHeaderThumb = ({ accent = DEFAULT_ACCENT['green-header'] }) => {
 };
 
 /* Pink header ("Modern") ---------------------------------------------------- */
-const PinkHeaderThumb = ({ accent = DEFAULT_ACCENT['pink-header'] }) => {
+const AtelierThumb = ({ accent = DEFAULT_ACCENT['atelier'] }) => {
   const D = DEMO_RESUME;
   const heading = (text) => (
     <ThumbHeading className="border-b-2 pb-1 tracking-widest" style={{ color: accent, borderColor: tint(accent, 0.9) }}>{text}</ThumbHeading>
@@ -369,7 +369,7 @@ const PinkHeaderThumb = ({ accent = DEFAULT_ACCENT['pink-header'] }) => {
 };
 
 /* Dark top ("Professional") ------------------------------------------------- */
-const DarkTopThumb = ({ accent = DEFAULT_ACCENT['dark-top'] }) => {
+const ChronicleThumb = ({ accent = DEFAULT_ACCENT['chronicle'] }) => {
   const D = DEMO_RESUME;
   const heading = (text, plain = false) => (
     <ThumbHeading className={`text-slate-400 tracking-widest ${plain ? '' : 'border-b border-slate-100 pb-1'}`}>{text}</ThumbHeading>
@@ -414,46 +414,46 @@ const DarkTopThumb = ({ accent = DEFAULT_ACCENT['dark-top'] }) => {
 
 // One entry per card in the picker. Every label pill shares the same frosted-glass look (see the card markup).
 const TEMPLATE_CARDS = [
-  { id: 'blue-sidebar', label: 'Sidebar', Thumb: SidebarThumb },
-  { id: 'green-header', label: 'Accent', Thumb: GreenHeaderThumb },
-  { id: 'pink-header', label: 'Modern', Thumb: PinkHeaderThumb },
-  { id: 'dark-top', label: 'Professional', Thumb: DarkTopThumb },
-  { id: 'teal-timeline', label: 'Timeline' },
-  { id: 'burgundy-executive', label: 'Executive' },
-  { id: 'steel-minimal', label: 'Minimal' },
-  { id: 'forest-classic', label: 'Classic' },
-  { id: 'charcoal-compact', label: 'Compact' },
-  { id: 'indigo-creative', label: 'Creative' },
-  { id: 'plum-elegant', label: 'Elegant' },
-  { id: 'crimson-bold', label: 'Bold' },
-  { id: 'cobalt-contemporary', label: 'Contemporary' },
-  { id: 'copper-studio', label: 'Studio' },
-  { id: 'cyan-metro', label: 'Metro' },
-  { id: 'olive-heritage', label: 'Heritage' },
-  { id: 'sky-nordic', label: 'Nordic' },
-  { id: 'magenta-vivid', label: 'Vivid' },
-  { id: 'gold-prestige', label: 'Prestige' },
-  { id: 'khaki-pioneer', label: 'Pioneer' },
-  { id: 'slate-refined', label: 'Refined' },
-  { id: 'midnight-corporate', label: 'Corporate' },
-  { id: 'emerald-fresh', label: 'Fresh' },
-  { id: 'umber-scholar', label: 'Scholar' },
-  { id: 'stone-journal', label: 'Journal' },
-  { id: 'rose-graceful', label: 'Graceful' },
-  { id: 'violet-gallery', label: 'Gallery' },
-  { id: 'sage-serene', label: 'Serene' },
-  { id: 'denim-editorial', label: 'Editorial' },
-  { id: 'orchid-boutique', label: 'Boutique' },
-  { id: 'basic-classic', label: 'Basic Classic' },
-  { id: 'basic-centered', label: 'Basic Centered' },
-  { id: 'basic-split', label: 'Basic Split' },
-  { id: 'basic-sidebar', label: 'Basic Sidebar' },
-  { id: 'basic-compact', label: 'Basic Compact' },
-  { id: 'plain-classic', label: 'Plain Classic' },
-  { id: 'plain-serif', label: 'Plain Serif' },
-  { id: 'plain-gutter', label: 'Plain Gutter' },
-  { id: 'plain-sidebar', label: 'Plain Sidebar' },
-  { id: 'plain-compact', label: 'Plain Compact' },
+  { id: 'parchment', label: 'Parchment', Thumb: SidebarThumb },
+  { id: 'regent', label: 'Regent', Thumb: RegentThumb },
+  { id: 'atelier', label: 'Atelier', Thumb: AtelierThumb },
+  { id: 'chronicle', label: 'Chronicle', Thumb: ChronicleThumb },
+  { id: 'gold-executive', label: 'Gold Executive' },
+  { id: 'horizon', label: 'Horizon' },
+  { id: 'visionary', label: 'Visionary' },
+  { id: 'apex-executive', label: 'Apex Executive' },
+  { id: 'atlas-sidebar', label: 'Atlas Sidebar' },
+  { id: 'indigo-ledger', label: 'Indigo Ledger' },
+  { id: 'pinnacle', label: 'Pinnacle' },
+  { id: 'architect', label: 'Architect' },
+  { id: 'atlas-banner', label: 'Atlas Banner' },
+  { id: 'bar-ats', label: 'Bar ATS' },
+  { id: 'slate-rail', label: 'Slate Rail' },
+  { id: 'banner-ats', label: 'Banner ATS' },
+  { id: 'slate-split', label: 'Slate Split' },
+  { id: 'banner-rail', label: 'Banner Rail' },
+  { id: 'ats-bloom', label: 'ATS Bloom' },
+  { id: 'ats-advanced', label: 'ATS Advanced' },
+  { id: 'halo-soft', label: 'Halo Soft' },
+  { id: 'halo-frost', label: 'Halo Frost' },
+  { id: 'halo-pill', label: 'Halo Pill' },
+  { id: 'classic-ats', label: 'Classic ATS' },
+  { id: 'ats-clean', label: 'Plain ATS' },
+  { id: 'halo-timeline', label: 'Halo Timeline' },
+  { id: 'slate-ats', label: 'Slate ATS' },
+  { id: 'halo-wave', label: 'Halo Wave' },
+  { id: 'halo-bloom', label: 'Halo Bloom' },
+  { id: 'velvet', label: 'Velvet' },
+  { id: 'quantum-obsidian', label: 'Quantum Obsidian' },
+  { id: 'sa-standard', label: 'SA Standard' },
+  { id: 'professional-dark', label: 'Professional Dark' },
+  { id: 'nova-standard', label: 'Nova Standard' },
+  { id: 'prestige-ivory', label: 'Prestige Ivory' },
+  { id: 'prestige-ivory-alt', label: 'Prestige Ivory Alt' },
+  { id: 'corporate-legacy', label: 'Corporate Legacy' },
+  { id: 'cyber-matrix', label: 'Cyber Matrix' },
+  { id: 'bordeaux-elite', label: 'Bordeaux Elite' },
+  { id: 'legacy-elite', label: 'Legacy Elite' },
 ];
 
-export { TemplateThumb, TEMPLATE_CARDS, DEMO_RESUME, SidebarThumb, GreenHeaderThumb, PinkHeaderThumb, DarkTopThumb };
+export { TemplateThumb, TEMPLATE_CARDS, DEMO_RESUME, SidebarThumb, RegentThumb, AtelierThumb, ChronicleThumb };
