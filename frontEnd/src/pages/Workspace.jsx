@@ -1480,6 +1480,23 @@ function ToolButton({ active, disabled, danger, onClick, title, children }) {
   );
 }
 
+// A labelled group in the tool row: its buttons with a small caption underneath, set off from the
+// previous group by a divider (Edit | Insert | Pages).
+function ToolGroup({ label, first = false, children }) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className={`flex shrink-0 flex-col items-stretch ${first ? "" : "ml-1 border-l border-neutral-200 pl-2"}`}
+    >
+      <div className="flex items-center gap-1">{children}</div>
+      <span className="mt-0.5 select-none text-center text-[9px] font-semibold uppercase tracking-[0.14em] text-neutral-400">
+        {label}
+      </span>
+    </div>
+  );
+}
+
 // --- Signature drawing pad -------------------------------------------------
 function SignaturePad({ onSave, onClose }) {
   const canvasRef = useRef(null);
@@ -4670,22 +4687,188 @@ export default function PdfFillerApp() {
 
         <div className="flex-1" />
 
-        <button
-          onClick={undo}
-          disabled={!canUndo}
-          title="Undo (Ctrl+Z)"
-          className="p-1.5 rounded hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-transparent"
-        >
-          <UndoIcon />
-        </button>
-        <button
-          onClick={redo}
-          disabled={!canRedo}
-          title="Redo (Ctrl+Y)"
-          className="p-1.5 rounded hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-transparent"
-        >
-          <RedoIcon />
-        </button>
+        {/* Grouped left to right: history | document options | export | the main Download action. */}
+        <div className="flex shrink-0 items-center gap-0.5 rounded-lg bg-white/[0.06] p-0.5" role="group" aria-label="History">
+          <button
+            onClick={undo}
+            disabled={!canUndo}
+            title="Undo (Ctrl+Z)"
+            className="p-1.5 rounded hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-transparent"
+          >
+            <UndoIcon />
+          </button>
+          <button
+            onClick={redo}
+            disabled={!canRedo}
+            title="Redo (Ctrl+Y)"
+            className="p-1.5 rounded hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-transparent"
+          >
+            <RedoIcon />
+          </button>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-0.5 rounded-lg bg-white/[0.06] p-0.5" role="group" aria-label="Document options">
+          <div className="relative">
+            <button
+              onClick={() => setShowWatermarkPanel((v) => !v)}
+              disabled={!pdfDoc}
+              aria-expanded={showWatermarkPanel}
+              className={`relative flex items-center gap-1.5 p-1.5 sm:px-2.5 rounded text-sm hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-transparent ${
+                watermark.enabled && watermark.text.trim() ? "text-blue-400" : ""
+              }`}
+              title="Watermark"
+            >
+              <WatermarkIcon />
+              {/* The label needs room, so narrow screens get the icon plus a dot while it's on. */}
+              <span className="hidden sm:inline">Watermark</span>
+              {watermark.enabled && watermark.text.trim() && (
+                <span
+                  aria-label="Watermark is on"
+                  className="sm:hidden absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-blue-400"
+                />
+              )}
+            </button>
+            {showWatermarkPanel && (
+              <>
+                <div className="fixed inset-0 z-30" onClick={() => setShowWatermarkPanel(false)} />
+                <div className="absolute right-0 mt-1 w-64 bg-white text-neutral-800 rounded-md shadow-lg border border-neutral-200 p-3 z-40 space-y-3">
+                  <label className="flex items-center justify-between text-sm font-medium">
+                    Watermark
+                    <input
+                      type="checkbox"
+                      checked={watermark.enabled}
+                      onChange={(e) =>
+                        setWatermark((w) => ({ ...w, enabled: e.target.checked }))
+                      }
+                    />
+                  </label>
+
+                  <div>
+                    <label className="block text-xs text-neutral-500 mb-1">Text</label>
+                    <input
+                      type="text"
+                      value={watermark.text}
+                      onChange={(e) => setWatermark((w) => ({ ...w, text: e.target.value }))}
+                      placeholder="e.g. CONFIDENTIAL"
+                      className="w-full text-sm border border-neutral-300 rounded px-2 py-1"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-xs text-neutral-500 mb-1">Size</label>
+                      <input
+                        type="number"
+                        min={8}
+                        max={200}
+                        value={watermark.fontSize}
+                        onChange={(e) =>
+                          setWatermark((w) => ({ ...w, fontSize: Number(e.target.value) || w.fontSize }))
+                        }
+                        className="w-full text-sm border border-neutral-300 rounded px-2 py-1"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-neutral-500 mb-1">Rotation</label>
+                      <input
+                        type="number"
+                        min={-180}
+                        max={180}
+                        value={watermark.rotation}
+                        onChange={(e) =>
+                          setWatermark((w) => ({ ...w, rotation: Number(e.target.value) || 0 }))
+                        }
+                        className="w-full text-sm border border-neutral-300 rounded px-2 py-1"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs text-neutral-500 mb-1">Color</label>
+                    <input
+                      type="color"
+                      value={watermark.color}
+                      onChange={(e) => setWatermark((w) => ({ ...w, color: e.target.value }))}
+                      className="w-full h-7 border border-neutral-300 rounded"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="flex items-center justify-between text-xs text-neutral-500 mb-1">
+                      Opacity
+                      <span>{Math.round(watermark.opacity * 100)}%</span>
+                    </label>
+                    <input
+                      type="range"
+                      min={0.05}
+                      max={1}
+                      step={0.05}
+                      value={watermark.opacity}
+                      onChange={(e) => setWatermark((w) => ({ ...w, opacity: Number(e.target.value) }))}
+                      className="w-full"
+                    />
+                  </div>
+
+                  <p className="text-[11px] text-neutral-400">
+                    Applied to every page when you download.
+                  </p>
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* Page numbers: its own button from sm up; on phones it lives in the More menu so the bar doesn't overflow. */}
+          <button
+            onClick={() => setShowPageNumberPanel((v) => !v)}
+            disabled={!pdfDoc}
+            aria-expanded={showPageNumberPanel}
+            className={`hidden sm:flex items-center gap-1.5 p-1.5 lg:px-2.5 rounded text-sm hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-transparent ${
+              pageNumbers.enabled ? "text-blue-400" : ""
+            }`}
+            title="Page numbers"
+          >
+            <PageNumberIcon />
+            <span className="hidden lg:inline">Page numbers</span>
+          </button>
+
+          <button
+            onClick={() => setShowProtectPanel((v) => !v)}
+            disabled={!pdfDoc}
+            aria-expanded={showProtectPanel}
+            className={`hidden sm:flex items-center gap-1.5 p-1.5 lg:px-2.5 rounded text-sm hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-transparent ${
+              protect.enabled ? "text-blue-400" : ""
+            }`}
+            title="Protect with a password"
+          >
+            <LockIcon />
+            <span className="hidden lg:inline">Protect</span>
+          </button>
+        </div>
+
+        <div className="hidden sm:flex shrink-0 items-center gap-0.5 rounded-lg bg-white/[0.06] p-0.5" role="group" aria-label="Export">
+          <button
+            onClick={() => setShowImagePanel((v) => !v)}
+            disabled={!pdfDoc}
+            aria-expanded={showImagePanel}
+            className="hidden sm:flex items-center gap-1.5 p-1.5 lg:px-2.5 rounded text-sm hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-transparent"
+            title="Convert to images"
+          >
+            <ImageExportIcon />
+            <span className="hidden lg:inline">To images</span>
+          </button>
+
+          <button
+            onClick={() => setShowConvertPanel((v) => !v)}
+            disabled={!pdfDoc}
+            aria-haspopup="dialog"
+            aria-expanded={showConvertPanel}
+            className="hidden sm:flex items-center gap-1.5 p-1.5 xl:px-2.5 rounded text-sm hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-transparent"
+            title="Convert to Word, Excel or PowerPoint"
+          >
+            <ConvertIcon />
+            <span className="hidden xl:inline">Convert</span>
+          </button>
+        </div>
 
         <button
           onClick={() => setShowDownloadPanel((v) => !v)}
@@ -4696,165 +4879,6 @@ export default function PdfFillerApp() {
         >
           <DownloadIcon />
           <span className="hidden sm:inline">{isExporting ? (protect.enabled ? "Protecting…" : "Preparing…") : "Download"}</span>
-        </button>
-
-        <div className="relative">
-          <button
-            onClick={() => setShowWatermarkPanel((v) => !v)}
-            disabled={!pdfDoc}
-            aria-expanded={showWatermarkPanel}
-            className={`relative flex items-center gap-1.5 p-1.5 sm:px-2.5 rounded text-sm hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-transparent ${
-              watermark.enabled && watermark.text.trim() ? "text-blue-400" : ""
-            }`}
-            title="Watermark"
-          >
-            <WatermarkIcon />
-            {/* The label needs room, so narrow screens get the icon plus a dot while it's on. */}
-            <span className="hidden sm:inline">Watermark</span>
-            {watermark.enabled && watermark.text.trim() && (
-              <span
-                aria-label="Watermark is on"
-                className="sm:hidden absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-blue-400"
-              />
-            )}
-          </button>
-          {showWatermarkPanel && (
-            <>
-              <div className="fixed inset-0 z-30" onClick={() => setShowWatermarkPanel(false)} />
-              <div className="absolute right-0 mt-1 w-64 bg-white text-neutral-800 rounded-md shadow-lg border border-neutral-200 p-3 z-40 space-y-3">
-                <label className="flex items-center justify-between text-sm font-medium">
-                  Watermark
-                  <input
-                    type="checkbox"
-                    checked={watermark.enabled}
-                    onChange={(e) =>
-                      setWatermark((w) => ({ ...w, enabled: e.target.checked }))
-                    }
-                  />
-                </label>
-
-                <div>
-                  <label className="block text-xs text-neutral-500 mb-1">Text</label>
-                  <input
-                    type="text"
-                    value={watermark.text}
-                    onChange={(e) => setWatermark((w) => ({ ...w, text: e.target.value }))}
-                    placeholder="e.g. CONFIDENTIAL"
-                    className="w-full text-sm border border-neutral-300 rounded px-2 py-1"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="block text-xs text-neutral-500 mb-1">Size</label>
-                    <input
-                      type="number"
-                      min={8}
-                      max={200}
-                      value={watermark.fontSize}
-                      onChange={(e) =>
-                        setWatermark((w) => ({ ...w, fontSize: Number(e.target.value) || w.fontSize }))
-                      }
-                      className="w-full text-sm border border-neutral-300 rounded px-2 py-1"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs text-neutral-500 mb-1">Rotation</label>
-                    <input
-                      type="number"
-                      min={-180}
-                      max={180}
-                      value={watermark.rotation}
-                      onChange={(e) =>
-                        setWatermark((w) => ({ ...w, rotation: Number(e.target.value) || 0 }))
-                      }
-                      className="w-full text-sm border border-neutral-300 rounded px-2 py-1"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs text-neutral-500 mb-1">Color</label>
-                  <input
-                    type="color"
-                    value={watermark.color}
-                    onChange={(e) => setWatermark((w) => ({ ...w, color: e.target.value }))}
-                    className="w-full h-7 border border-neutral-300 rounded"
-                  />
-                </div>
-
-                <div>
-                  <label className="flex items-center justify-between text-xs text-neutral-500 mb-1">
-                    Opacity
-                    <span>{Math.round(watermark.opacity * 100)}%</span>
-                  </label>
-                  <input
-                    type="range"
-                    min={0.05}
-                    max={1}
-                    step={0.05}
-                    value={watermark.opacity}
-                    onChange={(e) => setWatermark((w) => ({ ...w, opacity: Number(e.target.value) }))}
-                    className="w-full"
-                  />
-                </div>
-
-                <p className="text-[11px] text-neutral-400">
-                  Applied to every page when you download.
-                </p>
-              </div>
-            </>
-          )}
-        </div>
-
-        {/* Page numbers: its own button from sm up; on phones it lives in the More menu so the bar doesn't overflow. */}
-        <button
-          onClick={() => setShowPageNumberPanel((v) => !v)}
-          disabled={!pdfDoc}
-          aria-expanded={showPageNumberPanel}
-          className={`hidden sm:flex items-center gap-1.5 p-1.5 lg:px-2.5 rounded text-sm hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-transparent ${
-            pageNumbers.enabled ? "text-blue-400" : ""
-          }`}
-          title="Page numbers"
-        >
-          <PageNumberIcon />
-          <span className="hidden lg:inline">Page numbers</span>
-        </button>
-
-        <button
-          onClick={() => setShowProtectPanel((v) => !v)}
-          disabled={!pdfDoc}
-          aria-expanded={showProtectPanel}
-          className={`hidden sm:flex items-center gap-1.5 p-1.5 lg:px-2.5 rounded text-sm hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-transparent ${
-            protect.enabled ? "text-blue-400" : ""
-          }`}
-          title="Protect with a password"
-        >
-          <LockIcon />
-          <span className="hidden lg:inline">Protect</span>
-        </button>
-
-        <button
-          onClick={() => setShowImagePanel((v) => !v)}
-          disabled={!pdfDoc}
-          aria-expanded={showImagePanel}
-          className="hidden sm:flex items-center gap-1.5 p-1.5 lg:px-2.5 rounded text-sm hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-transparent"
-          title="Convert to images"
-        >
-          <ImageExportIcon />
-          <span className="hidden lg:inline">To images</span>
-        </button>
-
-        <button
-          onClick={() => setShowConvertPanel((v) => !v)}
-          disabled={!pdfDoc}
-          aria-haspopup="dialog"
-          aria-expanded={showConvertPanel}
-          className="hidden sm:flex items-center gap-1.5 p-1.5 xl:px-2.5 rounded text-sm hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-transparent"
-          title="Convert to Word, Excel or PowerPoint"
-        >
-          <ConvertIcon />
-          <span className="hidden xl:inline">Convert</span>
         </button>
 
         <div className="relative">
@@ -5395,7 +5419,8 @@ export default function PdfFillerApp() {
 
       {/* Tool row */}
       {pdfDoc && (
-        <div className="bg-white border-b border-neutral-200 px-1.5 sm:px-4 py-1.5 flex items-center gap-1 overflow-x-auto shrink-0">
+        <div className="bg-white border-b border-neutral-200 px-1.5 sm:px-4 py-1.5 flex items-start gap-1 overflow-x-auto shrink-0">
+          <ToolGroup label="Edit" first>
           <ToolButton title="Select" active={activeTool === "select"} onClick={() => setActiveTool("select")}>
             <CursorIcon />
           </ToolButton>
@@ -5444,6 +5469,8 @@ export default function PdfFillerApp() {
               </label>
             </div>
           )}
+          </ToolGroup>
+          <ToolGroup label="Insert">
           <ToolButton
             title="Signature"
             disabled={!!pendingPlacement}
@@ -5465,8 +5492,9 @@ export default function PdfFillerApp() {
             onChange={handleImageFileChange}
             className="hidden"
           />
+          </ToolGroup>
 
-          <div className="flex items-center gap-1 pl-1.5 ml-0.5 border-l border-neutral-200 shrink-0">
+          <ToolGroup label="Pages">
             <ToolButton title="Add page" onClick={() => setShowAddPages(true)}>
               <AddPageIcon />
             </ToolButton>
@@ -5484,11 +5512,11 @@ export default function PdfFillerApp() {
             >
               <TrashIcon />
             </ToolButton>
-          </div>
+          </ToolGroup>
 
           <button
             onClick={() => setMobileElementsOpen(true)}
-            className="lg:hidden ml-auto p-2 rounded-md text-neutral-600 hover:bg-neutral-100 shrink-0"
+            className="lg:hidden ml-auto self-center p-2 rounded-md text-neutral-600 hover:bg-neutral-100 shrink-0"
             title="Elements"
           >
             <ListIcon />

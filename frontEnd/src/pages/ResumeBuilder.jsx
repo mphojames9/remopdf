@@ -404,6 +404,8 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
     // Escape closes the full-screen picker only, not the whole preview behind it.
     const onKey = (e) => {
       if (e.key !== 'Escape') return;
+      // An open filter list handles its own Escape first.
+      if (document.querySelector('[data-tpl-filter-open="true"]')) return;
       e.stopImmediatePropagation();
       setTplFull(false);
     };
@@ -793,58 +795,56 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
   const tplFilters = [
     { id: 'all', label: 'All', count: tplTotal },
     { id: 'recommended', label: 'Recommended', count: TEMPLATE_SECTIONS.reduce((sum, group) => sum + group.templates.filter((card) => card.recommended).length, 0) },
-    ...TEMPLATE_SECTIONS.map((group) => ({ id: group.id, label: group.title, count: group.templates.length })),
+    ...TEMPLATE_SECTIONS.map((group, i) => ({ id: group.id, label: group.title, count: group.templates.length, dividerBefore: i === 0 })),
   ];
 
-  const renderTplControls = (full) => (
-    <div className={full ? '' : 'mb-5'}>
-      <div className="flex items-center gap-2">
-        <div className="relative min-w-0 flex-1">
-          <svg className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
-          <input
-            type="search"
-            value={tplQuery}
-            onChange={(e) => setTplQuery(e.target.value)}
-            placeholder="Search templates"
-            aria-label="Search templates"
-            className="w-full rounded-full border border-white/10 bg-white/[0.06] py-2 pl-8 pr-3 text-[12px] text-white placeholder:text-slate-500 focus:border-[#d9856b] focus:outline-none"
-          />
-        </div>
-        <button
-          type="button"
-          onClick={() => setTplFull(!full)}
-          aria-label={full ? 'Exit full screen' : 'View templates full screen'}
-          title={full ? 'Exit full screen' : 'Full screen'}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-slate-200 transition-colors hover:bg-white/10 focus:outline-none focus-visible:border-[#d9856b]"
-        >
-          {full ? (
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 3v3a2 2 0 0 1-2 2H3" /><path d="M21 8h-3a2 2 0 0 1-2-2V3" /><path d="M3 16h3a2 2 0 0 1 2 2v3" /><path d="M16 21v-3a2 2 0 0 1 2-2h3" /></svg>
-          ) : (
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3" /><path d="M21 8V5a2 2 0 0 0-2-2h-3" /><path d="M3 16v3a2 2 0 0 0 2 2h3" /><path d="M16 21h3a2 2 0 0 0 2-2v-3" /></svg>
-          )}
-        </button>
+  const renderTplControls = (full) => {
+    const searchBox = (
+      <div className="relative min-w-0 flex-1" style={full ? { minWidth: 200 } : undefined}>
+        <svg className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
+        <input
+          type="search"
+          value={tplQuery}
+          onChange={(e) => setTplQuery(e.target.value)}
+          placeholder="Search templates"
+          aria-label="Search templates"
+          className="w-full rounded-full border border-white/10 bg-white/[0.06] py-2 pl-9 pr-3 text-[12px] text-white placeholder:text-slate-500 focus:border-[#d9856b] focus:outline-none"
+        />
       </div>
-      <div className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label="Filter templates">
-        {tplFilters.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            aria-pressed={tplFilter === f.id}
-            onClick={() => setTplFilter(f.id)}
-            className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-[11px] font-medium transition-colors focus:outline-none ${
-              tplFilter === f.id
-                ? 'border-[#d9856b] bg-[#d9856b]/20 text-white'
-                : 'border-white/10 text-slate-300 hover:bg-white/10'
-            }`}
-          >
-            {f.label}
-            <span className="ml-1.5 tabular-nums text-slate-400">{f.count}</span>
-          </button>
-        ))}
+    );
+    const fullScreenButton = (
+      <button
+        type="button"
+        onClick={() => setTplFull(!full)}
+        aria-label={full ? 'Exit full screen' : 'View templates full screen'}
+        title={full ? 'Exit full screen' : 'Full screen'}
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-slate-200 transition-colors hover:bg-white/10 focus:outline-none focus-visible:border-[#d9856b]"
+      >
+        {full ? (
+          <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 3v3a2 2 0 0 1-2 2H3" /><path d="M21 8h-3a2 2 0 0 1-2-2V3" /><path d="M3 16h3a2 2 0 0 1 2 2v3" /><path d="M16 21v-3a2 2 0 0 1 2-2h3" /></svg>
+        ) : (
+          <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3" /><path d="M21 8V5a2 2 0 0 0-2-2h-3" /><path d="M3 16v3a2 2 0 0 0 2 2h3" /><path d="M16 21h3a2 2 0 0 0 2-2v-3" /></svg>
+        )}
+      </button>
+    );
+    return (
+      <div className={full ? '' : 'mb-5'}>
+        {full ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {searchBox}
+            <TemplateFilterSelect value={tplFilter} options={tplFilters} onChange={setTplFilter} className="w-72 max-w-full" />
+            {fullScreenButton}
+          </div>
+        ) : (
+          <>
+            <div className="flex items-center gap-2">{searchBox}{fullScreenButton}</div>
+            <TemplateFilterSelect value={tplFilter} options={tplFilters} onChange={setTplFilter} className="mt-2.5" />
+          </>
+        )}
+        <p className="mt-2.5 text-[11px] text-slate-400" aria-live="polite">{tplShown} of {tplTotal} templates</p>
       </div>
-      <p className="mt-2 text-[11px] text-slate-400" aria-live="polite">{tplShown} of {tplTotal} templates</p>
-    </div>
-  );
+    );
+  };
 
   const renderTplSections = (full) => (
     <>
@@ -1567,6 +1567,144 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
 
 // Preview protection for non-Premium accounts (see PreviewGuard.jsx). While developer tools are open the whole
 // preview is unmounted, so the templates are not in the page at all; it remounts fresh when they are closed.
+// The template filter: a dropdown selector (button + listbox) instead of a row of chips. Keyboard: Up/Down/Home/End
+// move, Enter or Space picks, Escape closes the list only. `data-tpl-filter-open` lets the full-screen view know
+// that Escape belongs to the open list.
+const TemplateFilterSelect = ({ value, options, onChange, className = '' }) => {
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const rootRef = useRef(null);
+  const listId = useRef(`tpl-filter-${Math.random().toString(36).slice(2, 8)}`).current;
+  const selectedIndex = Math.max(0, options.findIndex((o) => o.id === value));
+  const selected = options[selectedIndex];
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDown = (e) => {
+      if (rootRef.current && !rootRef.current.contains(e.target)) setOpen(false);
+    };
+    // Escape closes just this list, wherever the focus is, and never reaches the modal behind it.
+    const onEscape = (e) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      setOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('touchstart', onDown);
+    window.addEventListener('keydown', onEscape, true);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('touchstart', onDown);
+      window.removeEventListener('keydown', onEscape, true);
+    };
+  }, [open]);
+
+  const openList = () => {
+    setActive(selectedIndex);
+    setOpen(true);
+  };
+  const pick = (index) => {
+    onChange(options[index].id);
+    setOpen(false);
+  };
+  const onKeyDown = (e) => {
+    if (!open) {
+      if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(e.key)) {
+        e.preventDefault();
+        openList();
+      }
+      return;
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      setOpen(false);
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActive((i) => Math.min(options.length - 1, i + 1));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActive((i) => Math.max(0, i - 1));
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      setActive(0);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      setActive(options.length - 1);
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      pick(active);
+    } else if (e.key === 'Tab') {
+      setOpen(false);
+    }
+  };
+
+  return (
+    <div ref={rootRef} className={`relative ${className}`} data-tpl-filter-open={open ? 'true' : undefined} onKeyDown={onKeyDown}>
+      <button
+        type="button"
+        role="combobox"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-activedescendant={open ? `${listId}-${active}` : undefined}
+        aria-label="Filter templates"
+        onClick={() => (open ? setOpen(false) : openList())}
+        className={`flex w-full items-center gap-2.5 rounded-full border bg-white/[0.06] py-2 pl-3.5 pr-3 text-left text-[12px] text-white transition-colors focus:outline-none focus-visible:border-[#d9856b] ${
+          open ? 'border-[#d9856b]' : 'border-white/10 hover:bg-white/10'
+        }`}
+      >
+        <svg className="h-3.5 w-3.5 shrink-0 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M3 5h18l-7 8.5V19l-4 2v-7.5z" />
+        </svg>
+        <span className="shrink-0 text-slate-400">Filter</span>
+        <span className="min-w-0 flex-1 truncate font-medium">{selected.label}</span>
+        <span className="shrink-0 rounded-full bg-white/10 px-1.5 py-px text-[10px] font-medium tabular-nums text-slate-200">{selected.count}</span>
+        <svg className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+
+      {open && (
+        <ul
+          id={listId}
+          role="listbox"
+          aria-label="Filter templates"
+          className="pro-scroll pro-scroll-dark absolute left-0 right-0 top-full z-40 mt-2 max-h-72 overflow-y-auto rounded-2xl border border-white/10 bg-[#0e1730] p-1.5 shadow-2xl shadow-black/50"
+        >
+          {options.map((o, i) => {
+            const isSelected = o.id === value;
+            return (
+              <React.Fragment key={o.id}>
+                {o.dividerBefore && <li role="separator" className="my-1.5 h-px bg-white/10" />}
+                <li
+                  id={`${listId}-${i}`}
+                  role="option"
+                  aria-selected={isSelected}
+                  onMouseEnter={() => setActive(i)}
+                  onClick={() => pick(i)}
+                  className={`flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-[12px] ${
+                    i === active ? 'bg-white/10 text-white' : 'text-slate-300'
+                  }`}
+                >
+                  <span className="flex h-4 w-4 shrink-0 items-center justify-center text-[#f0a58c]">
+                    {isSelected && (
+                      <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>
+                    )}
+                  </span>
+                  <span className={`min-w-0 flex-1 truncate ${isSelected ? 'font-semibold text-white' : ''}`}>{o.label}</span>
+                  <span className="shrink-0 tabular-nums text-[11px] text-slate-400">{o.count}</span>
+                </li>
+              </React.Fragment>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+};
+
 const ResumePreviewModal = (props) => {
   const premiumAccess = usePremiumAccess();
   const guard = usePreviewGuard(premiumAccess !== true);
