@@ -36,6 +36,10 @@ import HaloBloomTemplate from './Resume/Templates/HaloBloomTemplate';
 import VelvetTemplate from './Resume/Templates/VelvetTemplate';
 import QuantumObsidianTemplate from './Resume/Templates/QuantumObsidianTemplate';
 import SAStandardTemplate from './Resume/Templates/SAStandardTemplate';
+import SAModernTemplate from './Resume/Templates/SAModernTemplate';
+import SAModernStandardTemplate from './Resume/Templates/SAModernStandardTemplate';
+import SASidebarTemplate from './Resume/Templates/SASidebarTemplate';
+import SAHeritageTemplate from './Resume/Templates/SAHeritageTemplate';
 import ProfessionalDarkTemplate from './Resume/Templates/ProfessionalDarkTemplate';
 import NovaStandardTemplate from './Resume/Templates/NovaStandardTemplate';
 import PrestigeIvoryTemplate from './Resume/Templates/PrestigeIvoryTemplate';
@@ -524,6 +528,10 @@ const TEMPLATE_CARDS = [
   { id: 'velvet', label: 'Velvet', note: 'Burgundy sidebar with rose accents beside cream.', Template: VelvetTemplate },
   { id: 'quantum-obsidian', label: 'Quantum Obsidian', note: 'Dark header band with a cyan accent and a timeline.', Template: QuantumObsidianTemplate },
   { id: 'sa-standard', label: 'SA Standard', note: 'Framed South African standard CV in Times New Roman.', Template: SAStandardTemplate },
+  { id: 'sa-modern', label: 'SA Modern', note: 'Modern South African CV: tinted Personal Details panel, one text column.', Template: SAModernTemplate },
+  { id: 'sa-modern-standard', label: 'SA Modern Standard', note: 'Navy header band, ruled Personal Details table and a date column.', Template: SAModernStandardTemplate },
+  { id: 'sa-sidebar', label: 'SA Sidebar', note: 'Two columns: a coloured sidebar holds the photo and Personal Details.', Template: SASidebarTemplate },
+  { id: 'sa-heritage', label: 'SA Heritage', note: 'Refined serif South African CV with gold rules and dotted leaders.', Template: SAHeritageTemplate },
   { id: 'professional-dark', label: 'Professional Dark', note: 'Dark blue sidebar with gold details and a timeline.', Template: ProfessionalDarkTemplate },
   { id: 'nova-standard', label: 'Nova Standard', note: 'Near-black technical sidebar with a white main column.', Template: NovaStandardTemplate },
   { id: 'prestige-ivory', label: 'Prestige Ivory', note: 'Black and white page with a grey sidebar and heavy header.', Template: PrestigeIvoryTemplate },

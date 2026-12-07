@@ -430,9 +430,13 @@ const TEMPLATE_GROUPS = [
     id: 'sa-traditional',
     title: 'SA traditional',
     icon: 'flag',
-    note: 'The classic South African CV layout',
+    note: 'Classic and modern South African CV layouts',
     templates: [
       { id: 'sa-standard', label: 'SA traditional template' },
+      { id: 'sa-modern', label: 'SA modern template' },
+      { id: 'sa-modern-standard', label: 'SA modern standard template' },
+      { id: 'sa-sidebar', label: 'SA sidebar template' },
+      { id: 'sa-heritage', label: 'SA heritage template' },
     ],
   },
   {

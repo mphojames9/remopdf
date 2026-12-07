@@ -30,6 +30,10 @@ import HaloBloomTemplate from './HaloBloomTemplate';
 import VelvetTemplate from './VelvetTemplate';
 import QuantumObsidianTemplate from './QuantumObsidianTemplate';
 import SAStandardTemplate from './SAStandardTemplate';
+import SAModernTemplate from './SAModernTemplate';
+import SAModernStandardTemplate from './SAModernStandardTemplate';
+import SASidebarTemplate from './SASidebarTemplate';
+import SAHeritageTemplate from './SAHeritageTemplate';
 import ProfessionalDarkTemplate from './ProfessionalDarkTemplate';
 import NovaStandardTemplate from './NovaStandardTemplate';
 import PrestigeIvoryTemplate from './PrestigeIvoryTemplate';
@@ -73,6 +77,10 @@ export const TEMPLATE_COMPONENTS = {
   'velvet': VelvetTemplate,
   'quantum-obsidian': QuantumObsidianTemplate,
   'sa-standard': SAStandardTemplate,
+  'sa-modern': SAModernTemplate,
+  'sa-modern-standard': SAModernStandardTemplate,
+  'sa-sidebar': SASidebarTemplate,
+  'sa-heritage': SAHeritageTemplate,
   'professional-dark': ProfessionalDarkTemplate,
   'nova-standard': NovaStandardTemplate,
   'prestige-ivory': PrestigeIvoryTemplate,
@@ -110,6 +118,10 @@ export { ParchmentTemplate, RegentTemplate, AtelierTemplate, ChronicleTemplate, 
   VelvetTemplate,
   QuantumObsidianTemplate,
   SAStandardTemplate,
+  SAModernTemplate,
+  SAModernStandardTemplate,
+  SASidebarTemplate,
+  SAHeritageTemplate,
   ProfessionalDarkTemplate,
   NovaStandardTemplate,
   PrestigeIvoryTemplate,
