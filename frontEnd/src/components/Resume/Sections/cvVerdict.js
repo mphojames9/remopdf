@@ -21,8 +21,17 @@
       examples?: [{ line, ask }]   the person's own lines that show the problem, each with a question
     }
 
-    options = { now?: Date, ignore?: string[], country?: string }
-      ignore    findings whose id is in this list are left out and do not cost points
+    options = { now?: Date, ignore?: string[], country?: string, ats?: object }
+      ignore    findings whose id is in this list are left out and do not cost points (the ATS finding below cannot be ignored)
+      ats       the ATS match result for the job the person is targeting (scoreMatch / scoreResume: { score, keywords, parts }), when there is one.
+                The verdict and the ATS score are two views of the same CV, so they have to agree: a CV cannot be "an excellent
+                10/10 for Sales manager roles" while its match for that very job is 45/100. With `ats`:
+                  - the verdict score is held under a ceiling set by the ATS band (85+ no ceiling, 70-84 at most 8, 45-69 at most 6, under 45 at most 5),
+                    so it rises as the ATS score rises;
+                  - below 85 a finding with id "ats" (action "ats") tells the person to open the ATS score and says what is still to win;
+                  - `advice` is one sentence saying the same, for the collapsed bar;
+                  - `contentScore` is the score before the ceiling, `ats` says what was used.
+                Without it (no job target, not Premium) nothing changes.
       country   a code from COUNTRY_CHOICES ("ZA", "GB", ... or "OTHER"): the country of the job, when the person says so. Without it
                 the country is read from the job they saved (its address and advert), and failing that guessed from where they live.
 
@@ -39,7 +48,7 @@
     - where something is a matter of taste (age on a CV, voice in a summary) it says so.
 */
 
-import { norm, stripMarkup, hasResultFigure } from './atsScore.js';
+import { norm, stripMarkup, hasResultFigure, scoreLabel, labelFor } from './atsScore.js';
 import { normLine, sameThing } from './similarLines.js';
 
 const asList = (v) => (Array.isArray(v) ? v : []);
@@ -752,10 +761,56 @@ function progressionFinding(jobs) {
   );
 }
 
+/* ------------------------------ the ATS match ------------------------------ */
+
+// The verdict may not run ahead of the ATS band (scoreLabel in atsScore.js: Excellent 85, Strong 70, Getting there 45).
+const ATS_CEILING = [[85, 10], [70, 8], [45, 6], [0, 5]];
+const atsCeiling = (score) => ATS_CEILING.find(([from]) => score >= from)[1];
+const ATS_GOOD = 85;
+
+// What the verdict needs from a scoreMatch() result, or null when there is none to use.
+function atsOf(ats) {
+  if (!isObj(ats) || !Number.isFinite(ats.score)) return null;
+  const keywords = isObj(ats.keywords) ? ats.keywords : {};
+  const parts = asList(ats.parts)
+    .filter((part) => isObj(part) && Number.isFinite(part.weight) && Number.isFinite(part.value))
+    .map((part) => ({ label: text(part.label) || text(part.id), lost: Math.round(part.weight * (1 - Math.max(0, Math.min(1, part.value)))) }))
+    .filter((part) => part.lost >= 1)
+    .sort((a, b) => b.lost - a.lost);
+  const score = Math.max(0, Math.min(100, Math.round(ats.score)));
+  return { score, label: scoreLabel(score), missing: asList(keywords.missing).filter((k) => isObj(k) && text(k.term)), parts };
+}
+
+// 0. The ATS score is the one number about this CV and this job, and below 85 it still has points to win.
+function atsFinding(ats, role) {
+  if (!ats || ats.score >= ATS_GOOD) return null;
+  const ordered = [...ats.missing.filter((k) => k.must), ...ats.missing.filter((k) => !k.must)];
+  const shown = ordered.slice(0, 4).map((k) => quote(labelFor(k.term)));
+  const more = ordered.length - shown.length;
+  const topParts = ats.parts.slice(0, 2).map((part) => `${part.label.toLowerCase()} (up to ${part.lost} ${part.lost === 1 ? 'point' : 'points'})`);
+  const keywordsLeft = ordered.length > 0
+    ? `${plural(ordered.length, 'keyword')} from the advert ${ordered.length === 1 ? 'is' : 'are'} not on your CV yet, for example ${more > 0 ? `${shown.join(', ')} and ${more} more` : join(shown)}.`
+    : 'Every keyword from the advert is on your CV, so the points still to win are in the other parts of the score.';
+  return {
+    ...finding(
+      'ats',
+      ats.score >= 70 ? 'medium' : 'high',
+      8,
+      STEP.skills,
+      `Improve your ATS score${role ? ` for ${inSentence(role)} roles` : ''}: it is ${ats.score}/100`,
+      `The review above judges how the CV is written. Your ATS score (${ats.label}) judges how well it matches the advert you are aiming at. ${keywordsLeft}${topParts.length ? ` Most points are still to win in ${join(topParts)}.` : ''}`,
+      'Open the ATS score and work through what it lists. Add a keyword only where it is true for you, in the advert’s own words. This verdict rises as the ATS score does.'
+    ),
+    action: 'ats',
+    noIgnore: true,
+  };
+}
+
 /* ------------------------------ what works ------------------------------ */
 
-function worksOf(data, jobs, projects, education, skills, timelineOk) {
+function worksOf(data, jobs, projects, education, skills, timelineOk, ats) {
   const out = [];
+  if (ats && ats.score >= ATS_GOOD) out.push(`Your ATS score for the job you are aiming at is ${ats.score}/100: the advert’s keywords are well covered.`);
   const p = isObj(data.personal) ? data.personal : {};
   if (timelineOk) out.push('The timeline is continuous: there are no unexplained gaps between your jobs.');
   const recent = [...jobs].filter((j) => j.start !== null).sort((a, b) => (b.end ?? 0) - (a.end ?? 0))[0];
@@ -790,6 +845,7 @@ export function reviewCv(resumeData, options = {}) {
   const education = educationOf(data);
   const skills = skillsOf(data);
   const country = resolveCountry(data, options.country);
+  const ats = atsOf(options.ats);
   const p = isObj(data.personal) ? data.personal : {};
 
   // Enough written to judge? At least two of: a job with what was done, a qualification, a few skills, a summary.
@@ -835,7 +891,13 @@ export function reviewCv(resumeData, options = {}) {
   });
   const total = Math.min(penalty.high, CAP.high) + Math.min(penalty.medium, CAP.medium) + Math.min(penalty.low, CAP.low);
   const incomplete = have.filter((done) => !done).length; // 0 or 1 here: below two of the four it is "too early" and not scored
-  const score = Math.max(2, Math.min(10, Math.round(10 - total - incomplete)));
+  const contentScore = Math.max(2, Math.min(10, Math.round(10 - total - incomplete)));
+  // The ATS finding is not a point cost (the ceiling below is how the ATS score counts), and it is not ignorable: it is a fact about the match.
+  const atsItem = atsFinding(ats, role);
+  const ceiling = ats ? atsCeiling(ats.score) : 10;
+  const score = Math.min(contentScore, ceiling);
+  if (atsItem) kept.push(atsItem);
+  kept.sort((a, b) => IMPACT_ORDER[a.impact] - IMPACT_ORDER[b.impact] || a.rank - b.rank);
 
   const quality = score >= 9 ? 'an excellent' : score >= 8 ? 'a strong' : score >= 7 ? 'a solid' : score >= 5 ? 'a decent' : 'an early';
   const strip = (f) => Object.fromEntries(Object.entries(f).filter(([key]) => key !== 'rank')); // rank is only for sorting
@@ -846,10 +908,13 @@ export function reviewCv(resumeData, options = {}) {
   return {
     ready: true,
     score,
+    contentScore,
     headline: `Verdict: ${quality} CV${role ? ` for ${inSentence(role)} roles` : ''}, roughly ${score}/10.`,
+    advice: ats ? (ats.score >= ATS_GOOD ? `ATS score ${ats.score}/100: the advert’s keywords are well covered.` : `ATS score ${ats.score}/100: open it to see what to add and lift this verdict.`) : '',
+    ats: ats ? { score: ats.score, label: ats.label, keywordsLeft: ats.missing.length, ceiling, held: score < contentScore } : null,
     note,
     country,
-    works: worksOf(data, jobs, projects, education, skills, timelineOk),
+    works: worksOf(data, jobs, projects, education, skills, timelineOk, ats),
     fixes: fixes.slice(0, 8),
     cleanups: cleanups.slice(0, 8),
     missing: [],

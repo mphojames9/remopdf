@@ -26,6 +26,7 @@ import JobTargetStudio from '../components/Resume/Sections/JobTargetStudio';
 import JobTargetBar from '../components/Resume/Sections/JobTargetBar';
 import ResumeCheck from '../components/Resume/Sections/ResumeCheck';
 import CvReview from '../components/Resume/Sections/CvReview';
+import { scoreMatch } from '../components/Resume/Sections/scoreMatch';
 import { cleanResume } from '../components/Resume/Sections/resumeDoctor';
 import PreviewLoadingOverlay from '../components/Resume/PreviewLoadingOverlay';
 import { usePreviewGuard, PreviewShield, PreviewLockScreen } from '../components/Resume/PreviewGuard';
@@ -2606,6 +2607,8 @@ export default function ResumeBuilder({ onBuildCoverLetter }) {
   // with the resume and used by the Skills step, the writing assistant and the ATS score.
   const [jobStudioOpen, setJobStudioOpen] = useState(false);
   const jobTarget = resumeData.jobTarget;
+  // The ATS score for the job being targeted (Premium). The CV verdict reads it too, so the two never contradict each other.
+  const atsResult = useMemo(() => (premium && hasJobTarget(jobTarget) ? scoreMatch(jobTarget, resumeData) : null), [premium, jobTarget, resumeData]);
   const resumeIsBlank = !hasResumeContent(payload);
   const jobStudioOfferedRef = useRef(null); // the resume it was already offered for: once per resume
   useEffect(() => {
@@ -3136,7 +3139,7 @@ export default function ResumeBuilder({ onBuildCoverLetter }) {
         <div className="pro-scroll flex-1 overflow-y-auto px-2 pt-4 sm:p-8 lg:p-12 lg:pt-6 pb-36 sm:pb-32">
           <ResumeCheck data={resumeData} step={currentStepIndex} onApply={(fix) => setResumeData(fix)} onGoToStep={setCurrentStepIndex} />
           {/* The review of the whole CV as it is written now: a score, what works, what to fix in order of impact. Open on the last step. */}
-          <CvReview data={resumeData} step={currentStepIndex} onGoToStep={setCurrentStepIndex} />
+          <CvReview data={resumeData} step={currentStepIndex} onGoToStep={setCurrentStepIndex} ats={atsResult} onOpenAts={() => setScoreSheetOpen(true)} />
           {premium && hasJobTarget(jobTarget) && ActiveComponent !== PersonalInfo && (
             <JobTargetBar
               target={jobTarget}
@@ -3212,7 +3215,7 @@ export default function ResumeBuilder({ onBuildCoverLetter }) {
         <PreviewLoadingOverlay accent={selectedColor || DEFAULT_ACCENT[selectedTemplate] || DEFAULT_ACCENT['parchment']} />
       )}
 
-      {scoreSheetOpen && !isDesktop && premium && hasJobTarget(jobTarget) && (
+      {scoreSheetOpen && premium && hasJobTarget(jobTarget) && (
         <JobTargetBar sheet target={jobTarget} data={resumeData} onEdit={() => setJobStudioOpen(true)} onSheetClose={() => setScoreSheetOpen(false)} />
       )}
 

@@ -485,3 +485,118 @@ test('a very long CV is reviewed quickly and the lists stay a sensible length', 
   assert.ok(Date.now() - t < 1500, `took ${Date.now() - t} ms`);
   assert.ok(r.fixes.length <= 8 && r.cleanups.length <= 8);
 });
+
+/* ------------------------------ the ATS score and the verdict agree ------------------------------ */
+
+// What scoreMatch() returns, as far as the verdict reads it.
+const atsResult = (score, missing = [], parts) => ({
+  score,
+  keywords: { pct: 0, covered: [], missing, mustMissing: missing.filter((k) => k.must) },
+  parts: parts || [
+    { id: 'keywords', label: 'Keywords', weight: 70, value: Math.max(0, 1 - missing.length / 10) },
+    { id: 'title', label: 'Job title', weight: 10, value: 1 },
+    { id: 'results', label: 'Measurable results', weight: 10, value: 1 },
+    { id: 'complete', label: 'Complete sections', weight: 10, value: 1 },
+  ],
+});
+// A CV with nothing for the verdict to fix: the 10/10 CV from the screenshot.
+const cleanCv = () =>
+  sampleCv({
+    personal: { firstName: 'Mpho', lastName: 'Matli', profession: 'Sales manager', email: 'a@b.co', phone: '0832914459', city: 'Pretoria', province: 'Gauteng', websites: [{ id: 'w1', url: 'github.com/x' }] },
+    summary: 'Sales manager with nine years of experience leading teams, setting targets and growing key accounts across Gauteng. Looking for a senior sales role.',
+    experiences: [job('Sales manager', 'Acme', '02/2016', 'now', 'Led a team of 12 sales staff across three branches\nGrew regional sales by 18% in two years\nTrained 30 new hires on the sales process')],
+    education: [edu('Bsc', 'University of Pretoria', '2018', 'Management'), edu('National Senior Certificate', 'Pretoria High', '2012')],
+    skills: skills('Negotiation', 'Sales planning', 'Account management', 'CRM', 'Forecasting', 'Coaching'),
+    projects: { enabled: false, items: [] },
+    hobbies: { enabled: false, text: '' },
+  });
+
+test('without an ATS result nothing changes: no ATS finding, no ceiling', () => {
+  const r = review(cleanCv(), { country: 'ZA' });
+  assert.equal(r.ats, null);
+  assert.equal(r.advice, '');
+  assert.equal(r.score, r.contentScore);
+  assert.equal(byId(r, 'ats'), undefined);
+});
+
+test('a clean CV with an ATS score of 78 is not 10/10 and is told to open the ATS score', () => {
+  const clean = review(cleanCv(), { country: 'ZA' });
+  assert.equal(clean.score, 10); // the CV is well written
+  const r = review(cleanCv(), { country: 'ZA', ats: atsResult(78, [{ term: 'Key account management', must: true }, { term: 'CRM' }]) });
+  assert.equal(r.contentScore, 10);
+  assert.equal(r.score, 8);
+  assert.match(r.headline, /a strong CV for sales manager roles, roughly 8\/10/);
+  assert.equal(r.ats.held, true);
+  assert.match(r.advice, /ATS score 78\/100: open it/);
+  const f = byId(r, 'ats');
+  assert.equal(f.action, 'ats');
+  assert.equal(f.impact, 'medium');
+  assert.equal(f.noIgnore, true);
+  assert.match(f.body, /Key account management/); // must-haves first
+  assert.match(f.fix, /only where it is true for you/);
+});
+
+test('the ceiling follows the ATS band: 85 and up is no ceiling, then 8, 6 and 5', () => {
+  const scoreAt = (n) => review(cleanCv(), { country: 'ZA', ats: atsResult(n, [{ term: 'CRM' }]) }).score;
+  assert.equal(scoreAt(100), 10);
+  assert.equal(scoreAt(85), 10);
+  assert.equal(scoreAt(84), 8);
+  assert.equal(scoreAt(70), 8);
+  assert.equal(scoreAt(69), 6);
+  assert.equal(scoreAt(45), 6);
+  assert.equal(scoreAt(44), 5);
+  assert.equal(scoreAt(0), 5);
+});
+
+test('a weak CV is never lifted by a good ATS score', () => {
+  const weak = review(sampleCv());
+  const withAts = review(sampleCv(), { ats: atsResult(95) });
+  assert.equal(withAts.score, weak.score);
+  assert.equal(withAts.contentScore, weak.contentScore);
+});
+
+test('at 85 or more there is no ATS finding and the good news is under "What works"', () => {
+  const r = review(cleanCv(), { country: 'ZA', ats: atsResult(91) });
+  assert.equal(byId(r, 'ats'), undefined);
+  assert.equal(r.score, 10);
+  assert.ok(r.works.some((line) => /ATS score for the job you are aiming at is 91\/100/.test(line)));
+  assert.match(r.advice, /well covered/);
+});
+
+test('below 70 the ATS finding is high impact and leads the fixes of that impact', () => {
+  const r = review(cleanCv(), { country: 'ZA', ats: atsResult(52, [{ term: 'CRM' }, { term: 'Forecasting' }]) });
+  assert.equal(byId(r, 'ats').impact, 'high');
+  assert.equal(r.fixes[0].id, 'ats');
+});
+
+test('with every keyword found, the finding points at the other parts of the score', () => {
+  const parts = [
+    { id: 'keywords', label: 'Keywords', weight: 70, value: 1 },
+    { id: 'title', label: 'Job title', weight: 10, value: 0.6 },
+    { id: 'results', label: 'Measurable results', weight: 10, value: 0 },
+    { id: 'complete', label: 'Complete sections', weight: 10, value: 1 },
+  ];
+  const f = byId(review(cleanCv(), { country: 'ZA', ats: atsResult(80, [], parts) }), 'ats');
+  assert.match(f.body, /Every keyword from the advert is on your CV/);
+  assert.match(f.body, /measurable results \(up to 10 points\)/);
+});
+
+test('the ATS finding cannot be ignored: it is a fact about the match, not an opinion', () => {
+  const r = review(cleanCv(), { country: 'ZA', ignore: ['ats'], ats: atsResult(60, [{ term: 'CRM' }]) });
+  assert.ok(byId(r, 'ats'));
+  assert.equal(r.score, 6);
+});
+
+test('a CV that is too early to judge is not scored, ATS or not', () => {
+  const r = review({ personal: { firstName: 'A' } }, { ats: atsResult(10) });
+  assert.equal(r.ready, false);
+  assert.equal(r.score, null);
+});
+
+test('a garbled ATS result is ignored', () => {
+  for (const ats of [null, undefined, {}, { score: 'high' }, 'x', []]) {
+    const r = review(cleanCv(), { country: 'ZA', ats });
+    assert.equal(r.ats, null);
+    assert.equal(r.score, 10);
+  }
+});

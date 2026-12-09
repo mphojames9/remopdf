@@ -5,9 +5,13 @@ import { COUNTRY_CHOICES, reviewCv } from './cvVerdict';
   CV review: a verdict on the CV as it is written right now, with a score out of 10, what already works, what to fix in order of
   impact, and the small clean-ups. The judging is in cvVerdict.js; this is the screen.
 
-    <CvReview data step onGoToStep />
+    <CvReview data step onGoToStep ats onOpenAts />
 
     data        the resume data. The review is worked out again every time it changes, so it follows the person as they write.
+    ats         the ATS match result for the job the person is targeting (scoreMatch), or null when there is none (no job target, or not
+                Premium). With it the verdict agrees with the ATS score: it is held under the ATS band, the second line says what the ATS
+                score is, and a finding sends the person to it. Without it the review is exactly as before.
+    onOpenAts   () => void: opens the ATS score (the Job match panel). Without it the ATS finding has no button.
     step        the builder step that is open (0 Heading ... 4 Summary, 5 Finalize). On the last step the review is open; on the
                 others it is a single line that opens when tapped, and it stays out of the way until there is enough to judge.
     onGoToStep  (stepIndex): opens the step where a finding is fixed.
@@ -92,7 +96,7 @@ function CountryLine({ country, chosen, onChoose }) {
   );
 }
 
-function Finding({ item, number, step, onGoToStep, onIgnore }) {
+function Finding({ item, number, step, onGoToStep, onIgnore, onOpenAts }) {
   const impact = IMPACT[item.impact];
   return (
     <li className="px-4 py-4 sm:px-5">
@@ -121,7 +125,16 @@ function Finding({ item, number, step, onGoToStep, onIgnore }) {
           )}
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            {onGoToStep && item.step !== step && (
+            {item.action === 'ats' && onOpenAts && (
+              <button
+                type="button"
+                onClick={onOpenAts}
+                className={`rounded-[5px] bg-slate-900 px-3 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-slate-700 ${FOCUS}`}
+              >
+                Open ATS score
+              </button>
+            )}
+            {item.action !== 'ats' && onGoToStep && item.step !== step && (
               <button
                 type="button"
                 onClick={() => onGoToStep(item.step)}
@@ -130,10 +143,12 @@ function Finding({ item, number, step, onGoToStep, onIgnore }) {
                 Open {item.where.replace(' step', '')}
               </button>
             )}
-            {item.step === step && <span className="text-[12px] font-medium text-slate-500">You are on the right step.</span>}
-            <button type="button" onClick={() => onIgnore(item.id)} className={`rounded-[5px] px-2.5 py-2 text-[13px] font-medium text-slate-500 transition-colors hover:text-slate-800 ${FOCUS}`}>
-              Ignore
-            </button>
+            {item.action !== 'ats' && item.step === step && <span className="text-[12px] font-medium text-slate-500">You are on the right step.</span>}
+            {!item.noIgnore && (
+              <button type="button" onClick={() => onIgnore(item.id)} className={`rounded-[5px] px-2.5 py-2 text-[13px] font-medium text-slate-500 transition-colors hover:text-slate-800 ${FOCUS}`}>
+                Ignore
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -141,12 +156,12 @@ function Finding({ item, number, step, onGoToStep, onIgnore }) {
   );
 }
 
-export default function CvReview({ data, step, onGoToStep }) {
+export default function CvReview({ data, step, onGoToStep, ats = null, onOpenAts }) {
   const [version, setVersion] = useState(0); // re-render after an ignore
   const [open, setOpen] = useState(null); // null = open on the last step, closed elsewhere
   const onFinal = step === FINAL_STEP;
 
-  const review = useMemo(() => reviewCv(data, { ignore: [...ignored], country: chosenCountry || undefined }), [data, version]); // eslint-disable-line react-hooks/exhaustive-deps
+  const review = useMemo(() => reviewCv(data, { ignore: [...ignored], country: chosenCountry || undefined, ats }), [data, ats, version]); // eslint-disable-line react-hooks/exhaustive-deps
   const hidden = ignored.size;
 
   const ignore = (id) => {
@@ -182,8 +197,10 @@ export default function CvReview({ data, step, onGoToStep }) {
   }
 
   const expanded = open === null ? onFinal : open;
-  const toFix = review.fixes.length;
-  const summary = toFix === 0 ? 'Nothing important to fix.' : `${toFix} ${toFix === 1 ? 'thing' : 'things'} to fix${review.cleanups.length ? `, ${review.cleanups.length} small` : ''}`;
+  // The ATS finding is counted apart: "nothing to fix" is about the writing, and the ATS score has its own sentence.
+  const toFix = review.fixes.filter((f) => f.action !== 'ats').length;
+  const writing = toFix === 0 ? 'Nothing important to fix' : `${toFix} ${toFix === 1 ? 'thing' : 'things'} to fix${review.cleanups.length ? `, ${review.cleanups.length} small` : ''}`;
+  const summary = review.advice ? `${writing}${toFix === 0 ? ' in the writing' : ''}. ${review.advice}` : toFix === 0 ? `${writing}.` : writing;
 
   return (
     <section className={`mb-4 overflow-hidden rounded-2xl border ${review.fixes.some((f) => f.impact === 'high') ? 'border-[#e6b8a7] bg-[#fff6f2]' : 'border-slate-200 bg-white'}`} aria-label="CV review">
@@ -215,12 +232,12 @@ export default function CvReview({ data, step, onGoToStep }) {
             </div>
           )}
 
-          {toFix > 0 && (
+          {review.fixes.length > 0 && (
             <div className="pt-4">
               <h3 className="px-4 text-[11px] font-bold uppercase tracking-wide text-slate-500 sm:px-5">What to fix, in order of impact</h3>
               <ol className="mt-1 divide-y divide-slate-100">
                 {review.fixes.map((item, i) => (
-                  <Finding key={item.id} item={item} number={i + 1} step={step} onGoToStep={onGoToStep} onIgnore={ignore} />
+                  <Finding key={item.id} item={item} number={i + 1} step={step} onGoToStep={onGoToStep} onIgnore={ignore} onOpenAts={onOpenAts} />
                 ))}
               </ol>
             </div>
@@ -231,7 +248,7 @@ export default function CvReview({ data, step, onGoToStep }) {
               <h3 className="px-4 text-[11px] font-bold uppercase tracking-wide text-slate-500 sm:px-5">Small clean-ups</h3>
               <ul className="mt-1 divide-y divide-slate-100">
                 {review.cleanups.map((item) => (
-                  <Finding key={item.id} item={item} number={null} step={step} onGoToStep={onGoToStep} onIgnore={ignore} />
+                  <Finding key={item.id} item={item} number={null} step={step} onGoToStep={onGoToStep} onIgnore={ignore} onOpenAts={onOpenAts} />
                 ))}
               </ul>
             </div>
