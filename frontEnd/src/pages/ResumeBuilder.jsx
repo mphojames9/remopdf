@@ -29,6 +29,7 @@ import CvReview from '../components/Resume/Sections/CvReview';
 import { scoreMatch } from '../components/Resume/Sections/scoreMatch';
 import { cleanResume } from '../components/Resume/Sections/resumeDoctor';
 import PreviewLoadingOverlay from '../components/Resume/PreviewLoadingOverlay';
+import PdfProgressOverlay from '../components/Resume/PdfProgressOverlay';
 import { usePreviewGuard, PreviewShield, PreviewLockScreen } from '../components/Resume/PreviewGuard';
 import { sanitizeJobTarget, hasJobTarget } from '../components/Resume/Sections/jobMatchAI';
 import { buildResumePdf } from '../utils/resumePdf';
@@ -417,6 +418,7 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
   const [actionsOpen, setActionsOpen] = useState(false);
   // True while the PDF is being rendered, so the Download buttons can't be tapped twice.
   const [downloading, setDownloading] = useState(false);
+  const [downloadStep, setDownloadStep] = useState(null);
 
   // Drag and drop for the section-order list. Pointer events cover mouse, pen and touch. While a row is
   // dragged the rows are moved with inline transforms (no React re-render of the heavy preview on every
@@ -733,6 +735,12 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
     if (pageNodes.length === 0) return;
 
     const baseName = (fullName ? `${fullName} - Resume` : 'Resume').replace(/[\\/:*?"<>|]/g, '').trim() || 'Resume';
+    // Shows a step on the progress bar, then pauses so the screen can repaint before the heavy work.
+    const report = async (done, limit, label) => {
+      setDownloadStep({ done, limit, label });
+      await new Promise((resolve) => setTimeout(resolve, 40));
+    };
+    setDownloadStep({ done: 4, limit: 10, label: 'Getting started' });
     setDownloading(true);
     try {
       // Premium gets a clean PDF; everyone else gets a small "Created with RemoPDF" label at the bottom of each page.
@@ -747,14 +755,24 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
       try {
         // First choice: the backend's Chromium print engine. Real vector text with embedded fonts, one text run
         // per line, so ATS scanners and the PDF editor read whole lines and sentences.
-        bytes = await buildResumePdfOnServer(pageNodes, pdfOptions);
+        bytes = await buildResumePdfOnServer(pageNodes, {
+          ...pdfOptions,
+          onProgress: (i, n) => (i < n
+            ? report(10 + (30 * i) / n, 10 + (30 * (i + 1)) / n, `Preparing page ${i + 1} of ${n}`)
+            : report(40, 75, 'Creating your PDF')),
+        });
       } catch (serverErr) {
         // Backend asleep, offline, busy, or the page count did not match: the in-browser export still works
         // (a page image with an invisible text layer), so the download never fails because of the server.
         console.warn('Server PDF export failed, using the in-browser export instead', serverErr);
-        bytes = await buildResumePdf(pageNodes, pdfOptions);
+        bytes = await buildResumePdf(pageNodes, {
+          ...pdfOptions,
+          onProgress: (i, n) => report(75 + (20 * i) / n, 75 + (20 * (i + 1)) / n, `Rendering page ${i + 1} of ${n}`),
+        });
       }
       downloadBlob(new Blob([bytes], { type: 'application/pdf' }), `${baseName}.pdf`);
+      await report(100, 100, 'Done');
+      await new Promise((resolve) => setTimeout(resolve, 800)); // let the bar reach 100%
     } catch (err) {
       console.error('Resume PDF export failed', err);
       window.alert('Sorry, the PDF could not be created. Please try again.');
@@ -1009,47 +1027,8 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
         }
       `}</style>
 
-      {/* Download in progress: blocks the screen and shows a resume page being written until the PDF is saved. */}
-      {downloading && (
-        <div
-          className="dl-overlay fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 backdrop-blur-sm cursor-wait px-6"
-          onClick={(e) => e.stopPropagation()}
-          aria-busy="true"
-        >
-          <div
-            role="status"
-            aria-live="polite"
-            style={{ '--dl-accent': accentColor }}
-            className="dl-card w-full max-w-[19rem] rounded-[28px] bg-white px-8 pb-8 pt-9 text-center shadow-[0_28px_70px_-14px_rgba(2,6,23,0.5)] ring-1 ring-slate-900/5"
-          >
-            <div className="dl-stack mx-auto" aria-hidden="true">
-              <span className="dl-glow" />
-              <span className="dl-sheet dl-sheet-l" />
-              <span className="dl-sheet dl-sheet-r" />
-              <span className="dl-sheet dl-sheet-front">
-                <span className="dl-head">
-                  <span className="dl-avatar" />
-                  <span className="dl-head-lines">
-                    <span className="dl-line is-head" style={{ '--i': 0, width: '90%' }} />
-                    <span className="dl-line is-head" style={{ '--i': 1, width: '60%' }} />
-                  </span>
-                </span>
-                <span className="dl-body">
-                  <span className="dl-line is-title" style={{ '--i': 2, width: '40%' }} />
-                  <span className="dl-line" style={{ '--i': 3, width: '100%' }} />
-                  <span className="dl-line" style={{ '--i': 4, width: '86%' }} />
-                  <span className="dl-line" style={{ '--i': 5, width: '62%' }} />
-                  <span className="dl-line is-title" style={{ '--i': 6, width: '40%' }} />
-                  <span className="dl-line" style={{ '--i': 7, width: '94%' }} />
-                </span>
-                <span className="dl-beam" />
-              </span>
-            </div>
-            <p className="mt-6 text-[16px] font-semibold tracking-tight text-slate-900">Preparing your PDF</p>
-            <p className="mt-1.5 text-[13px] leading-snug text-slate-500">Rendering every page. This only takes a moment.</p>
-          </div>
-        </div>
-      )}
+      {/* Download in progress: blocks the screen and shows a progress bar until the PDF is saved. */}
+      {downloading && <PdfProgressOverlay step={downloadStep} accent={accentColor} />}
 
       <div
         className="bg-white w-full h-full overflow-hidden flex flex-col"

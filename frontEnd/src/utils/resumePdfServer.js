@@ -107,7 +107,7 @@ function applyWatermark(pageEl, mark) {
  * @param {{ pageWidthPx: number, title?: string, watermark?: string | null }} options
  * @returns {Promise<Uint8Array>} the PDF bytes (same contract as buildResumePdf)
  */
-export async function buildResumePdfOnServer(pageNodes, { pageWidthPx, title = 'Resume', watermark = null }) {
+export async function buildResumePdfOnServer(pageNodes, { pageWidthPx, title = 'Resume', watermark = null, onProgress = () => {} }) {
   if (!pageNodes.length) throw new Error('No pages to export');
   if (document.fonts && document.fonts.ready) {
     await Promise.race([document.fonts.ready, new Promise((resolve) => setTimeout(resolve, 2000))]);
@@ -118,6 +118,7 @@ export async function buildResumePdfOnServer(pageNodes, { pageWidthPx, title = '
 
   const pagesHtml = [];
   for (const node of pageNodes) {
+    await onProgress(pagesHtml.length, pageNodes.length);
     const clone = node.cloneNode(true);
     capLetterSpacing(node, clone);                      // before anything is removed: needs matching structure
     clone.querySelectorAll('.edit-ui').forEach((el) => el.remove()); // edit-mode controls (bin icons)
@@ -126,6 +127,7 @@ export async function buildResumePdfOnServer(pageNodes, { pageWidthPx, title = '
     pagesHtml.push(clone.outerHTML);
   }
 
+  await onProgress(pageNodes.length, pageNodes.length); // pages ready, the server takes over
   const { css, links } = collectCss();
   const pageCss = `
     @page { size: A4; margin: 0; }

@@ -86,7 +86,7 @@ function applyWatermark(pageEl, text) {
  *   watermark: text printed at the bottom of every page (free accounts); leave empty for a clean PDF
  * @returns {Promise<Uint8Array>} the PDF bytes
  */
-export async function buildResumePdf(pageNodes, { pageWidthPx, title = 'Resume', watermark = null }) {
+export async function buildResumePdf(pageNodes, { pageWidthPx, title = 'Resume', watermark = null, onProgress = () => {} }) {
   const pageHeightPx = Math.round((pageWidthPx * A4_H) / A4_W);
   const pxToPt = A4_W / pageWidthPx;
 
@@ -112,6 +112,7 @@ export async function buildResumePdf(pageNodes, { pageWidthPx, title = 'Resume',
     const font = createUnicodeTextFont(pdf);
 
     for (const node of pageNodes) {
+      await onProgress(pageNodes.indexOf(node), pageNodes.length);
       const el = node.cloneNode(true);
       Object.assign(el.style, {
         width: `${pageWidthPx}px`,
