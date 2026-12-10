@@ -4,6 +4,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 //
 // What you see in the box is what you get: bold text looks bold, italic text looks italic and
 // bullets are real bullets. There is no separate preview.
+// An empty box starts with a bullet. The bullet button (or Enter on an empty bullet) removes it.
 //
 // The value is still a plain string, so everything that already reads it keeps working (resume
 // templates, the writing assistant, the AI suggestions):
@@ -15,7 +16,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 const BOLD = '**';
 const ITALIC = '*';
 
-const DEFAULT_PLACEHOLDER = 'Describe what you did and what you achieved. Use the bullet button for a list.';
+const DEFAULT_PLACEHOLDER = 'Describe what you did and what you achieved. Use the bullet button to turn bullets off.';
 
 /* -------------------------------------------------------------------------- */
 /*                          Text  ->  what the box shows                      */
@@ -170,6 +171,27 @@ const domToMarkdown = (root) => {
 
 const isEmptyDom = (el) => !el.textContent.replace(/[\s\u200b\ufeff]/g, '') && !el.querySelector('ul, ol');
 
+const hasNoText = (el) => !el.textContent.replace(/[\s\u200b\ufeff]/g, '');
+
+const placeCaretIn = (node) => {
+  const range = document.createRange();
+  range.setStart(node, 0);
+  range.collapse(true);
+  const sel = window.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(range);
+};
+
+// The list item the caret is in, or null.
+const currentListItem = (root) => {
+  let node = window.getSelection()?.anchorNode;
+  while (node && node !== root) {
+    if (node.nodeName === 'LI') return root.contains(node) ? node : null;
+    node = node.parentNode;
+  }
+  return null;
+};
+
 /* -------------------------------------------------------------------------- */
 /*                                   Toolbar                                  */
 /* -------------------------------------------------------------------------- */
@@ -273,6 +295,16 @@ const AchievementsField = ({
     let top = sel.anchorNode;
     while (top.parentNode && top.parentNode !== el) top = top.parentNode;
     if (top === el) return;
+    // "- " typed out of habit inside an empty bullet must not give a double bullet.
+    const li = currentListItem(el);
+    if (li && /^[-•*][ \u00a0]$/.test(li.textContent)) {
+      const inside = document.createRange();
+      inside.selectNodeContents(li);
+      sel.removeAllRanges();
+      sel.addRange(inside);
+      document.execCommand('delete');
+      return;
+    }
     if (top.nodeType === 1 && (top.tagName === 'UL' || top.tagName === 'OL')) return;
     if (top.nodeType === 3 && top.previousSibling) return;
     if (!/^[-•*][ \u00a0]$/.test(top.textContent)) return;
@@ -289,10 +321,38 @@ const AchievementsField = ({
     emit();
   };
 
+  // An empty box starts as a bullet list. This only happens on entering the box, so a bullet the
+  // person removes stays removed while they type.
+  const handleFocus = () => {
+    const el = editorRef.current;
+    if (!el || !hasNoText(el) || el.querySelector('ul, ol')) return;
+    el.innerHTML = '<ul><li><br></li></ul>';
+    setEmpty(false);
+    const settle = () => {
+      const li = el.querySelector('li');
+      if (li && hasNoText(li) && document.activeElement === el) placeCaretIn(li);
+    };
+    settle();
+    requestAnimationFrame(settle); // a mouse click moves the caret after focus fires
+  };
+
+  // Leaving without typing removes the unused bullet, so the placeholder comes back.
+  const handleBlur = () => {
+    setActive(NONE);
+    const el = editorRef.current;
+    if (el && hasNoText(el)) {
+      el.innerHTML = '';
+      setEmpty(true);
+    }
+  };
+
   const run = (command) => {
     const el = editorRef.current;
     if (!el) return;
+    const entering = document.activeElement !== el && hasNoText(el);
     el.focus();
+    // Entering an empty box has just added the bullet: do not toggle it straight off again.
+    if (entering && command === 'insertUnorderedList') return;
     document.execCommand(command, false, null);
     emit();
   };
@@ -303,7 +363,17 @@ const AchievementsField = ({
     e.preventDefault();
     const pasted = ((e.clipboardData || window.clipboardData).getData('text/plain') || '').replace(/\r\n?/g, '\n');
     if (!pasted) return;
-    if (!pasted.includes('\n') && !pasted.includes('*')) {
+    if (pasted.includes('\n') && currentListItem(editorRef.current)) {
+      // Inside a list, every pasted line becomes its own bullet.
+      pasted
+        .split('\n')
+        .map((line) => line.replace(/^\s*[-•*▪◦·]\s+/, '').trim())
+        .filter(Boolean)
+        .forEach((line, i) => {
+          if (i > 0) document.execCommand('insertParagraph');
+          document.execCommand('insertHTML', false, inlineToHtml(line));
+        });
+    } else if (!pasted.includes('\n') && !pasted.includes('*')) {
       document.execCommand('insertText', false, pasted);
     } else {
       document.execCommand('insertHTML', false, pasted.includes('\n') ? markdownToHtml(pasted) : inlineToHtml(pasted));
@@ -353,7 +423,8 @@ const AchievementsField = ({
           suppressContentEditableWarning
           onInput={handleInput}
           onPaste={handlePaste}
-          onBlur={() => setActive(NONE)}
+          onFocus={handleFocus}
+          onBlur={handleBlur}
           className={`${minHeightClass} px-3 py-2 text-xs leading-relaxed text-slate-900 whitespace-pre-wrap break-words focus:outline-none [&_ul]:list-disc [&_ul]:pl-5`}
         />
       </div>
