@@ -313,9 +313,16 @@ const SpellCheckPanel = ({ text, onChange, field = 'other', jobTitle = '', jobTa
 
   const takeRewrite = (rewrite) => {
     if (!onChange) return;
-    analyzedRef.current = rewrite; // the chosen text is final: no new review until it is edited
+    // A chosen version goes in as bullets, one per line.
+    const bulleted = String(rewrite)
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => `- ${line.replace(/^[-•*]\s+/, '')}`)
+      .join('\n');
+    analyzedRef.current = bulleted; // the chosen text is final: no new review until it is edited
     setApplied(true);
-    onChange(rewrite);
+    onChange(bulleted);
   };
 
   const result = state.result;

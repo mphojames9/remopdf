@@ -123,7 +123,9 @@ export const appendAchievement = (value, text) => {
     if (next !== current) return next;
   }
   if (/<[a-z][\s\S]*>/i.test(current)) return `${current}<ul><li>${escapeHtml(clean)}</li></ul>`;
-  return current.trim() ? `${current.replace(/\s+$/, '')}\n${clean}` : clean;
+  // Added lines are bullets by default. The person can remove the bullet in the box.
+  const line = `- ${clean.replace(/^[-•*]\s+/, '')}`;
+  return current.trim() ? `${current.replace(/\s+$/, '')}\n${line}` : line;
 };
 
 /* --------------------------------- backend --------------------------------- */
