@@ -313,8 +313,8 @@ const SpellCheckPanel = ({ text, onChange, field = 'other', jobTitle = '', jobTa
 
   const takeRewrite = (rewrite) => {
     if (!onChange) return;
-    // A chosen version goes in as bullets, one per line.
-    const bulleted = String(rewrite)
+    // A chosen version goes in as bullets, one per line. The summary stays as written.
+    const bulleted = field === 'summary' ? rewrite : String(rewrite)
       .split('\n')
       .map((line) => line.trim())
       .filter(Boolean)
