@@ -1428,6 +1428,7 @@ function EditTextIcon() { return (<svg {...ICON}><path d="M4 20h4L18.5 9.5a2.1 2
 function HighlightIcon() { return (<svg {...ICON}><path d="M12 3l4 4-9 9H3v-4l9-9z" /><path d="M3 21h7" strokeWidth={3} /></svg>); }
 function UndoIcon() { return (<svg {...ICON}><path d="M9 7L4 12l5 5" /><path d="M4 12h11a5 5 0 010 10h-1" /></svg>); }
 function RedoIcon() { return (<svg {...ICON}><path d="M15 7l5 5-5 5" /><path d="M20 12H9a5 5 0 000 10h1" /></svg>); }
+function SidebarRightIcon() { return (<svg {...ICON}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M15 4v16" /></svg>); }
 function CheckIcon() { return (<svg {...ICON}><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>); }
 function DownloadIcon() { return (<svg {...ICON}><path d="M12 3v12" /><path d="M7 10l5 5 5-5" /><path d="M5 21h14" /></svg>); }
 function MergeIcon() { return (<svg {...ICON}><path d="M8 6l4-4 4 4" /><path d="M12 2v10.3a4 4 0 01-1.17 2.87L4 22" /><path d="M20 22l-5-5" /></svg>); }
@@ -2214,7 +2215,7 @@ export default function PdfFillerApp() {
   // What's about to be placed on the next page click: a drawn signature or
   // an uploaded image, waiting for the user to choose where it goes.
   const [pendingPlacement, setPendingPlacement] = useState(null); // { type, dataUrl, aspectRatio, widthRatio }
-  const [activeTool, setActiveTool] = useState("text"); // "select" | "text" | "edit-text" | "highlight"
+  const [activeTool, setActiveTool] = useState(null); // null (nothing picked yet) | "select" | "text" | "edit-text" | "highlight"
   const [highlightColor, setHighlightColor] = useState(HIGHLIGHT_COLORS[0]);
   const [highlightOpacity, setHighlightOpacity] = useState(DEFAULT_HIGHLIGHT_OPACITY);
   // Boxes (as page ratios) of the mark being drawn by a press-and-drag on touch, before it's kept.
@@ -2266,7 +2267,24 @@ export default function PdfFillerApp() {
   const [selectedPages, setSelectedPages] = useState([]); // page numbers of the opened file
   const [showAddPages, setShowAddPages] = useState(false); // the "Add blank pages" dialog
   const [deleteToast, setDeleteToast] = useState(null); // { count, before } — `before` is the doc it can undo back to
-  const [downloadToast, setDownloadToast] = useState(null); // { id, title, detail } — the "downloaded" confirmation
+  // The History panel on the right (desktop). The choice is remembered between visits.
+  const [showHistory, setShowHistory] = useState(() => {
+    try {
+      return localStorage.getItem("remopdf:showHistory") !== "0";
+    } catch {
+      return true;
+    }
+  });
+  const toggleHistory = () => {
+    const next = !showHistory;
+    setShowHistory(next);
+    try {
+      localStorage.setItem("remopdf:showHistory", next ? "1" : "0");
+    } catch {
+      /* private mode etc. — the toggle still works for this visit */
+    }
+  };
+  const [infoToast, setInfoToast] = useState(null); // { id, title, detail } — green-tick toast: download finished, watermark added, password set
 
   // Reordering pages: drag a thumbnail in the pages list (see startPageReorder).
   // `pageSort` is the drag in progress, for drawing it: which page is held, where
@@ -2410,7 +2428,7 @@ export default function PdfFillerApp() {
       redoStackRef.current = [];
       setHistoryVersion((v) => v + 1);
       setPendingPlacement(null);
-      setActiveTool("text");
+      setActiveTool(null); // a freshly opened file starts with no tool picked
       setActiveId(null);
       setMobilePagesOpen(false);
       setMobileElementsOpen(false);
@@ -3256,15 +3274,33 @@ export default function PdfFillerApp() {
     return () => clearTimeout(timer);
   }, [deleteToast]);
 
-  // The "PDF downloaded" toast goes away by itself too. A fresh id restarts the
+  // The green-tick toast (PDF downloaded, watermark added, password set) goes away by itself too. A fresh id restarts the
   // timer, so downloading twice in a row shows the second toast for its full time.
   useEffect(() => {
-    if (!downloadToast) return undefined;
-    const timer = setTimeout(() => setDownloadToast(null), 5000);
+    if (!infoToast) return undefined;
+    const timer = setTimeout(() => setInfoToast(null), 5000);
     return () => clearTimeout(timer);
-  }, [downloadToast]);
+  }, [infoToast]);
 
-  const showDownloadToast = (title, detail) => setDownloadToast({ id: Date.now(), title, detail });
+  const showInfoToast = (title, detail) => setInfoToast({ id: Date.now(), title, detail });
+
+  // Watermark and password only take effect when the file is downloaded, so there is
+  // nothing to click "Apply" on. Instead, say so the moment either one becomes active:
+  // a watermark is on (with some text), or a password is on and typed twice the same.
+  const watermarkActive = watermark.enabled && watermark.text.trim() !== "";
+  const passwordReady = protect.enabled && protect.password !== "" && protect.password === protect.confirm;
+  const wasActiveRef = useRef({ watermark: false, password: false });
+  useEffect(() => {
+    const was = wasActiveRef.current;
+    if (watermarkActive && !was.watermark) {
+      showInfoToast("Watermark added", "It will be stamped on every page when you download.");
+    }
+    if (passwordReady && !was.password) {
+      showInfoToast("Password added", "Your PDF will be locked with it when you download.");
+    }
+    wasActiveRef.current = { watermark: watermarkActive, password: passwordReady };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [watermarkActive, passwordReady]);
 
   // Only offer Undo while that deletion is still the newest step on the undo stack
   // (doing anything else first would make the button undo something else).
@@ -3912,7 +3948,7 @@ export default function PdfFillerApp() {
     }
     setIsExporting(true);
     setError("");
-    setDownloadToast(null);
+    setInfoToast(null);
     try {
       const outBytes = await buildEditedPdfBytes();
       const baseName = fileName || "document";
@@ -3975,7 +4011,7 @@ export default function PdfFillerApp() {
         a.remove();
         saved = { title: "PDF downloaded", detail: outFileName };
       }
-      if (saved) showDownloadToast(saved.title, saved.detail);
+      if (saved) showInfoToast(saved.title, saved.detail);
     } catch (err) {
       console.error(err);
       setError("Something went wrong while generating the PDF.");
@@ -4254,13 +4290,19 @@ export default function PdfFillerApp() {
     );
   };
 
-  const renderInspectorContent = () => (
+  // `editorsOnly` leaves out the History heading and lists, keeping just the controls
+  // for whatever is selected (font, size, colour…). Used while History is hidden.
+  const renderInspectorContent = (editorsOnly = false) => (
     <>
-      <h2 className="text-sm font-semibold mb-2">History</h2>
-      
-      <p className="text-xs text-neutral-500 mb-4">
-        This section only includes text, images, signatures and highlights.
-      </p>
+      {!editorsOnly && (
+        <>
+          <h2 className="text-sm font-semibold mb-2">History</h2>
+
+          <p className="text-xs text-neutral-500 mb-4">
+            This section only includes text, images, signatures and highlights.
+          </p>
+        </>
+      )}
 
       {activeField && (
         <div className="mb-4 p-3 rounded-md border border-blue-200 bg-blue-50/50 space-y-3">
@@ -4473,6 +4515,8 @@ export default function PdfFillerApp() {
         </div>
       )}
 
+      {!editorsOnly && (
+        <>
       {liveFields.length === 0 &&
         liveSignatures.length === 0 &&
         liveImages.length === 0 &&
@@ -4679,6 +4723,8 @@ export default function PdfFillerApp() {
               </li>
             ))}
           </ul>
+        </>
+      )}
         </>
       )}
     </>
@@ -5546,6 +5592,21 @@ export default function PdfFillerApp() {
           >
             <ListIcon />
           </button>
+
+          <button
+            type="button"
+            onClick={toggleHistory}
+            aria-pressed={showHistory}
+            title={showHistory ? "Hide History" : "Show History"}
+            className={`hidden lg:flex ml-auto self-center shrink-0 items-center gap-1.5 px-2.5 py-1.5 rounded-md border text-sm ${
+              showHistory
+                ? "border-neutral-200 bg-neutral-100 text-neutral-800 hover:bg-neutral-200"
+                : "border-neutral-300 bg-white text-neutral-600 hover:bg-neutral-50"
+            }`}
+          >
+            <SidebarRightIcon />
+            <span>{showHistory ? "Hide History" : "Show History"}</span>
+          </button>
         </div>
       )}
 
@@ -5575,7 +5636,7 @@ export default function PdfFillerApp() {
           onDropFiles={handleStartDrop}
         />
       ) : (
-        <div className="flex-1 flex overflow-hidden">
+        <div className="relative flex-1 flex overflow-hidden">
           {/* Desktop pages rail */}
           <aside className="hidden lg:flex w-48 shrink-0 flex-col border-r border-neutral-200 bg-white overflow-y-auto">
             <div className="px-3 pt-3 pb-1 text-xs font-semibold text-neutral-500 uppercase tracking-wide">
@@ -6269,10 +6330,20 @@ export default function PdfFillerApp() {
             </div>
           </div>
 
-          {/* Desktop inspector */}
-          <aside className="hidden lg:block w-80 shrink-0 border-l border-neutral-200 bg-white overflow-y-auto p-4">
-            {renderInspectorContent()}
-          </aside>
+          {/* Desktop inspector. With History hidden, the page gets the full width; what's
+              selected still needs its font/size/colour controls, so those float over the
+              canvas (no layout shift) until it is deselected. */}
+          {showHistory ? (
+            <aside className="hidden lg:block w-80 shrink-0 border-l border-neutral-200 bg-white overflow-y-auto p-4">
+              {renderInspectorContent()}
+            </aside>
+          ) : (
+            (activeField || activeTextEdit || activeImage) && (
+              <aside className="hidden lg:block absolute top-3 right-3 z-20 w-72 max-h-[calc(100%-1.5rem)] overflow-y-auto bg-white rounded-lg border border-neutral-200 shadow-lg p-4">
+                {renderInspectorContent(true)}
+              </aside>
+            )
+          )}
         </div>
       )}
 
@@ -6308,15 +6379,15 @@ export default function PdfFillerApp() {
         </div>
       )}
 
-      {/* Toast after Download finishes: sits at the bottom, above the delete snackbar if that is showing too */}
-      {downloadToast && (
+      {/* Green-tick toast (download finished, watermark added, password set): sits at the bottom, above the delete snackbar if that is showing too */}
+      {infoToast && (
         <div
           className="fixed inset-x-0 z-50 flex justify-center px-3 pointer-events-none"
           style={{ bottom: `calc(${toastUndoable ? "9rem" : "4.5rem"} + env(safe-area-inset-bottom, 0px))` }}
         >
           <style>{`@keyframes rp-toast-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}@media (prefers-reduced-motion:no-preference){.rp-toast-in{animation:rp-toast-in .22s ease-out}}`}</style>
           <div
-            key={downloadToast.id}
+            key={infoToast.id}
             role="status"
             aria-live="polite"
             className="rp-toast-in pointer-events-auto flex items-center gap-3 max-w-full bg-slate-900 text-white rounded-xl shadow-lg pl-3 pr-1.5 py-2"
@@ -6325,14 +6396,14 @@ export default function PdfFillerApp() {
               <CheckIcon />
             </span>
             <div className="min-w-0">
-              <p className="text-sm font-semibold leading-tight">{downloadToast.title}</p>
-              {downloadToast.detail && (
-                <p className="text-xs text-white/70 leading-tight mt-0.5 truncate">{downloadToast.detail}</p>
+              <p className="text-sm font-semibold leading-tight">{infoToast.title}</p>
+              {infoToast.detail && (
+                <p className="text-xs text-white/70 leading-tight mt-0.5 truncate">{infoToast.detail}</p>
               )}
             </div>
             <button
               type="button"
-              onClick={() => setDownloadToast(null)}
+              onClick={() => setInfoToast(null)}
               aria-label="Dismiss"
               className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-white/60 hover:text-white active:bg-white/10 touch-manipulation"
             >
