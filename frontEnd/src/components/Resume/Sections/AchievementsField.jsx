@@ -239,6 +239,7 @@ const AchievementsField = ({
   minHeightClass = 'min-h-[100px]',
   value,
   onChange,
+  defaultBullets = true,
 }) => {
   const text = typeof value === 'string' ? value : '';
   const editorRef = useRef(null);
@@ -325,7 +326,7 @@ const AchievementsField = ({
   // person removes stays removed while they type.
   const handleFocus = () => {
     const el = editorRef.current;
-    if (!el || !hasNoText(el) || el.querySelector('ul, ol')) return;
+    if (!defaultBullets || !el || !hasNoText(el) || el.querySelector('ul, ol')) return;
     el.innerHTML = '<ul><li><br></li></ul>';
     setEmpty(false);
     const settle = () => {
@@ -352,7 +353,7 @@ const AchievementsField = ({
     const entering = document.activeElement !== el && hasNoText(el);
     el.focus();
     // Entering an empty box has just added the bullet: do not toggle it straight off again.
-    if (entering && command === 'insertUnorderedList') return;
+    if (entering && defaultBullets && command === 'insertUnorderedList') return;
     document.execCommand(command, false, null);
     emit();
   };

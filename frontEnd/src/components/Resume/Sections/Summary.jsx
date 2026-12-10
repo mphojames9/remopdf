@@ -213,6 +213,7 @@ const SummarySection = ({ data, updateSummary }) => {
         <div className="flex flex-col gap-4">
           <AchievementsField
             id="summary-text"
+            defaultBullets={false}
             label="Summary"
             placeholder="Write your summary here..."
             rows={12}
