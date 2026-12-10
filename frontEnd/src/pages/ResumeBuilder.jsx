@@ -29,7 +29,7 @@ import CvReview from '../components/Resume/Sections/CvReview';
 import { scoreMatch } from '../components/Resume/Sections/scoreMatch';
 import { cleanResume } from '../components/Resume/Sections/resumeDoctor';
 import PreviewLoadingOverlay from '../components/Resume/PreviewLoadingOverlay';
-import PdfProgressOverlay from '../components/Resume/PdfProgressOverlay';
+import PdfProgressOverlay, { PdfSuccessToast } from '../components/Resume/PdfProgressOverlay';
 import { usePreviewGuard, PreviewShield, PreviewLockScreen } from '../components/Resume/PreviewGuard';
 import { sanitizeJobTarget, hasJobTarget } from '../components/Resume/Sections/jobMatchAI';
 import { buildResumePdf } from '../utils/resumePdf';
@@ -419,6 +419,8 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
   // True while the PDF is being rendered, so the Download buttons can't be tapped twice.
   const [downloading, setDownloading] = useState(false);
   const [downloadStep, setDownloadStep] = useState(null);
+  const [downloadedFile, setDownloadedFile] = useState('');
+  const closeDownloadToast = useCallback(() => setDownloadedFile(''), []);
 
   // Drag and drop for the section-order list. Pointer events cover mouse, pen and touch. While a row is
   // dragged the rows are moved with inline transforms (no React re-render of the heavy preview on every
@@ -740,6 +742,7 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
       setDownloadStep({ done, limit, label });
       await new Promise((resolve) => setTimeout(resolve, 40));
     };
+    setDownloadedFile('');
     setDownloadStep({ done: 4, limit: 10, label: 'Getting started' });
     setDownloading(true);
     try {
@@ -771,8 +774,9 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
         });
       }
       downloadBlob(new Blob([bytes], { type: 'application/pdf' }), `${baseName}.pdf`);
-      await report(100, 100, 'Done');
-      await new Promise((resolve) => setTimeout(resolve, 800)); // let the bar reach 100%
+      await report(100, 100, 'Saving it to your device');
+      await new Promise((resolve) => setTimeout(resolve, 1400)); // time to see 100% and the tick
+      setDownloadedFile(`${baseName}.pdf`);
     } catch (err) {
       console.error('Resume PDF export failed', err);
       window.alert('Sorry, the PDF could not be created. Please try again.');
@@ -1029,6 +1033,7 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
 
       {/* Download in progress: blocks the screen and shows a progress bar until the PDF is saved. */}
       {downloading && <PdfProgressOverlay step={downloadStep} accent={accentColor} />}
+      {downloadedFile && <PdfSuccessToast fileName={downloadedFile} onClose={closeDownloadToast} />}
 
       <div
         className="bg-white w-full h-full overflow-hidden flex flex-col"
