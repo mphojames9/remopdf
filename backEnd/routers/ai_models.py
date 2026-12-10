@@ -96,6 +96,9 @@ TASKS = {
     "target": Task("low", 4000, 22, 0.1),
     # ideas for the builder's steps: skills, the Details of a study field, achievement lines (routers/suggest.py)
     "ideas": Task("medium", 3500, 22, 0.55),
+    # reading an uploaded resume into the builder's fields (routers/resume_import_ai.py): it copies, it does not compose,
+    # but the answer is a whole resume as JSON, so it needs room
+    "import": Task("low", 7000, 30, 0.1),
 }
 
 # The lowest plan that may use each kind of call. The free plan has no AI suggestions at all, so every kind of call
@@ -109,6 +112,7 @@ MIN_TIER = {
     "posting": "premium",
     "target": "premium",
     "ideas": "premium",
+    "import": "premium",
 }
 
 # What one model request costs against the daily allowance. A letter reads the whole resume and the advert and is

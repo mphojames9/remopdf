@@ -5,7 +5,12 @@
 /*     are parsed locally (resumeTextParser.js). This finds the name, title,  */
 /*     location, links, summary, skills, jobs, education, projects and        */
 /*     certificates, which the API below cannot return.                       */
-/*  2. Only if that finds too little (a .doc file, a scanned PDF) is the file */
+/*  2. For Premium, the AI (Groq, routers/resume_import_ai.py) then reads the */
+/*     SAME text as a second opinion and the two readings are merged          */
+/*     (resumeReconcile.js). The server drops anything the AI says that is    */
+/*     not in the text, and if the AI is unavailable the browser's reading is */
+/*     used on its own, with a note saying so.                                */
+/*  3. Only if that finds too little (a .doc file, a scanned PDF) is the file */
 /*     sent to the APILayer Resume Parser through your own endpoint (Vite     */
 /*     proxy in dev, serverless function in production), which adds the API   */
 /*     key on the server so it never reaches the bundle.                      */
@@ -17,9 +22,11 @@
 /* -------------------------------------------------------------------------- */
 
 import { fileToBlocks } from './resumeFileText.js';
-import { parseResumeBlocks, countFilledAreas, parseDateRange, splitName, tidyCase, clean } from './resumeTextParser.js';
+import { parseResumeBlocks, countFilledAreas, blocksToText, parseDateRange, splitName, tidyCase, clean } from './resumeTextParser.js';
+import { reconcileParsed, isConfident } from './resumeReconcile.js';
+import { readResumeWithAI, aiSkippedNote } from './resumeImportAI.js';
 
-export { parseDateRange };
+export { parseDateRange, isConfident };
 
 // Same backend as API_URL in client.js. In dev the Vite proxy handles /api/resume-parser;
 // in production the request goes straight to the Render backend. VITE_RESUME_PARSER_URL,
@@ -175,14 +182,12 @@ const hasAnything = (p) =>
   hasValue(p.personal) || p.experiences.length > 0 || p.educations.length > 0 || p.skills.length > 0
   || Boolean(p.summary) || Boolean(p.projects?.length) || Boolean(p.certificates?.length);
 
-// A local result with this many filled areas (name/contact, links, summary, skills ...) is trusted as is.
-const CONFIDENT_AREAS = 3;
-
-// meta tells the UI which reader produced the result: "local" (read in the browser), "api"
-// (the APILayer backup) or "merged". handleImport ignores it.
-const withMeta = (parsed, source, localError) => ({
+// meta tells the UI which reader produced the result: "ai" (the browser's reading checked and completed by the AI),
+// "local" (read in the browser), "api" (the APILayer backup) or "merged" (local + APILayer). When the AI check did
+// not happen, ai is "skipped" with a sentence a person can read in aiNote. handleImport ignores meta.
+const withMeta = (parsed, source, localError, ai = { state: 'none', note: '' }) => ({
   ...parsed,
-  meta: { source, localError: localError ? String(localError.message || localError) : '' },
+  meta: { source, localError: localError ? String(localError.message || localError) : '', ai: ai.state, aiNote: ai.note },
 });
 
 /** Reads the file and resolves with parsed data ready for handleImport. */
@@ -191,31 +196,55 @@ export async function parseResumeFile(file, signal) {
   if (problem) throw new ResumeParseError(problem, 0);
 
   // 1. Read it here in the browser.
+  let blocks = null;
   let local = null;
   let localError = null;
   try {
-    local = parseResumeBlocks(await fileToBlocks(file));
+    blocks = await fileToBlocks(file);
+    local = parseResumeBlocks(blocks);
   } catch (err) {
     localError = err;
     console.error('[resume import] the browser reader failed, falling back to the API:', err);
   }
   throwIfAborted(signal);
-  if (local && countFilledAreas(local) >= CONFIDENT_AREAS) {
+
+  // 2. The AI reads the same text and the two readings are merged. Never fatal: without it, the browser's reading stands.
+  let ai = { state: 'none', note: '' };
+  if (local && blocks) {
+    const text = blocksToText(blocks);
+    if (text.length >= 80) {
+      try {
+        const reading = await readResumeWithAI({ text, signal });
+        const merged = reconcileParsed(local, reading);
+        if (hasAnything(merged)) {
+          console.info('[resume import] read in the browser and checked by the AI');
+          return withMeta(merged, 'ai', null, { state: 'used', note: '' });
+        }
+      } catch (err) {
+        if (isAbort(err)) throw err;
+        ai = { state: 'skipped', note: aiSkippedNote(err?.code) };
+        console.warn('[resume import] the AI check was skipped:', err?.code || err);
+      }
+    }
+  }
+  throwIfAborted(signal);
+
+  if (isConfident(local)) {
     console.info('[resume import] read in the browser,', countFilledAreas(local), 'areas found');
-    return withMeta(local, 'local');
+    return withMeta(local, 'local', null, ai);
   }
 
-  // 2. Too little found (or an unreadable file type): ask the API and fill the gaps.
+  // 3. Too little found (or an unreadable file type): ask the API and fill the gaps.
   try {
     const api = await parseWithApi(file, signal);
     const merged = local ? mergeResults(local, api) : api;
-    if (hasAnything(merged)) return withMeta(merged, local ? 'merged' : 'api', localError);
+    if (hasAnything(merged)) return withMeta(merged, local ? 'merged' : 'api', localError, ai);
   } catch (err) {
     if (isAbort(err)) throw err;
     // The API is only the backup. If the local reader found something, use it.
     if (!(local && countFilledAreas(local) > 0)) throw err;
   }
 
-  if (local && countFilledAreas(local) > 0) return withMeta(local, 'local');
+  if (local && countFilledAreas(local) > 0) return withMeta(local, 'local', null, ai);
   throw new ResumeParseError("We couldn't find any details in that resume.", 0);
 }

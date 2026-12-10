@@ -15,6 +15,7 @@ from routers.suggest import router as suggest_router
 from routers.resume_pdf import router as resume_pdf_router
 from routers import resume
 from routers import resume_parser
+from routers.resume_import_ai import router as resume_import_ai_router
 
 app = FastAPI(
     title="RemoPDF Backend",
@@ -93,6 +94,7 @@ app.include_router(resume_pdf_router)  # POST /api/resume/download (Chromium pri
 app.include_router(resume.router) 
 # POST /api/resume-parser (the other routers carry their own prefixes, this one gets /api here)
 app.include_router(resume_parser.router, prefix="/api")
+app.include_router(resume_import_ai_router)  # POST /api/resume-import/ai (Premium: Groq reads an uploaded resume's text)
 
 if __name__ == "__main__":
     import uvicorn

@@ -9,7 +9,7 @@
 /*  .doc  : not readable here, the caller falls back to the API.              */
 /* -------------------------------------------------------------------------- */
 
-import { textToBlocks, clean } from './resumeTextParser.js';
+import { textToBlocks, clean, collapseSpacedLetters } from './resumeTextParser.js';
 
 /* --------------------------------- DOCX ------------------------------------ */
 
@@ -162,11 +162,43 @@ export async function docxToBlocks(buffer) {
 
 const MAX_PDF_PAGES = 6;
 const GAP_RATIO = 0.65; // a gap wider than this many text-heights starts a new column ("a | b")
-const PAGE_FOOTER_RE = /^page\s+\d+(?:\s*(?:of|\/)\s*\d+)?$/i;
+// "Page 1 of 3", and running footers such as "Curriculum Vitae — Mpho Matli  Page 1 of 2".
+const PAGE_FOOTER_RE = /^page\s+\d+(?:\s*(?:of|\/)\s*\d+)?$|^.{0,80}?[\s—–|·-]page\s+\d+\s*(?:of|\/)\s*\d+$/i;
 const STRONG_MARKER = /^[•●▪■◦○·‣⁃\uE000-\uF8FF]$/; // a bullet for sure
 const DASH_MARKER = /^[-–—]$/; // a bullet only when it sits at the left margin
 
-const pieceText = (col) => col.pieces.map((p) => (p.sp ? ' ' : '') + p.str).join('').trim();
+const isGlyph = (str) => str.length === 1 && /[\p{L}\d&]/u.test(str);
+
+/**
+ * The text of one column. Letter-spaced words (\"S E N I O R\", or one glyph per text item) are glued
+ * back into words: inside such a run, a gap clearly wider than the usual letter gap is a word break.
+ * Everything else is joined exactly as before.
+ */
+const pieceText = (col) => {
+  const ps = col.pieces;
+  let out = '';
+  let i = 0;
+  const add = (str, sp) => {
+    out += (sp && out ? ' ' : '') + str;
+  };
+  while (i < ps.length) {
+    let j = i;
+    while (j < ps.length && isGlyph(ps[j].str)) j += 1;
+    if (j - i >= 3) {
+      const gaps = ps.slice(i + 1, j).map((p) => p.gap || 0).sort((a, b) => a - b);
+      const median = gaps[Math.floor(gaps.length / 2)] || 0;
+      const limit = Math.max(median * 1.8, (ps[i].h || 10) * 0.12);
+      let word = ps[i].str;
+      for (let k = i + 1; k < j; k += 1) word += ((ps[k].gap || 0) > limit ? ' ' : '') + ps[k].str;
+      add(word, ps[i].sp);
+      i = j;
+    } else {
+      add(collapseSpacedLetters(ps[i].str), ps[i].sp);
+      i += 1;
+    }
+  }
+  return out.trim();
+};
 
 /**
  * Turns the text items of ONE pdf.js page ({ str, transform, width, height, hasEOL }) into lines:
@@ -198,16 +230,16 @@ export function itemsToLines(items) {
     if (line && Math.abs(y - line.y) <= h * 0.5) {
       const gap = x - line.endX;
       if (gap > h * GAP_RATIO) {
-        line.cols.push({ pieces: [{ str: item.str, x, sp: false }] });
+        line.cols.push({ pieces: [{ str: item.str, x, sp: false, gap, h }] });
       } else {
         const col = line.cols[line.cols.length - 1];
         const sp = gap > h * 0.12 && !item.str.startsWith(' ') && !col.pieces[col.pieces.length - 1].str.endsWith(' ');
-        col.pieces.push({ str: item.str, x, sp });
+        col.pieces.push({ str: item.str, x, sp, gap, h });
       }
       line.endX = x + width - (item.str.endsWith(' ') ? h * 0.25 : 0);
     } else {
       flush();
-      line = { y, h, x, endX: x + width - (item.str.endsWith(' ') ? h * 0.25 : 0), cols: [{ pieces: [{ str: item.str, x, sp: false }] }] };
+      line = { y, h, x, endX: x + width - (item.str.endsWith(' ') ? h * 0.25 : 0), cols: [{ pieces: [{ str: item.str, x, sp: false, h }] }] };
     }
     if (item.hasEOL) flush();
   }
@@ -246,7 +278,7 @@ export function itemsToLines(items) {
     const cols = l.cols.map(pieceText).filter(Boolean);
     const text = cols.join(' ');
     if (!text || PAGE_FOOTER_RE.test(text)) continue;
-    out.push({ text, cols: cols.length > 1 ? cols : undefined, bullet, x: l.x, textX, h: l.h });
+    out.push({ text, cols: cols.length > 1 ? cols : undefined, bullet, x: l.x, textX, h: l.h, y: l.y });
   }
   return out;
 }

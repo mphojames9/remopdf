@@ -18,6 +18,24 @@ const MONTH_LOOKUP = {
 
 export const clean = (v) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '');
 
+/**
+ * Designed CVs often track their headings out ("P R O F I L E"), and pdf.js hands those over with a real
+ * space between every letter. Left alone, such a heading is 18 "words" long and never recognised.
+ * Words inside letter-spaced text are separated by two or more spaces (or are separate text items), so
+ * every run of single characters between those gaps is glued back into one word.
+ */
+export const collapseSpacedLetters = (str) => {
+  if (typeof str !== 'string' || !str.includes(' ')) return str;
+  return str
+    .split(/ {2,}/)
+    .map((chunk) => {
+      const tokens = chunk.trim().split(' ');
+      return tokens.length >= 3 && tokens.every((t) => /^[\p{L}\d&]$/u.test(t)) ? tokens.join('') : chunk.trim();
+    })
+    .filter(Boolean)
+    .join(' ');
+};
+
 // Names and titles often arrive in capitals ("JOHN DOE"). Mixed case is left alone.
 export const tidyCase = (text) => {
   const t = clean(text);
@@ -111,10 +129,20 @@ const SECTION_ALIASES = {
   languages: ['languages', 'language skills'],
   hobbies: ['hobbies', 'interests', 'hobbies and interests', 'interests and hobbies', 'personal interests'],
   references: ['references', 'referees'],
+  // Not a section of its own in the builder: its lines ("Languages: ...", "References: ...") are sorted afterwards.
+  other: ['additional information', 'additional details', 'other information', 'other details'],
 };
 
 const HEADING_LOOKUP = {};
-for (const [key, list] of Object.entries(SECTION_ALIASES)) for (const alias of list) HEADING_LOOKUP[alias] = key;
+// The same aliases with the spaces removed. A letter-spaced heading whose word gaps were lost
+// ("PROFESSIONALPROFILE") is still recognised through this.
+const HEADING_COMPACT = {};
+for (const [key, list] of Object.entries(SECTION_ALIASES)) {
+  for (const alias of list) {
+    HEADING_LOOKUP[alias] = key;
+    HEADING_COMPACT[alias.replace(/\s/g, '')] = key;
+  }
+}
 
 // Only used for ALL-CAPS lines, so "Skills Academy" in bold is not mistaken for a heading.
 const FUZZY_HEADINGS = [
@@ -126,6 +154,7 @@ const FUZZY_HEADINGS = [
   ['languages', /\blanguages?\b/],
   ['hobbies', /\b(hobbies|interests)\b/],
   ['references', /\b(references?|referees?)\b/],
+  ['other', /\b(additional|other)\s+(information|details)\b/],
   ['summary', /\b(summary|profile|objective)\b/],
 ];
 
@@ -140,6 +169,7 @@ const CERT_RE = /\b(?:certificate|certification|certified|diploma|course|award|l
 const GENDER_OPTIONS = ['Male', 'Female', 'Other'];
 const MARITAL_OPTIONS = ['Single', 'Married', 'Divorced', 'Widowed'];
 const LICENCE_CODES = ['A1', 'A', 'B', 'C1', 'C', 'EB', 'EC1', 'EC'];
+const LICENCE_RE = /^driver['’]?s?\s+licen[cs]e(?:\s*[:(-]?\s*(?:code|class)?\s*:?\s*([A-Za-z0-9]{1,3})\)?)?$/i;
 
 const URL_RE = /(?:https?:\/\/)?(?:www\.)?[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.[a-z]{2,24}(?:\/[^\s|•·,;]*)?/gi;
 const EMAIL_RE = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i;
@@ -196,6 +226,8 @@ const sectionOf = (block) => {
   if (!t || t.length > 50 || wordCount(t) > 6) return null;
   const exact = HEADING_LOOKUP[normHeading(t)];
   if (exact) return exact;
+  const compact = HEADING_COMPACT[normHeading(t).replace(/\s/g, '')];
+  if (compact) return compact;
   if (isUpper(t) && wordCount(t) <= 5 && !/[\d.|•@]/.test(t)) {
     const norm = normHeading(t);
     for (const [key, re] of FUZZY_HEADINGS) if (re.test(norm)) return key;
@@ -214,7 +246,7 @@ export function textToBlocks(input) {
   let blankBefore = false;
   for (const line of lines) {
     const obj = typeof line === 'string' ? { text: line } : line;
-    const raw = String(obj.text || '').replace(/\u00a0/g, ' ').replace(/\s+([,;])/g, '$1').trim();
+    const raw = collapseSpacedLetters(String(obj.text || '').replace(/\u00a0/g, ' ')).replace(/\s+([,;])/g, '$1').trim();
     if (!raw) {
       blankBefore = true;
       continue;
@@ -231,16 +263,26 @@ export function textToBlocks(input) {
     // Same indent as the text of the bullet above = the bullet wrapped onto another line.
     const indented = !bullet && prev && prev.bullet && prev.textX != null && obj.x != null
       && Math.abs(obj.x - prev.textX) <= (obj.h || 10) * 0.5;
-    const lowercaseWrap = !bullet && prev && !blankBefore && /^[a-z(]/.test(text) && !/[.!?:]$/.test(prev.text)
-      && (prev.bullet || wordCount(prev.text) >= 6);
+    // A line of columns (contact details, "Skill: items", title | dates) is never a wrapped sentence, and
+    // neither is a line sitting a full paragraph-gap below the previous one. The LinkedIn icon's "in"
+    // starts in lowercase, which is how a contact line used to be glued onto the line above it.
+    const structured = Boolean(prev && prev.cols) || (Array.isArray(obj.cols) && obj.cols.length > 1);
+    const farBelow = prev && prev.y != null && obj.y != null && Math.abs(prev.y - obj.y) > (obj.h || 10) * 1.75;
+    const lowercaseWrap = !bullet && prev && !blankBefore && !structured && !farBelow && /^[a-z(]/.test(text)
+      && !/[.!?:]$/.test(prev.text) && (prev.bullet || wordCount(prev.text) >= 6);
 
     if (indented || lowercaseWrap) {
       prev.text = clean(`${prev.text} ${text}`);
       if (prev.cols) prev.cols = null;
+      if (obj.y != null) prev.y = obj.y;
     } else {
       const block = { text, bullet };
       if (Array.isArray(obj.cols) && obj.cols.length > 1) block.cols = obj.cols.map((c) => clean(String(c).replace(/\s+([,;])/g, '$1'))).filter(Boolean);
       if (obj.textX != null) block.textX = obj.textX;
+      if (obj.y != null) {
+        block.y = obj.y;
+        block.h = obj.h;
+      }
       blocks.push(block);
     }
     blankBefore = false;
@@ -331,8 +373,10 @@ function parseHeader(blocks) {
     // The line under the name is usually the job title.
     for (let i = nameIdx + 1; i < Math.min(blocks.length, nameIdx + 3); i += 1) {
       const t = clean(blocks[i].text);
-      if (!t || blocks[i].bullet || /[\d@|•·]/.test(t) || wordCount(t) > 8 || EMAIL_RE.test(t)) continue;
-      if (JOB_RE.test(t) || (i === nameIdx + 1 && !/,/.test(t) && wordCount(t) <= 6 && !isUrlText(t))) {
+      if (!t || blocks[i].bullet || /[\d@|•]/.test(t) || wordCount(t) > 8 || EMAIL_RE.test(t)) continue;
+      // "Senior Manager · Factory Production": a middle dot is fine in a title, but only when it reads as one.
+      if (/·/.test(t) && !JOB_RE.test(t)) continue;
+      if (JOB_RE.test(t) || (i === nameIdx + 1 && !/,/.test(t) && !/·/.test(t) && wordCount(t) <= 6 && !isUrlText(t))) {
         personal.profession = tidyCase(t);
         profIdx = i;
       }
@@ -400,8 +444,15 @@ function parseHeader(blocks) {
 
       text = tidySeparators(text);
       if (!text) return;
+      // The text of an icon font (the LinkedIn "in", a lone "f") is not a place or a detail.
+      if (/^\p{L}$/u.test(text) || text === 'in') return;
+      if (/^age\s*:?\s*\d{1,2}$/i.test(text)) return;
 
       let m;
+      if (/^(?:male|female)$/i.test(text)) {
+        personal.gender = pickOption(text, GENDER_OPTIONS);
+        return;
+      }
       if ((m = text.match(/^(?:date of birth|d\.?o\.?b\.?|born|birth ?date|birthday)\s*:?\s*(.+)$/i))) {
         const iso = toIsoDate(m[1]);
         if (iso) personal.dateOfBirth = iso;
@@ -421,7 +472,7 @@ function parseHeader(blocks) {
         if (ms) personal.maritalStatus = ms;
         return;
       }
-      if ((m = text.match(/^driver['’]?s?\s+licen[cs]e(?:\s*(?:code|class)?\s*:?\s*([A-Za-z0-9]{1,3}))?$/i))) {
+      if ((m = text.match(LICENCE_RE))) {
         personal.hasLicence = true;
         const code = (m[1] || '').toUpperCase();
         if (LICENCE_CODES.includes(code)) personal.licenceCode = code;
@@ -482,6 +533,7 @@ function parseSkills(blocks, limit = 30) {
     const s = clean(skill).replace(/[.]+$/, '');
     const key = s.toLowerCase();
     if (!s || s.length > 45 || wordCount(s) > 6 || seen.has(key)) return;
+    if (/^\d/.test(s) && !/^\d+[a-z]*\s*(?:sigma|s\b|d\b)/i.test(s)) return; // "48 staff" is a fact about a job, not a skill ("5S", "6 Sigma" stay)
     seen.add(key);
     out.push(s);
   };
@@ -620,7 +672,9 @@ const isPlace = (p) =>
 // "Google, Germiston" -> { name: "Google", place: "Germiston" }
 const splitOrgPlace = (text) => {
   const m = clean(text).match(/^([^,]+),\s*(.+)$/);
-  if (m && wordCount(m[2]) <= 4 && !ORG_WORD_RE.test(m[2]) && !/[&]/.test(m[2]) && /\p{L}/u.test(m[2])) return { name: clean(m[1]), place: clean(m[2]) };
+  // "RemoPDF, independent SaaS product": a phrase that starts in lowercase describes the company, it is not a town.
+  const placeLike = m && (/^[\p{Lu}\d]/u.test(clean(m[2])) || /^(?:remote|hybrid|on-?site)\b/i.test(clean(m[2])));
+  if (m && placeLike && wordCount(m[2]) <= 4 && !ORG_WORD_RE.test(m[2]) && !/[&]/.test(m[2]) && /\p{L}/u.test(m[2])) return { name: clean(m[1]), place: clean(m[2]) };
   return { name: clean(text), place: '' };
 };
 
@@ -900,19 +954,62 @@ export function parseResumeBlocks(input) {
   const languages = parseLanguages(sections.languages || []);
   const hobbies = richLines(sections.hobbies || []);
 
-  const refText = (sections.references || []).map((b) => b.text).join(' ');
+  let languagesOut = languages;
+  let hobbiesOut = hobbies;
+  let refText = (sections.references || []).map((b) => b.text).join(' ');
+  // "Additional information": "Languages: English, Setswana", "References: Available on request", "Availability: ..."
+  for (const b of sections.other || []) {
+    const sep = sepText(b);
+    const labelled = sep.match(/^([A-Za-z][A-Za-z '’&/-]{1,30}?)\s*(?::|\|)\s*(.+)$/);
+    const label = labelled ? labelled[1].trim().toLowerCase() : '';
+    const value = labelled ? labelled[2].trim() : '';
+    if (/^languages?$/.test(label)) {
+      if (!languagesOut.length) languagesOut = parseLanguages([{ text: value }]);
+    } else if (/^(?:hobbies|interests|hobbies and interests)$/.test(label)) {
+      if (!hobbiesOut) hobbiesOut = value;
+    } else if (/^referees?$|^references?$/.test(label)) {
+      refText += ` ${value}`;
+    } else if (LICENCE_RE.test(clean(sep.replace(/\s*\|\s*/g, ' ')))) {
+      const lm = clean(sep.replace(/\s*\|\s*/g, ' ')).match(LICENCE_RE);
+      personal.hasLicence = true;
+      const code = (lm[1] || '').toUpperCase();
+      if (LICENCE_CODES.includes(code)) personal.licenceCode = code;
+    }
+  }
   const references = /available\s+(?:upon|on)\s+request/i.test(refText) ? { availableUponRequest: true } : null;
 
   const out = { personal, experiences, educations, skills, summary };
   if (projects.length) out.projects = projects;
   if (certificates.length) out.certificates = certificates;
-  if (languages.length) out.languages = languages;
-  if (hobbies) out.hobbies = hobbies;
+  if (languagesOut.length) out.languages = languagesOut;
+  if (hobbiesOut) out.hobbies = hobbiesOut;
   if (references) out.references = references;
   return out;
 }
 
 /** How many separate areas of the resume were filled; used to decide whether to trust the result. */
+/**
+ * The resume as plain text for the AI reader: one line per block, " | " where the file had a wide gap between
+ * columns, "- " in front of a bullet, and a blank line before every section heading. The same lines the local
+ * reader worked from, so both readers see the same resume (letter-spaced words are already glued back together).
+ */
+export function blocksToText(input, maxChars = 24000) {
+  const blocks = Array.isArray(input) ? input : [];
+  const lines = [];
+  for (const b of blocks) {
+    // A line whose "columns" are all single words ("SENIOR | MANAGER | FACTORY") is letter-spaced text with wide word
+    // gaps, not a table: read it as a sentence.
+    // A section heading is always plain text ("PROFESSIONAL PROFILE"), even when its tracked-out words sit in two columns.
+    const heading = Boolean(sectionOf(b));
+    const spacedOut = Array.isArray(b.cols) && b.cols.length > 2 && b.cols.every((c) => !/\s/.test(clean(c)));
+    const text = heading || spacedOut ? clean(b.cols ? b.cols.join(' ') : b.text) : sepText(b);
+    if (!text) continue;
+    if (heading && lines.length) lines.push('');
+    lines.push(b.bullet ? `- ${text}` : text);
+  }
+  return lines.join('\n').slice(0, maxChars);
+}
+
 export function countFilledAreas(parsed) {
   if (!parsed) return 0;
   const p = parsed.personal || {};

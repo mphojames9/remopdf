@@ -222,7 +222,7 @@ const ImportDialog = ({ state, onCancel, onClose, onRetry, primaryRef }) => {
   const nothingFound = found.stats.length === 0 && found.flags.length === 0;
 
   const title = loading ? 'Importing your resume' : success ? 'Resume imported' : "We couldn't import that file";
-  const text = loading ? 'Reading your details. This only takes a moment.' : message;
+  const text = loading ? 'Reading your details and checking them with AI. This can take a few seconds.' : message;
 
   return createPortal(
     <div
@@ -423,12 +423,15 @@ const ResumeUpload = ({ onImport }) => {
       const source = parsed?.meta?.source;
       const basic = source === 'api' || source === 'merged';
       const why = basic && import.meta.env?.DEV && parsed.meta.localError ? ` (${parsed.meta.localError})` : '';
+      const aiNote = parsed?.meta?.ai === 'skipped' ? parsed.meta.aiNote : '';
+      let message = 'Your details were added to the form. Please check them over.';
+      if (source === 'ai') message = 'Your details were read and checked with AI, then added to the form. Please check them over.';
+      else if (basic) message = `Imported with the basic reader, so some sections may be missing. Please check them over.${why}`;
+      else if (aiNote) message = `Your details were added to the form. ${aiNote} Please check them over.`;
       setModal({
         phase: 'success',
         fileName: file.name,
-        message: basic
-          ? `Imported with the basic reader, so some sections may be missing. Please check them over.${why}`
-          : 'Your details were added to the form. Please check them over.',
+        message,
         found: summarise(parsed),
       });
     } catch (err) {
