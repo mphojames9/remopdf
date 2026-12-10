@@ -1428,6 +1428,7 @@ function EditTextIcon() { return (<svg {...ICON}><path d="M4 20h4L18.5 9.5a2.1 2
 function HighlightIcon() { return (<svg {...ICON}><path d="M12 3l4 4-9 9H3v-4l9-9z" /><path d="M3 21h7" strokeWidth={3} /></svg>); }
 function UndoIcon() { return (<svg {...ICON}><path d="M9 7L4 12l5 5" /><path d="M4 12h11a5 5 0 010 10h-1" /></svg>); }
 function RedoIcon() { return (<svg {...ICON}><path d="M15 7l5 5-5 5" /><path d="M20 12H9a5 5 0 000 10h1" /></svg>); }
+function CheckIcon() { return (<svg {...ICON}><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>); }
 function DownloadIcon() { return (<svg {...ICON}><path d="M12 3v12" /><path d="M7 10l5 5 5-5" /><path d="M5 21h14" /></svg>); }
 function MergeIcon() { return (<svg {...ICON}><path d="M8 6l4-4 4 4" /><path d="M12 2v10.3a4 4 0 01-1.17 2.87L4 22" /><path d="M20 22l-5-5" /></svg>); }
 function SplitIcon() { return (<svg {...ICON}><path d="M16 3h5v5" /><path d="M8 3H3v5" /><path d="M12 22v-8.3a4 4 0 00-1.17-2.87L3 3" /><path d="M15 9l6-6" /></svg>); }
@@ -2265,6 +2266,7 @@ export default function PdfFillerApp() {
   const [selectedPages, setSelectedPages] = useState([]); // page numbers of the opened file
   const [showAddPages, setShowAddPages] = useState(false); // the "Add blank pages" dialog
   const [deleteToast, setDeleteToast] = useState(null); // { count, before } — `before` is the doc it can undo back to
+  const [downloadToast, setDownloadToast] = useState(null); // { id, title, detail } — the "downloaded" confirmation
 
   // Reordering pages: drag a thumbnail in the pages list (see startPageReorder).
   // `pageSort` is the drag in progress, for drawing it: which page is held, where
@@ -3254,6 +3256,16 @@ export default function PdfFillerApp() {
     return () => clearTimeout(timer);
   }, [deleteToast]);
 
+  // The "PDF downloaded" toast goes away by itself too. A fresh id restarts the
+  // timer, so downloading twice in a row shows the second toast for its full time.
+  useEffect(() => {
+    if (!downloadToast) return undefined;
+    const timer = setTimeout(() => setDownloadToast(null), 5000);
+    return () => clearTimeout(timer);
+  }, [downloadToast]);
+
+  const showDownloadToast = (title, detail) => setDownloadToast({ id: Date.now(), title, detail });
+
   // Only offer Undo while that deletion is still the newest step on the undo stack
   // (doing anything else first would make the button undo something else).
   const undoStack = undoStackRef.current;
@@ -3900,9 +3912,13 @@ export default function PdfFillerApp() {
     }
     setIsExporting(true);
     setError("");
+    setDownloadToast(null);
     try {
       const outBytes = await buildEditedPdfBytes();
       const baseName = fileName || "document";
+      // Filled in only when the file(s) really were saved, so a failure shows its
+      // error and never a "downloaded" toast.
+      let saved = null; // { title, detail }
       if (asPages) {
         const pageBytes = await splitPdfIntoPages(outBytes);
         const digits = String(pageBytes.length).length; // page-01 … so the files sort in order
@@ -3921,6 +3937,10 @@ export default function PdfFillerApp() {
               await addPasswordToPdf(toProtect, protect.password);
               done++;
             }
+            saved = {
+              title: `${pageFiles.length} protected PDFs downloaded`,
+              detail: "Each page is saved as its own file, locked with your password.",
+            };
           } catch (err) {
             console.error(err);
             setError(
@@ -3928,7 +3948,9 @@ export default function PdfFillerApp() {
             );
           }
         } else {
-          triggerBlobDownload(buildZip(pageFiles), `${baseName}-pages.zip`);
+          const zipName = `${baseName}-pages.zip`;
+          triggerBlobDownload(buildZip(pageFiles), zipName);
+          saved = { title: "Pages downloaded", detail: `${pageFiles.length} PDFs saved in ${zipName}` };
         }
       } else if (protect.enabled) {
         // Never fall back to the unprotected copy if this fails: the person asked
@@ -3937,6 +3959,7 @@ export default function PdfFillerApp() {
         const toProtect = new File([outBytes], `${baseName}.pdf`, { type: "application/pdf" });
         try {
           await addPasswordToPdf(toProtect, protect.password);
+          saved = { title: "Protected PDF downloaded", detail: `${baseName}_protected.pdf` };
         } catch (err) {
           console.error(err);
           setError("Couldn't add the password. Check your connection and try again.");
@@ -3950,7 +3973,9 @@ export default function PdfFillerApp() {
         document.body.appendChild(a);
         a.click();
         a.remove();
+        saved = { title: "PDF downloaded", detail: outFileName };
       }
+      if (saved) showDownloadToast(saved.title, saved.detail);
     } catch (err) {
       console.error(err);
       setError("Something went wrong while generating the PDF.");
@@ -6279,6 +6304,40 @@ export default function PdfFillerApp() {
               </button>
             </div>
             {renderInspectorContent()}
+          </div>
+        </div>
+      )}
+
+      {/* Toast after Download finishes: sits at the bottom, above the delete snackbar if that is showing too */}
+      {downloadToast && (
+        <div
+          className="fixed inset-x-0 z-50 flex justify-center px-3 pointer-events-none"
+          style={{ bottom: `calc(${toastUndoable ? "9rem" : "4.5rem"} + env(safe-area-inset-bottom, 0px))` }}
+        >
+          <style>{`@keyframes rp-toast-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}@media (prefers-reduced-motion:no-preference){.rp-toast-in{animation:rp-toast-in .22s ease-out}}`}</style>
+          <div
+            key={downloadToast.id}
+            role="status"
+            aria-live="polite"
+            className="rp-toast-in pointer-events-auto flex items-center gap-3 max-w-full bg-slate-900 text-white rounded-xl shadow-lg pl-3 pr-1.5 py-2"
+          >
+            <span className="flex items-center justify-center w-7 h-7 shrink-0 rounded-full bg-emerald-500 text-white [&>svg]:w-4 [&>svg]:h-4">
+              <CheckIcon />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold leading-tight">{downloadToast.title}</p>
+              {downloadToast.detail && (
+                <p className="text-xs text-white/70 leading-tight mt-0.5 truncate">{downloadToast.detail}</p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setDownloadToast(null)}
+              aria-label="Dismiss"
+              className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-white/60 hover:text-white active:bg-white/10 touch-manipulation"
+            >
+              <CloseIcon />
+            </button>
           </div>
         </div>
       )}

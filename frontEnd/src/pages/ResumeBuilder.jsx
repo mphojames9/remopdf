@@ -876,18 +876,24 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
       )}
       {tplSections.map((group) => (
         <section key={group.id} aria-label={group.title} className="mb-9 last:mb-0">
-          <div className={`sticky top-0 z-20 mb-3 flex items-center gap-3 bg-[#091122]/85 py-2.5 backdrop-blur-md ${full ? '' : '-mx-6 px-6'}`}>
-            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ring-1 ${group.id === 'ats-safe' ? 'bg-gradient-to-br from-[#f6a96b]/30 to-[#e8785c]/10 text-[#f7bf94] ring-[#f6a96b]/40' : 'bg-white/[0.06] text-slate-300 ring-white/10'}`}>
-              <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                {GROUP_ICONS[group.icon] || GROUP_ICONS.grid}
-              </svg>
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <h4 className="truncate text-[13px] font-semibold tracking-tight text-white">{group.title}</h4>
-                <span className="rounded-full bg-white/10 px-1.5 py-px text-[10px] font-medium tabular-nums text-slate-300">{group.templates.length}</span>
+          {/* Group header: stays at the top while its templates scroll. Solid behind, so cards never show through. */}
+          <div className={`sticky top-0 z-20 mb-3 bg-[#091122] py-2 ${full ? '' : '-mx-6 px-6'}`}>
+            <div className="relative flex items-center gap-3.5 overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-r from-white/[0.09] to-white/[0.02] px-3.5 py-3 shadow-[0_10px_30px_-14px_rgba(0,0,0,0.9)]">
+              {group.id === 'ats-safe' && (
+                <span className="pointer-events-none absolute -left-8 -top-10 h-28 w-28 rounded-full bg-[#f6a96b]/20 blur-2xl" aria-hidden="true" />
+              )}
+              <span className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${group.id === 'ats-safe' ? 'bg-gradient-to-br from-[#f6a96b] to-[#e8785c] text-white shadow-[0_8px_20px_-8px_#e8785c]' : 'bg-white/10 text-slate-200'}`}>
+                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  {GROUP_ICONS[group.icon] || GROUP_ICONS.grid}
+                </svg>
+              </span>
+              <div className="relative min-w-0 flex-1">
+                <h4 className="truncate text-[15px] font-bold tracking-tight text-white">{group.title}</h4>
+                {group.note && <p className={`mt-0.5 text-xs leading-snug text-slate-300/80 ${full ? '' : 'truncate'}`}>{group.note}</p>}
               </div>
-              {group.note && <p className={`mt-0.5 text-[11px] leading-snug text-slate-400 ${full ? '' : 'truncate'}`}>{group.note}</p>}
+              <span className="relative shrink-0 rounded-full border border-white/10 bg-white/10 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-slate-200">
+                {group.templates.length}{full ? ` template${group.templates.length === 1 ? '' : 's'}` : ''}
+              </span>
             </div>
           </div>
           <div className={full ? 'grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6' : 'grid grid-cols-2 gap-4'}>
