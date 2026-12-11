@@ -274,7 +274,7 @@ export function layoutLetter(model, fonts, { accent, pastel = false, watermark =
 
   const accentRgb = hexToRgb(accent);
   const contentW = PAGE_W - MX * 2;
-  const refined = ['modern', 'executive', 'monogram', 'elegant', 'edge', 'split', 'ribbon', 'minimal'].includes(design);
+  const refined = ['classic', 'modern', 'executive', 'monogram', 'elegant', 'edge', 'split', 'ribbon', 'minimal'].includes(design);
   const bottomLimit = PAGE_H - MARGIN_BOTTOM;
 
   const pages = [];
@@ -287,6 +287,8 @@ export function layoutLetter(model, fonts, { accent, pastel = false, watermark =
     y = MARGIN_TOP;
     // Modern: a strip of the letter's colour down the left edge of every page.
     if (design === 'modern') page.items.push({ type: 'rect', x: 0, top: 0, width: 12, height: PAGE_H, color: accentRgb });
+    // Classic: a hairline at the foot, to match the letterhead.
+    if (design === 'classic') page.items.push({ type: 'rect', x: MX, top: PAGE_H - 46, width: contentW, height: 0.6, color: mix(WHITE, accentRgb, 0.35) });
     // Monogram: a short accent rule at the foot. Elegant: a fine frame around every page.
     if (design === 'monogram') page.items.push({ type: 'rect', x: MX, top: PAGE_H - 46, width: 36, height: 2.5, color: accentRgb });
     if (design === 'elegant') {
@@ -344,22 +346,30 @@ export function layoutLetter(model, fonts, { accent, pastel = false, watermark =
   const hasHeader = hasName || hasProfession || hasContacts;
 
   if (design === 'classic') {
-    /* Name, profession, contact details, a thin line in the resume's colour. The applicant's address is not part of
-       the contact line here: it is set on the right of the page, above the employer's block (see "Date and recipient"). */
-    const headContacts = model.contactsOnly;
-    const headHasContacts = headContacts.length > 0;
-    const headShown = hasName || hasProfession || headHasContacts;
-    if (hasName) wrapText(model.name, fonts.bold, 22, contentW).forEach((t) => line(t, { size: 22, leading: 27, bold: true }));
+    /* Classic letterhead: a serif name and title, a double rule, then the contact details closed by a hairline. The
+       applicant's address is set on the right of the page, above the employer's block (see "Date and recipient"). */
+    const headContacts = wrapContacts(model.contactsOnly, fonts.regular, 9, contentW);
+    const deep = mix(accentRgb, [0, 0, 0], 0.55);
     const professionColor = pastel ? mix(accentRgb, [0, 0, 0], 0.3) : accentRgb; // a picked light colour is deepened for reading
-    if (hasProfession) wrapText(model.profession, fonts.regular, 11.5, contentW).forEach((t) => line(t, { size: 11.5, leading: 17, color: professionColor }));
-    if (headHasContacts) {
-      y += hasName || hasProfession ? 3 : 0;
-      wrapContacts(headContacts, fonts.regular, 9.5, contentW).forEach((t) => line(t, { size: 9.5, leading: 14, color: MUTED }));
-    }
-    if (headShown) {
-      y += 9;
-      page.items.push({ type: 'rect', x: MX, top: y, width: contentW, height: 1.4, color: accentRgb });
-      y += 1.4 + 28;
+    const rule = (height, color) => {
+      page.items.push({ type: 'rect', x: MX, top: y, width: contentW, height, color });
+      y += height;
+    };
+    if (hasName || hasProfession || headContacts.length > 0) {
+      y = 52;
+      if (hasName) wrapText(model.name, fonts.serif, 32, contentW).forEach((t) => line(t, { size: 32, leading: 37, serif: true, color: deep }));
+      if (hasProfession) wrapText(model.profession, fonts.regular, 11.5, contentW).forEach((t) => line(t, { size: 11.5, leading: 18, color: professionColor }));
+      y += 12;
+      rule(2.2, deep);
+      y += 2.5;
+      rule(0.6, deep);
+      if (headContacts.length > 0) {
+        y += 7;
+        headContacts.forEach((t) => line(t, { size: 9, leading: 14, color: MUTED }));
+        y += 7;
+        rule(0.6, mix(WHITE, accentRgb, 0.35));
+      }
+      y += 28;
     }
   } else if (['edge', 'split', 'ribbon', 'minimal'].includes(design)) {
     /* Four more headers. Only Edge shows the contact details; the address and date follow below as in Classic. */
@@ -661,7 +671,7 @@ export function layoutLetter(model, fonts, { accent, pastel = false, watermark =
 
   /* Closing and signature stay together. The banner design signs in the serif of its heading. */
   if (model.closing || model.signName) {
-    const serifSign = airy || design === 'executive' || design === 'elegant' || design === 'ribbon';
+    const serifSign = airy || design === 'classic' || design === 'executive' || design === 'elegant' || design === 'ribbon';
     const signSize = serifSign ? 16 : BODY;
     const signLead = serifSign ? 22 : LEADING;
     // The gap under the closing: 30 points, or just the room the signature needs (never less than 24, so a small
