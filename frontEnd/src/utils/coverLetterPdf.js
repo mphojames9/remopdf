@@ -362,7 +362,7 @@ export function layoutLetter(model, fonts, { accent, pastel = false, watermark =
       y += 1.4 + 28;
     }
   } else if (['edge', 'split', 'ribbon', 'minimal'].includes(design)) {
-    /* Four more headers. All show the contact details; the address and date follow below as in Classic. */
+    /* Four more headers. Only Edge shows the contact details; the address and date follow below as in Classic. */
     const deep = mix(accentRgb, [0, 0, 0], 0.55);
     const wrap = (t, font, size, width) => (t ? wrapText(t, font, size, width) : []);
     const put = (rows, opts) => rows.forEach((t) => line(t, opts));
@@ -380,52 +380,36 @@ export function layoutLetter(model, fonts, { accent, pastel = false, watermark =
       rect(MX, y + 18, contentW, 0.8, mix(WHITE, accentRgb, 0.4));
       y += 46;
     } else if (hasHeader && design === 'split') {
-      // Two panels edge to edge: the name on deep colour, the contact details on a pale tint.
-      const cut = PAGE_W * 0.6;
-      const name = wrap(model.name, fonts.bold, 26, cut - MX - 20);
+      // Two panels edge to edge: the name on deep colour, beside a slim pale panel. No contact details.
+      const cut = PAGE_W * 0.82;
+      const name = wrap(model.name, fonts.bold, 28, cut - MX - 20);
       const role = wrap(model.profession, fonts.regular, 11, cut - MX - 20);
-      const contacts = model.contactsOnly.flatMap((c) => wrapText(c, fonts.regular, 8.5, PAGE_W - cut - 44));
-      const leftH = name.length * 31 + 6 + role.length * 16;
-      const rightH = contacts.length * 15;
-      const h = Math.max(150, leftH + 60, rightH + 60);
+      const leftH = name.length * 33 + 6 + role.length * 16;
+      const h = Math.max(140, leftH + 60);
       rect(0, 0, cut, h, deep);
       rect(cut, 0, PAGE_W - cut, h, mix(WHITE, accentRgb, 0.12));
       rect(0, h, PAGE_W, 3, accentRgb);
       y = (h - leftH) / 2;
-      put(name, { size: 26, leading: 31, bold: true, color: WHITE });
+      put(name, { size: 28, leading: 33, bold: true, color: WHITE });
       y += 6;
       put(role, { size: 11, leading: 16, color: mix(accentRgb, WHITE, 0.7) });
-      y = (h - rightH) / 2;
-      put(contacts, { size: 8.5, leading: 15, color: deep, x: cut + 22 });
       y = h + 33;
     } else if (hasHeader && design === 'ribbon') {
-      // Contact details in a strip across the head of the page, then a large serif name with an accent under it.
-      const contacts = wrapContacts(model.contactsOnly, fonts.regular, 8.5, contentW);
-      const strip = contacts.length > 0 ? contacts.length * 13 + 18 : 10;
-      rect(0, 0, PAGE_W, strip, deep);
-      y = 9;
-      put(contacts, { size: 8.5, leading: 13, color: WHITE });
-      y = strip + 28;
+      // A slim strip across the head of the page, then a large serif name with an accent under it. No contact details.
+      rect(0, 0, PAGE_W, 12, deep);
+      y = 48;
       put(wrap(model.name, fonts.serif, 36, contentW), { size: 36, leading: 41, serif: true, color: deep });
       put(wrap(model.profession, fonts.regular, 11.5, contentW), { size: 11.5, leading: 18, color: MUTED });
       rect(MX, y + 10, 64, 4, accentRgb);
       y += 42;
     } else if (hasHeader) {
-      // Minimal: a small square of colour, a light name, and the contact details between two hairlines.
-      const hair = mix(WHITE, accentRgb, 0.35);
-      const contacts = wrapContacts(model.contactsOnly, fonts.regular, 9, contentW);
+      // Minimal: a small square of colour, a light name and a hairline. No contact details.
       rect(MX, 44, 18, 18, accentRgb);
       y = 76;
       put(wrap(model.name, fonts.regular, 30, contentW), { size: 30, leading: 35 });
       put(wrap(model.profession, fonts.regular, 11, contentW), { size: 11, leading: 17, color: mix(accentRgb, [0, 0, 0], 0.35) });
-      if (contacts.length > 0) {
-        y += 12;
-        rect(MX, y, contentW, 0.7, hair);
-        y += 7;
-        put(contacts, { size: 9, leading: 14, color: MUTED });
-        y += 7;
-        rect(MX, y, contentW, 0.7, hair);
-      }
+      y += 14;
+      rect(MX, y, contentW, 0.7, mix(WHITE, accentRgb, 0.35));
       y += 28;
     }
   } else if (design === 'monogram') {
