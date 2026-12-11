@@ -50,6 +50,8 @@ const STYLES = {
   classic: { marginX: MARGIN_X, size: BODY_SIZE, leading: BODY_LEADING, paraGap: PARA_GAP, ink: INK },
   modern: { marginX: MARGIN_X, size: BODY_SIZE, leading: BODY_LEADING, paraGap: PARA_GAP, ink: INK },
   executive: { marginX: MARGIN_X, size: BODY_SIZE, leading: BODY_LEADING, paraGap: PARA_GAP, ink: INK },
+  monogram: { marginX: MARGIN_X, size: BODY_SIZE, leading: BODY_LEADING, paraGap: PARA_GAP, ink: INK },
+  elegant: { marginX: MARGIN_X, size: BODY_SIZE, leading: BODY_LEADING, paraGap: PARA_GAP, ink: INK },
   banner: { marginX: 54, size: BODY_SIZE, leading: 16.5, paraGap: 11, ink: [46, 44, 40] },
 };
 
@@ -268,7 +270,7 @@ export function layoutLetter(model, fonts, { accent, pastel = false, watermark =
 
   const accentRgb = hexToRgb(accent);
   const contentW = PAGE_W - MX * 2;
-  const refined = design === 'modern' || design === 'executive';
+  const refined = ['modern', 'executive', 'monogram', 'elegant'].includes(design);
   const bottomLimit = PAGE_H - MARGIN_BOTTOM;
 
   const pages = [];
@@ -343,6 +345,51 @@ export function layoutLetter(model, fonts, { accent, pastel = false, watermark =
       y += 9;
       page.items.push({ type: 'rect', x: MX, top: y, width: contentW, height: 1.4, color: accentRgb });
       y += 1.4 + 28;
+    }
+  } else if (design === 'monogram') {
+    /* Monogram: initials in a deep tile, name and title beside it, a fine rule below. No contact details. */
+    if (hasName || hasProfession) {
+      const TILE = 66;
+      const top = 54;
+      const words = model.name.split(' ').filter(Boolean);
+      const initials = (words.length > 1 ? words[0][0] + words[words.length - 1][0] : (words[0] || '').slice(0, 1)).toUpperCase();
+      const textX = initials ? MX + TILE + 18 : MX;
+      const textW = MX + contentW - textX;
+      const nameLines = hasName ? wrapText(model.name, fonts.bold, 26, textW) : [];
+      const roleLines = hasProfession ? wrapText(model.profession, fonts.regular, 11, textW) : [];
+      const textH = nameLines.length * 31 + (roleLines.length > 0 ? 4 + roleLines.length * 15 : 0);
+      const blockH = Math.max(TILE, textH);
+      if (initials) {
+        page.items.push({ type: 'rect', x: MX, top, width: TILE, height: TILE, color: mix(accentRgb, [0, 0, 0], 0.55) });
+        page.items.push({ type: 'rect', x: MX, top: top + TILE - 5, width: TILE, height: 5, color: accentRgb });
+        y = top + (TILE - 5 - 32) / 2;
+        line(initials, { size: 28, leading: 32, serif: true, color: WHITE, x: MX + (TILE - fonts.serif.widthOfTextAtSize(initials, 28)) / 2 });
+      }
+      y = top + (blockH - textH) / 2;
+      nameLines.forEach((t) => line(t, { size: 26, leading: 31, bold: true, x: textX }));
+      if (roleLines.length > 0) {
+        y += 4;
+        roleLines.forEach((t) => line(t, { size: 11, leading: 15, color: mix(accentRgb, [0, 0, 0], 0.4), x: textX }));
+      }
+      const ruleTop = top + blockH + 22;
+      page.items.push({ type: 'rect', x: MX, top: ruleTop, width: contentW, height: 0.8, color: mix(WHITE, accentRgb, 0.45) });
+      y = ruleTop + 28;
+    }
+  } else if (design === 'elegant') {
+    /* Elegant: a centred serif name between a colour bar at the head of the page and a fine double rule. No contact details. */
+    if (hasName || hasProfession) {
+      const centred = (t, font, opts) => line(t, { ...opts, x: (PAGE_W - font.widthOfTextAtSize(t, opts.size)) / 2 });
+      page.items.push({ type: 'rect', x: 0, top: 0, width: PAGE_W, height: 10, color: mix(accentRgb, [0, 0, 0], 0.55) });
+      y = 52;
+      if (hasName) wrapText(model.name, fonts.serif, 36, contentW).forEach((t) => centred(t, fonts.serif, { size: 36, leading: 41, serif: true, color: mix(accentRgb, [0, 0, 0], 0.6) }));
+      if (hasProfession) {
+        y += 6;
+        wrapText(model.profession, fonts.regular, 11, contentW).forEach((t) => centred(t, fonts.regular, { size: 11, leading: 16, color: MUTED }));
+      }
+      y += 18;
+      page.items.push({ type: 'rect', x: MX, top: y, width: contentW, height: 1.2, color: accentRgb });
+      page.items.push({ type: 'rect', x: MX, top: y + 3.5, width: contentW, height: 0.5, color: accentRgb });
+      y += 32;
     }
   } else if (design === 'executive') {
     /* Executive: a deep band with the name in a serif, a short rule and the title, then a pale strip of contact details. */
@@ -535,7 +582,7 @@ export function layoutLetter(model, fonts, { accent, pastel = false, watermark =
 
   /* Closing and signature stay together. The banner design signs in the serif of its heading. */
   if (model.closing || model.signName) {
-    const serifSign = airy || design === 'executive';
+    const serifSign = airy || design === 'executive' || design === 'elegant';
     const signSize = serifSign ? 16 : BODY;
     const signLead = serifSign ? 22 : LEADING;
     // The gap under the closing: 30 points, or just the room the signature needs (never less than 24, so a small
