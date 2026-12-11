@@ -41,12 +41,15 @@ export const COVER_LETTER_WATERMARK = 'Created with RemoPDF \u00b7 remopdf.site'
 const INK = [15, 23, 42];
 const MUTED = [71, 85, 105];
 const FAINT = [148, 163, 184];
+const WHITE = [255, 255, 255];
 const DEFAULT_ACCENT = [30, 58, 138];
 
 // The designs. `marginX` is the left and right margin of the whole letter; `ink` is the colour of the letter's text.
 export const DEFAULT_TEMPLATE = 'banner';
 const STYLES = {
   classic: { marginX: MARGIN_X, size: BODY_SIZE, leading: BODY_LEADING, paraGap: PARA_GAP, ink: INK },
+  modern: { marginX: MARGIN_X, size: BODY_SIZE, leading: BODY_LEADING, paraGap: PARA_GAP, ink: INK },
+  executive: { marginX: MARGIN_X, size: BODY_SIZE, leading: BODY_LEADING, paraGap: PARA_GAP, ink: INK },
   banner: { marginX: 54, size: BODY_SIZE, leading: 16.5, paraGap: 11, ink: [46, 44, 40] },
 };
 
@@ -265,6 +268,7 @@ export function layoutLetter(model, fonts, { accent, pastel = false, watermark =
 
   const accentRgb = hexToRgb(accent);
   const contentW = PAGE_W - MX * 2;
+  const refined = design === 'modern' || design === 'executive';
   const bottomLimit = PAGE_H - MARGIN_BOTTOM;
 
   const pages = [];
@@ -275,6 +279,10 @@ export function layoutLetter(model, fonts, { accent, pastel = false, watermark =
     page = { items: [] };
     pages.push(page);
     y = MARGIN_TOP;
+    // Modern: a strip of the letter's colour down the left edge of every page.
+    if (design === 'modern') page.items.push({ type: 'rect', x: 0, top: 0, width: 12, height: PAGE_H, color: accentRgb });
+    // Executive: a deep bar along the foot of every page.
+    if (design === 'executive') page.items.push({ type: 'rect', x: 0, top: PAGE_H - 8, width: PAGE_W, height: 8, color: mix(accentRgb, [0, 0, 0], 0.62) });
   };
   // Starts a new page when `height` more points would run into the bottom margin.
   const need = (height) => {
@@ -335,6 +343,60 @@ export function layoutLetter(model, fonts, { accent, pastel = false, watermark =
       y += 9;
       page.items.push({ type: 'rect', x: MX, top: y, width: contentW, height: 1.4, color: accentRgb });
       y += 1.4 + 28;
+    }
+  } else if (design === 'executive') {
+    /* Executive: a deep band with the name in a serif, a short rule and the title, then a pale strip of contact details. */
+    if (hasHeader) {
+      const nameLines = hasName ? wrapText(model.name, fonts.serif, 34, contentW) : [];
+      const roleLines = hasProfession ? wrapText(model.profession, fonts.regular, 11, contentW) : [];
+      const contactLines = wrapContacts(model.contactsOnly, fonts.regular, 9, contentW);
+      const bandH = 60 + nameLines.length * 39 + (roleLines.length > 0 ? 20 + roleLines.length * 16 : 0);
+      const stripH = contactLines.length > 0 ? contactLines.length * 14 + 18 : 0;
+      const centred = (t, font, opts) => line(t, { ...opts, x: (PAGE_W - font.widthOfTextAtSize(t, opts.size)) / 2 });
+      page.items.push({ type: 'rect', x: 0, top: 0, width: PAGE_W, height: bandH, color: mix(accentRgb, [0, 0, 0], 0.62) });
+      y = 30;
+      nameLines.forEach((t) => centred(t, fonts.serif, { size: 34, leading: 39, serif: true, color: WHITE }));
+      if (roleLines.length > 0) {
+        page.items.push({ type: 'rect', x: PAGE_W / 2 - 20, top: y + 8, width: 40, height: 2, color: mix(accentRgb, WHITE, 0.35) });
+        y += 20;
+        roleLines.forEach((t) => centred(t, fonts.regular, { size: 11, leading: 16, color: mix(accentRgb, WHITE, 0.72) }));
+      }
+      if (stripH > 0) {
+        page.items.push({ type: 'rect', x: 0, top: bandH, width: PAGE_W, height: stripH, color: mix(WHITE, accentRgb, 0.09) });
+        y = bandH + 9;
+        contactLines.forEach((t) => centred(t, fonts.regular, { size: 9, leading: 14, color: mix(accentRgb, [0, 0, 0], 0.6) }));
+      }
+      page.items.push({ type: 'rect', x: 0, top: bandH + stripH, width: PAGE_W, height: 1.5, color: accentRgb });
+      y = bandH + stripH + 30;
+    }
+  } else if (design === 'modern') {
+    /* Modern: a softly tinted header with a large name and marked contact details, closed by a fine rule. */
+    if (hasHeader) {
+      const RIGHT_W = 185;
+      const rightEdge = MX + contentW;
+      const leftW = model.contactsOnly.length > 0 ? contentW - RIGHT_W - 28 : contentW;
+      const nameLines = hasName ? wrapText(model.name, fonts.bold, 30, leftW) : [];
+      const roleLines = hasProfession ? wrapText(model.profession, fonts.regular, 11, leftW) : [];
+      const contactLines = model.contactsOnly.flatMap((c) => wrapText(c, fonts.regular, 9, RIGHT_W).map((t, i) => ({ t, first: i === 0 })));
+      const leftH = nameLines.length * 34 + (roleLines.length > 0 ? 6 + roleLines.length * 15 : 0);
+      const rightH = contactLines.length * 15;
+      const blockH = Math.max(leftH, rightH);
+      const headH = blockH + 80;
+      page.items.push({ type: 'rect', x: 12, top: 0, width: PAGE_W - 12, height: headH, color: mix(WHITE, accentRgb, 0.07) });
+      page.items.push({ type: 'rect', x: 12, top: headH, width: PAGE_W - 12, height: 0.8, color: mix(WHITE, accentRgb, 0.3) });
+      page.items.push({ type: 'rect', x: MX, top: headH - 2, width: 56, height: 4, color: accentRgb });
+      y = 40 + (blockH - leftH) / 2;
+      nameLines.forEach((t) => line(t, { size: 30, leading: 34, bold: true }));
+      if (roleLines.length > 0) {
+        y += 6;
+        roleLines.forEach((t) => line(t, { size: 11, leading: 15, color: mix(accentRgb, [0, 0, 0], 0.4) }));
+      }
+      y = 40 + (blockH - rightH) / 2;
+      contactLines.forEach(({ t, first }) => {
+        if (first) page.items.push({ type: 'rect', x: rightEdge - 4, top: y + 5.5, width: 4, height: 4, color: accentRgb });
+        line(t, { size: 9, leading: 15, color: MUTED, x: rightEdge - 11 - fonts.regular.widthOfTextAtSize(t, 9) });
+      });
+      y = headH + 30;
     }
   } else if (hasHeader) {
     /* Banner: a tinted block that touches the page edges. The name is set large in a serif on the left (surname on
@@ -407,8 +469,8 @@ export function layoutLetter(model, fonts, { accent, pastel = false, watermark =
 
   /* Date and recipient. */
   const airy = design === 'banner';
-  if (design === 'classic' && model.address.length > 0) {
-    /* Classic, like a traditional business letter: the applicant's address on the right (each line ending at the right
+  if (design !== 'banner' && model.address.length > 0) {
+    /* Classic, Modern and Executive, like a traditional business letter: the applicant's address on the right (each line ending at the right
        margin) with the date under it, then the employer's block on the left, starting below the date. */
     const RIGHT_W = Math.min(contentW * 0.4, 200); // the address wraps inside this width, so it stays a narrow block at the margin
     const right = [];
@@ -430,7 +492,7 @@ export function layoutLetter(model, fonts, { accent, pastel = false, watermark =
     }
     if (left.length > 0) {
       y += BLOCK_GAP;
-      left.forEach((t) => line(t));
+      left.forEach((t, i) => line(t, { bold: refined && i === 0 }));
     }
     y += 14;
   } else {
@@ -441,7 +503,7 @@ export function layoutLetter(model, fonts, { accent, pastel = false, watermark =
     if (model.recipient.length > 0) {
       let first = true;
       model.recipient.forEach((t) => {
-        wrapText(t, fonts.regular, BODY, contentW).forEach((l) => line(l, { bold: airy && first }));
+        wrapText(t, fonts.regular, BODY, contentW).forEach((l) => line(l, { bold: (airy || refined) && first }));
         first = false;
       });
       y += airy ? 22 : 14;
@@ -449,7 +511,7 @@ export function layoutLetter(model, fonts, { accent, pastel = false, watermark =
   }
 
   /* Salutation. */
-  line(model.salutation, { bold: airy });
+  line(model.salutation, { bold: airy || refined });
   y += airy ? 12 : GAP;
 
   /* Body. */
@@ -473,8 +535,9 @@ export function layoutLetter(model, fonts, { accent, pastel = false, watermark =
 
   /* Closing and signature stay together. The banner design signs in the serif of its heading. */
   if (model.closing || model.signName) {
-    const signSize = airy ? 16 : BODY;
-    const signLead = airy ? 22 : LEADING;
+    const serifSign = airy || design === 'executive';
+    const signSize = serifSign ? 16 : BODY;
+    const signLead = serifSign ? 22 : LEADING;
     // The gap under the closing: 30 points, or just the room the signature needs (never less than 24, so a small
     // signature does not crowd the line above it).
     const sign = model.closing && model.signature ? signatureSize(model.signature.aspect) : null;
@@ -489,8 +552,8 @@ export function layoutLetter(model, fonts, { accent, pastel = false, watermark =
       y += closingGap;
     }
     if (model.signName) {
-      if (airy) line(model.signName, { size: signSize, leading: signLead, serif: true, color: mix(accentRgb, [0, 0, 0], 0.55) });
-      else line(model.signName, { bold: true });
+      if (serifSign) line(model.signName, { size: signSize, leading: signLead, serif: true, color: mix(accentRgb, [0, 0, 0], 0.55) });
+      else line(model.signName, { bold: true, color: refined ? mix(accentRgb, [0, 0, 0], 0.4) : INK_COLOR });
     }
   }
 

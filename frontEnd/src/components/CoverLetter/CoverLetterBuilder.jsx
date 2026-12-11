@@ -334,6 +334,24 @@ const DesignThumb = ({ id, accent, pastel = false }) => {
             <span key={top} className="absolute left-[67%] h-[5%] w-[24%] rounded-full bg-slate-500/50" style={{ top: `${top}%` }} />
           ))}
         </div>
+      ) : id === 'executive' ? (
+        <>
+          <span className="absolute inset-x-0 top-0 h-[22%]" style={{ background: deep }} />
+          <span className="absolute inset-x-0 top-[22%] h-[1.5%]" style={{ background: color }} />
+          <span className="absolute left-[28%] top-[6%] h-[4%] w-[44%] rounded-[1px] bg-white" />
+          <span className="absolute left-[36%] top-[12%] h-[2%] w-[28%] rounded-full bg-white/70" />
+          <span className="absolute left-[22%] top-[17%] h-[1.5px] w-[56%] rounded-full bg-white/50" />
+        </>
+      ) : id === 'modern' ? (
+        <>
+          <span className="absolute inset-y-0 left-0 w-[3%]" style={{ background: color }} />
+          <span className="absolute left-[10%] top-[8%] h-[4%] w-[40%] rounded-[1px] bg-slate-800" />
+          <span className="absolute left-[10%] top-[14%] h-[2%] w-[28%] rounded-full" style={{ background: color }} />
+          {[8, 11, 14].map((top) => (
+            <span key={top} className="absolute right-[8%] h-[1.5px] w-[24%] rounded-full bg-slate-400/70" style={{ top: `${top}%` }} />
+          ))}
+          <span className="absolute left-[10%] top-[21%] h-[1%] w-[10%]" style={{ background: color }} />
+        </>
       ) : (
         <>
           {/* Name centred, a thin line, centred address and contacts, the date on the right, the employer on the left, a centred RE: line. */}
