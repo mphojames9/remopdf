@@ -45,6 +45,10 @@ export const TEMPLATES = [
   { id: 'executive', label: 'Executive' },
   { id: 'monogram', label: 'Monogram' },
   { id: 'elegant', label: 'Elegant' },
+  { id: 'edge', label: 'Edge' },
+  { id: 'split', label: 'Split' },
+  { id: 'ribbon', label: 'Ribbon' },
+  { id: 'minimal', label: 'Minimal' },
 ];
 const TEMPLATE_IDS = TEMPLATES.map((t) => t.id);
 
@@ -542,7 +546,7 @@ export const defaultLetter = () => ({
   hiringManager: '',
   dateOverride: '', // '' = today
   tone: 'formal',
-  template: TEMPLATES[0].id, // the design of the page: 'banner' | 'classic' | 'modern' | 'executive' | 'monogram' | 'elegant'
+  template: TEMPLATES[0].id, // the design of the page: 'banner' | 'classic' | 'modern' | 'executive' | 'monogram' | 'elegant' | 'edge' | 'split' | 'ribbon' | 'minimal'
   color: LETTER_COLORS[0].id, // the colour of the page: a LETTER_COLORS id, or '#rrggbb' the person picked
   body: '',
   bodyEdited: false, // false: the text is the AI letter (or the starter draft); true: the person has written their own

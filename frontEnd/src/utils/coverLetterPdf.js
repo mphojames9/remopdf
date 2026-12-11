@@ -55,6 +55,10 @@ const STYLES = {
   banner: { marginX: 54, size: BODY_SIZE, leading: 16.5, paraGap: 11, ink: [46, 44, 40] },
 };
 
+['edge', 'split', 'ribbon', 'minimal'].forEach((id) => {
+  STYLES[id] = STYLES.classic;
+});
+
 // Banner design measurements. The banner's background runs to the left, right and top edges of the page; its text
 // stays inside the letter's margins, so the name lines up with the body of the letter.
 const BANNER_PAD_Y = 44;
@@ -270,7 +274,7 @@ export function layoutLetter(model, fonts, { accent, pastel = false, watermark =
 
   const accentRgb = hexToRgb(accent);
   const contentW = PAGE_W - MX * 2;
-  const refined = ['modern', 'executive', 'monogram', 'elegant'].includes(design);
+  const refined = ['modern', 'executive', 'monogram', 'elegant', 'edge', 'split', 'ribbon', 'minimal'].includes(design);
   const bottomLimit = PAGE_H - MARGIN_BOTTOM;
 
   const pages = [];
@@ -283,6 +287,17 @@ export function layoutLetter(model, fonts, { accent, pastel = false, watermark =
     y = MARGIN_TOP;
     // Modern: a strip of the letter's colour down the left edge of every page.
     if (design === 'modern') page.items.push({ type: 'rect', x: 0, top: 0, width: 12, height: PAGE_H, color: accentRgb });
+    // Monogram: a short accent rule at the foot. Elegant: a fine frame around every page.
+    if (design === 'monogram') page.items.push({ type: 'rect', x: MX, top: PAGE_H - 46, width: 36, height: 2.5, color: accentRgb });
+    if (design === 'elegant') {
+      const edge = mix(WHITE, accentRgb, 0.45);
+      page.items.push(
+        { type: 'rect', x: 22, top: 22, width: PAGE_W - 44, height: 0.8, color: edge },
+        { type: 'rect', x: 22, top: PAGE_H - 22.8, width: PAGE_W - 44, height: 0.8, color: edge },
+        { type: 'rect', x: 22, top: 22, width: 0.8, height: PAGE_H - 44, color: edge },
+        { type: 'rect', x: PAGE_W - 22.8, top: 22, width: 0.8, height: PAGE_H - 44, color: edge },
+      );
+    }
     // Executive: a deep bar along the foot of every page.
     if (design === 'executive') page.items.push({ type: 'rect', x: 0, top: PAGE_H - 8, width: PAGE_W, height: 8, color: mix(accentRgb, [0, 0, 0], 0.62) });
   };
@@ -346,49 +361,129 @@ export function layoutLetter(model, fonts, { accent, pastel = false, watermark =
       page.items.push({ type: 'rect', x: MX, top: y, width: contentW, height: 1.4, color: accentRgb });
       y += 1.4 + 28;
     }
+  } else if (['edge', 'split', 'ribbon', 'minimal'].includes(design)) {
+    /* Four more headers. All show the contact details; the address and date follow below as in Classic. */
+    const deep = mix(accentRgb, [0, 0, 0], 0.55);
+    const wrap = (t, font, size, width) => (t ? wrapText(t, font, size, width) : []);
+    const put = (rows, opts) => rows.forEach((t) => line(t, opts));
+    const rect = (x, top, width, height, color) => page.items.push({ type: 'rect', x, top, width, height, color });
+
+    if (hasHeader && design === 'edge') {
+      // Everything against the right margin, with a bar of colour on the page edge beside it.
+      const right = (rows, font, opts) => rows.forEach((t) => line(t, { ...opts, x: MX + contentW - font.widthOfTextAtSize(t, opts.size) }));
+      y = 48;
+      right(wrap(model.name, fonts.bold, 30, contentW), fonts.bold, { size: 30, leading: 35, bold: true, color: deep });
+      right(wrap(model.profession, fonts.regular, 11.5, contentW), fonts.regular, { size: 11.5, leading: 18, color: mix(accentRgb, [0, 0, 0], 0.3) });
+      y += 8;
+      right(wrapContacts(model.contactsOnly, fonts.regular, 9, contentW), fonts.regular, { size: 9, leading: 14, color: MUTED });
+      rect(PAGE_W - 14, 0, 14, y + 18, accentRgb);
+      rect(MX, y + 18, contentW, 0.8, mix(WHITE, accentRgb, 0.4));
+      y += 46;
+    } else if (hasHeader && design === 'split') {
+      // Two panels edge to edge: the name on deep colour, the contact details on a pale tint.
+      const cut = PAGE_W * 0.6;
+      const name = wrap(model.name, fonts.bold, 26, cut - MX - 20);
+      const role = wrap(model.profession, fonts.regular, 11, cut - MX - 20);
+      const contacts = model.contactsOnly.flatMap((c) => wrapText(c, fonts.regular, 8.5, PAGE_W - cut - 44));
+      const leftH = name.length * 31 + 6 + role.length * 16;
+      const rightH = contacts.length * 15;
+      const h = Math.max(150, leftH + 60, rightH + 60);
+      rect(0, 0, cut, h, deep);
+      rect(cut, 0, PAGE_W - cut, h, mix(WHITE, accentRgb, 0.12));
+      rect(0, h, PAGE_W, 3, accentRgb);
+      y = (h - leftH) / 2;
+      put(name, { size: 26, leading: 31, bold: true, color: WHITE });
+      y += 6;
+      put(role, { size: 11, leading: 16, color: mix(accentRgb, WHITE, 0.7) });
+      y = (h - rightH) / 2;
+      put(contacts, { size: 8.5, leading: 15, color: deep, x: cut + 22 });
+      y = h + 33;
+    } else if (hasHeader && design === 'ribbon') {
+      // Contact details in a strip across the head of the page, then a large serif name with an accent under it.
+      const contacts = wrapContacts(model.contactsOnly, fonts.regular, 8.5, contentW);
+      const strip = contacts.length > 0 ? contacts.length * 13 + 18 : 10;
+      rect(0, 0, PAGE_W, strip, deep);
+      y = 9;
+      put(contacts, { size: 8.5, leading: 13, color: WHITE });
+      y = strip + 28;
+      put(wrap(model.name, fonts.serif, 36, contentW), { size: 36, leading: 41, serif: true, color: deep });
+      put(wrap(model.profession, fonts.regular, 11.5, contentW), { size: 11.5, leading: 18, color: MUTED });
+      rect(MX, y + 10, 64, 4, accentRgb);
+      y += 42;
+    } else if (hasHeader) {
+      // Minimal: a small square of colour, a light name, and the contact details between two hairlines.
+      const hair = mix(WHITE, accentRgb, 0.35);
+      const contacts = wrapContacts(model.contactsOnly, fonts.regular, 9, contentW);
+      rect(MX, 44, 18, 18, accentRgb);
+      y = 76;
+      put(wrap(model.name, fonts.regular, 30, contentW), { size: 30, leading: 35 });
+      put(wrap(model.profession, fonts.regular, 11, contentW), { size: 11, leading: 17, color: mix(accentRgb, [0, 0, 0], 0.35) });
+      if (contacts.length > 0) {
+        y += 12;
+        rect(MX, y, contentW, 0.7, hair);
+        y += 7;
+        put(contacts, { size: 9, leading: 14, color: MUTED });
+        y += 7;
+        rect(MX, y, contentW, 0.7, hair);
+      }
+      y += 28;
+    }
   } else if (design === 'monogram') {
-    /* Monogram: initials in a deep tile, name and title beside it, a fine rule below. No contact details. */
+    /* Monogram: a pale header holding a framed initials tile, the name, a short rule and the title. No contact details. */
     if (hasName || hasProfession) {
-      const TILE = 66;
-      const top = 54;
+      const TILE = 78;
+      const PAD = 40;
+      const deep = mix(accentRgb, [0, 0, 0], 0.55);
       const words = model.name.split(' ').filter(Boolean);
       const initials = (words.length > 1 ? words[0][0] + words[words.length - 1][0] : (words[0] || '').slice(0, 1)).toUpperCase();
-      const textX = initials ? MX + TILE + 18 : MX;
+      const textX = initials ? MX + TILE + 22 : MX;
       const textW = MX + contentW - textX;
-      const nameLines = hasName ? wrapText(model.name, fonts.bold, 26, textW) : [];
+      const nameLines = hasName ? wrapText(model.name, fonts.bold, 27, textW) : [];
       const roleLines = hasProfession ? wrapText(model.profession, fonts.regular, 11, textW) : [];
-      const textH = nameLines.length * 31 + (roleLines.length > 0 ? 4 + roleLines.length * 15 : 0);
-      const blockH = Math.max(TILE, textH);
+      const textH = nameLines.length * 32 + (roleLines.length > 0 ? 18 + roleLines.length * 15 : 0);
+      const headH = Math.max(TILE, textH) + PAD * 2;
+      page.items.push({ type: 'rect', x: 0, top: 0, width: PAGE_W, height: headH, color: mix(WHITE, accentRgb, 0.08) });
+      page.items.push({ type: 'rect', x: 0, top: headH, width: PAGE_W, height: 1, color: mix(WHITE, accentRgb, 0.35) });
       if (initials) {
-        page.items.push({ type: 'rect', x: MX, top, width: TILE, height: TILE, color: mix(accentRgb, [0, 0, 0], 0.55) });
-        page.items.push({ type: 'rect', x: MX, top: top + TILE - 5, width: TILE, height: 5, color: accentRgb });
-        y = top + (TILE - 5 - 32) / 2;
-        line(initials, { size: 28, leading: 32, serif: true, color: WHITE, x: MX + (TILE - fonts.serif.widthOfTextAtSize(initials, 28)) / 2 });
+        const tileTop = (headH - TILE) / 2;
+        const frame = mix(deep, WHITE, 0.45);
+        const inner = TILE - 10;
+        page.items.push(
+          { type: 'rect', x: MX, top: tileTop, width: TILE, height: TILE, color: deep },
+          { type: 'rect', x: MX + 5, top: tileTop + 5, width: inner, height: 0.7, color: frame },
+          { type: 'rect', x: MX + 5, top: tileTop + TILE - 5.7, width: inner, height: 0.7, color: frame },
+          { type: 'rect', x: MX + 5, top: tileTop + 5, width: 0.7, height: inner, color: frame },
+          { type: 'rect', x: MX + TILE - 5.7, top: tileTop + 5, width: 0.7, height: inner, color: frame },
+        );
+        y = tileTop + (TILE - 36) / 2;
+        line(initials, { size: 30, leading: 36, serif: true, color: WHITE, x: MX + (TILE - fonts.serif.widthOfTextAtSize(initials, 30)) / 2 });
       }
-      y = top + (blockH - textH) / 2;
-      nameLines.forEach((t) => line(t, { size: 26, leading: 31, bold: true, x: textX }));
+      y = (headH - textH) / 2;
+      nameLines.forEach((t) => line(t, { size: 27, leading: 32, bold: true, color: deep, x: textX }));
       if (roleLines.length > 0) {
-        y += 4;
-        roleLines.forEach((t) => line(t, { size: 11, leading: 15, color: mix(accentRgb, [0, 0, 0], 0.4), x: textX }));
+        page.items.push({ type: 'rect', x: textX, top: y + 7, width: 36, height: 2.5, color: accentRgb });
+        y += 18;
+        roleLines.forEach((t) => line(t, { size: 11, leading: 15, color: MUTED, x: textX }));
       }
-      const ruleTop = top + blockH + 22;
-      page.items.push({ type: 'rect', x: MX, top: ruleTop, width: contentW, height: 0.8, color: mix(WHITE, accentRgb, 0.45) });
-      y = ruleTop + 28;
+      y = headH + 30;
     }
   } else if (design === 'elegant') {
-    /* Elegant: a centred serif name between a colour bar at the head of the page and a fine double rule. No contact details. */
+    /* Elegant: a fine page frame, a centred serif name and a divider with a small mark at its centre. No contact details. */
     if (hasName || hasProfession) {
       const centred = (t, font, opts) => line(t, { ...opts, x: (PAGE_W - font.widthOfTextAtSize(t, opts.size)) / 2 });
-      page.items.push({ type: 'rect', x: 0, top: 0, width: PAGE_W, height: 10, color: mix(accentRgb, [0, 0, 0], 0.55) });
-      y = 52;
-      if (hasName) wrapText(model.name, fonts.serif, 36, contentW).forEach((t) => centred(t, fonts.serif, { size: 36, leading: 41, serif: true, color: mix(accentRgb, [0, 0, 0], 0.6) }));
+      y = 54;
+      if (hasName) wrapText(model.name, fonts.serif, 38, contentW).forEach((t) => centred(t, fonts.serif, { size: 38, leading: 44, serif: true, color: mix(accentRgb, [0, 0, 0], 0.6) }));
       if (hasProfession) {
         y += 6;
-        wrapText(model.profession, fonts.regular, 11, contentW).forEach((t) => centred(t, fonts.regular, { size: 11, leading: 16, color: MUTED }));
+        wrapText(model.profession, fonts.regular, 11, contentW).forEach((t) => centred(t, fonts.regular, { size: 11, leading: 16, color: mix(accentRgb, [0, 0, 0], 0.35) }));
       }
-      y += 18;
-      page.items.push({ type: 'rect', x: MX, top: y, width: contentW, height: 1.2, color: accentRgb });
-      page.items.push({ type: 'rect', x: MX, top: y + 3.5, width: contentW, height: 0.5, color: accentRgb });
+      y += 20;
+      const mid = PAGE_W / 2;
+      page.items.push(
+        { type: 'rect', x: mid - 130, top: y, width: 118, height: 0.8, color: accentRgb },
+        { type: 'rect', x: mid + 12, top: y, width: 118, height: 0.8, color: accentRgb },
+        { type: 'rect', x: mid - 3, top: y - 2.6, width: 6, height: 6, color: accentRgb },
+      );
       y += 32;
     }
   } else if (design === 'executive') {
@@ -582,7 +677,7 @@ export function layoutLetter(model, fonts, { accent, pastel = false, watermark =
 
   /* Closing and signature stay together. The banner design signs in the serif of its heading. */
   if (model.closing || model.signName) {
-    const serifSign = airy || design === 'executive' || design === 'elegant';
+    const serifSign = airy || design === 'executive' || design === 'elegant' || design === 'ribbon';
     const signSize = serifSign ? 16 : BODY;
     const signLead = serifSign ? 22 : LEADING;
     // The gap under the closing: 30 points, or just the room the signature needs (never less than 24, so a small
