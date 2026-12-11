@@ -550,6 +550,7 @@ class ResumeIn(BaseModel):
     skills: List[str] = []
     jobs: List[JobIn] = []
     education: List[str] = []
+    projects: List[str] = []
 
 
 class SkillsRequest(BaseModel):
@@ -573,6 +574,9 @@ def _candidate_text(resume: ResumeIn, *, with_summary: bool = True, with_skills:
         listed = _lines(resume.skills, 60, 60)
         if listed:
             parts.append("Skills: " + "; ".join(listed))
+    built = _lines(resume.projects, 6, 600)
+    if built:
+        parts.append("Projects: " + "; ".join(built))
     edu = _lines(resume.education, 6, 120)
     if edu:
         parts.append("Education: " + "; ".join(edu))
@@ -680,6 +684,7 @@ SUMMARY_SYSTEM_PROMPT = """You write the PROFESSIONAL SUMMARY at the top of a re
 
 WHAT YOU ARE GIVEN
 - <facts>: the candidate's work history (with dates and the length of each job, already worked out for you), the skills they list, and their education.
+- A PROJECTS entry in <facts> is something the candidate built: use it as proof when it fits the job, and never call it employment.
 - <job> (sometimes): the advertised position and what it asks for. It tells you WHICH of the candidate's real strengths to lead with and which of the resume's own words to put first. It is never a source of facts about the candidate.
 
 HARD RULES (a summary that breaks one is thrown away)
@@ -693,7 +698,9 @@ HARD RULES (a summary that breaks one is thrown away)
 
 HOW TO SELL HONESTLY
 - Lead with whatever in <facts> is most relevant to the job, even when it is not the most recent role. Mention other experience only when it adds something.
-- Sentence 1: who they are professionally: the title they held, the length of time printed for it, and the kind of work or workplace the history shows.
+- Sentence 1: who they are professionally: the title they held, the length of time printed for it, and the single most distinctive thing <facts> prove they built, ran or improved. This is the hook: no list of traits.
+- Where <facts> state figures (people, volumes, tests, sites), use the one or two strongest exactly as written. A real figure beats any adjective.
+- Where <facts> say HOW work was kept safe or correct (a check, a method, a safeguard), say it: that is what separates this candidate.
 - Next, one or two sentences: the specific things they did, each a verb plus an object taken from their own bullets (for example "scheduling and supervising floor staff"). Specific beats impressive. Put first the ones the job asks for.
 - Close with the plain value that follows from this. Do not promise results.
 - Make every sentence do a job: none may be only a list of skills, and no two may start with the same word. Where the same kind of work appears in more than one job, say it once instead of repeating it. Never make the same point twice in different words. Concrete nouns beat adjectives.
@@ -748,11 +755,12 @@ def write_summary(body: SummaryRequest, request: Request):
         for j in resume.jobs[:6]
     ]
     skills = _lines(resume.skills, 60, 60)
-    if sum(len(j["achievements"]) for j in jobs) < 40 and len(skills) < 3:
+    if sum(len(j["achievements"]) for j in jobs) < 40 and len(skills) < 3 and sum(map(len, resume.projects)) < 40:
         raise _fail(400, "needhistory", "Add your work history and skills first, and the summary is written from them.")
 
     # What the AI sees AND what its answer is checked against: the resume, with every job's length worked out here.
-    facts = summary_guard.build_facts(jobs, skills, _lines(resume.education, 6, 120), datetime.date.today())
+    facts = summary_guard.build_facts(jobs, skills, _lines(resume.education, 6, 120), datetime.date.today(),
+                                     projects=_lines(resume.projects, 6, 600))
 
     target = body.target
     has_job = bool(target and _job_norm(target).strip())

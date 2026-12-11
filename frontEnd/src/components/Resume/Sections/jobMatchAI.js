@@ -281,6 +281,10 @@ const resumePayload = (d, { withSummary = true } = {}) => ({
     current: Boolean(j && j.current),
   })),
   education: collectStrings(d.education).map((t) => t.slice(0, 120)).slice(0, 6),
+  projects: (d.projects?.enabled ? d.projects.items || [] : [])
+    .map((p) => [str(p && p.title, 120), stripMarkup(p && p.description).trim()].filter(Boolean).join(': ').slice(0, 600))
+    .filter(Boolean)
+    .slice(0, 6),
 });
 
 export async function suggestJobSkills({ target, resumeData, signal } = {}) {

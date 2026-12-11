@@ -668,6 +668,8 @@ the single strongest honest match between the applicant and the job: something t
 listed qualification) that answers the posting's most important requirement. Not a summary of the whole career.
 - Anchor every claim. Name the job or employer, say what the applicant actually did, then add one short clause on why \
 that work matters for THIS position. Never claim a result the resume does not state.
+- Lead with what the applicant built, ran or fixed. Use the strongest figure the resume states in paragraph 1 or 2.
+- Show how, not only what: where a duty states a method, check or safeguard, include it.
 - Vary the rhythm. At most three sentences in the whole letter begin with "I". Mix short and long sentences. Prefer \
 concrete nouns (what was scheduled, inspected, handled, built) to adjectives.
 - Use the posting's own words wherever the resume honestly supports them, so the match is visible to a person and to \
@@ -676,6 +678,9 @@ an ATS, and write about the work, not about how keen the applicant is.
 "I look forward to hearing from you at your earliest convenience", no "thank you for your time and consideration".
 - Test every sentence: if it could appear in any applicant's letter, replace it with one only this applicant could \
 write from the resume data. If the resume holds too little to do that, write fewer words, not filler.
+
+PROJECTS
+- A project is the applicant's own work and is often their strongest proof. Use the one or two that answer the job, call them projects and never employment.
 
 WHEN <job_requirements> IS GIVEN
 - "Requirements" and "Main duties" are the specific things the employer wants. Choose the two to four the resume \
@@ -730,6 +735,7 @@ class LetterResume(BaseModel):
     skills: List[str] = Field(default_factory=list, max_length=20)
     languages: List[str] = Field(default_factory=list, max_length=8)
     certificates: List[str] = Field(default_factory=list, max_length=6)
+    projects: List[str] = Field(default_factory=list, max_length=6)
 
 
 class CoverLetterRequest(BaseModel):
@@ -766,6 +772,7 @@ def _resume_corpus(resume: LetterResume, summary: str, skills: List[str]) -> str
     parts.extend(skills)
     parts.extend(resume.languages)
     parts.extend(resume.certificates)
+    parts.extend(p[:600] for p in resume.projects)
     return " ".join(p for p in parts if isinstance(p, str) and p)
 
 
@@ -787,6 +794,7 @@ class _Qualifications:
         resume = req.resume
         self.held = held_qualification_text(resume.education, resume.certificates)
         self.history = " ".join(f"{j.title} {j.employer} {j.achievements}" for j in resume.jobs)
+        self.history += " " + " ".join(resume.projects)
         names = [req.job_title, req.company]
         for job in resume.jobs:
             names.extend([job.title, job.employer])
@@ -845,6 +853,9 @@ def build_letter_messages(req: CoverLetterRequest):
         text = ", ".join(part for part in (name, school) if part)
         if text:
             held.append(f"- {text}" + (f" ({_one_line(e.year, 4)})" if _one_line(e.year, 4) else ""))
+    built = [t for t in (_data_block(_one_line(p, 600)) for p in resume.projects[:6]) if t]
+    if built:
+        lines.append("Projects (built by the applicant; not employment):\n" + "\n".join(f"- {t}" for t in built))
     for certificate in resume.certificates[:6]:
         text = _one_line(certificate, 120)
         if text:

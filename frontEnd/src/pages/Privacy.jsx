@@ -201,7 +201,7 @@ function SiteFooter() {
 // AI provider, an analytics tool, another ad network), add it to “Who else handles your information”
 // and change LAST_UPDATED before it ships.
 
-const LAST_UPDATED = '18 November 2026';
+const LAST_UPDATED = '10 December 2026';
 const CONTACT_EMAIL = 'support@remopdf.site';
 const DELETE_REQUEST = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent('Delete my RemoPDF account')}`;
 
@@ -324,7 +324,7 @@ function Provider({ name, href, job, gets }) {
 }
 
 const GLANCE = [
-  { term: 'Your files', detail: 'Sent to our servers to do the job you asked for, then deleted. We keep no copies and do not look through them.' },
+  { term: 'Your files', detail: 'Sent to our servers to do the job you asked for, then deleted. Converting to or from Word, Excel or PowerPoint also sends the file to Adobe. We keep no copies and do not look through them.' },
   { term: 'Accounts', detail: 'Optional. Signing in with Google gives us your name and Gmail address. We never see your Google password.' },
   { term: 'Saved resumes', detail: 'If you save a resume to your account, we store it, photo included, until you delete it or close the account.' },
   { term: 'Payments', detail: 'Paystack takes your card details. They never reach us. We keep a record of each payment.' },
@@ -618,7 +618,7 @@ export default function Privacy() {
               <div className="!mt-6 space-y-4">
                 <DataRow
                   title="When you use a PDF tool"
-                  what="The file you choose and the options you set. For a password-protected PDF, the password you type."
+                  what="The file you choose and the options you set. For a password-protected PDF, the password you type. When you protect a PDF, the password you choose."
                   why="To do the job you asked for."
                   kept={<>Only while the job runs. See <Ref id="files" />.</>}
                 />
@@ -672,11 +672,16 @@ export default function Privacy() {
                 <li><strong>No storage or backups:</strong> we do not keep copies, archives or backups of the files you upload, and we do not build profiles from them.</li>
                 <li><strong>No looking:</strong> we do not read or inspect your files.</li>
                 <li><strong>Passwords:</strong> a password you type to open, add or remove protection on a PDF is used for that job only and is not saved.</li>
+                <li>
+                  <strong>Protecting a PDF:</strong> when you add a password, for example with Protect in the editor, the PDF and the password are sent to our server. Our server locks
+                  the file with AES-256 encryption and sends it back to you. This is done by us, not by Adobe.
+                </li>
               </Ul>
               <Sub>Conversions done by Adobe</Sub>
               <p>
-                Conversions between PDF and Word, Excel or PowerPoint are carried out by Adobe PDF Services. For those, your file is sent to Adobe, and Adobe’s{' '}
-                <Ext href="https://www.adobe.com/privacy/policy.html">privacy policy</Ext> applies. Our other tools run on our own servers.
+                Conversions between PDF and Word, Excel or PowerPoint, in either direction, are carried out by Adobe PDF Services. For those, your file is sent to Adobe, and Adobe’s{' '}
+                <Ext href="https://www.adobe.com/privacy/policy.html">privacy policy</Ext> applies. The exception is converting a PDF to Excel: some of those jobs, such as PDFs with charts,
+                are done by our own converter on our own servers instead. Our other tools run on our own servers.
               </p>
               <p>Please do not upload a file that holds information you do not want handled this way.</p>
             </Sec>
@@ -757,7 +762,7 @@ export default function Privacy() {
                 <Provider
                   name="Adobe"
                   href="https://www.adobe.com/privacy/policy.html"
-                  job="Converts files between PDF and Word, Excel or PowerPoint."
+                  job="Converts files between PDF and Word, Excel or PowerPoint, in either direction."
                   gets="the file being converted."
                 />
                 <Provider name="Groq" job="Writes the answers for our AI features." gets="the text you are working on." />

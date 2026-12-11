@@ -417,6 +417,11 @@ export function buildResumeBrief(resumeData) {
     .slice(0, 6)
     .map((c) => (clean(c.issuer) ? `${clip(c.name, 80)}, ${clip(c.issuer, 40)}` : clip(c.name, 120)));
 
+  const projects = (resumeData?.projects?.enabled ? resumeData.projects.items || [] : [])
+    .map((p) => [clean(p?.title), stripMarkup(p?.description).trim()].filter(Boolean).join(': ').slice(0, 600))
+    .filter(Boolean)
+    .slice(0, 6);
+
   const resume = {
     profession: clip(personal.profession, 120),
     summary: stripMarkup(resumeData?.summary).slice(0, 1500),
@@ -425,6 +430,7 @@ export function buildResumeBrief(resumeData) {
     skills,
     languages,
     certificates,
+    projects,
   };
 
   return {

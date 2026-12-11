@@ -137,7 +137,7 @@ def duration_text(months: int) -> str:
     return " ".join(parts)
 
 
-def build_facts(jobs: Sequence[Dict], skills: Sequence[str], education: Sequence[str], today: Optional[_dt.date] = None, limit: int = 8000) -> str:
+def build_facts(jobs: Sequence[Dict], skills: Sequence[str], education: Sequence[str], today: Optional[_dt.date] = None, limit: int = 8000, projects: Sequence[str] = ()) -> str:
     """
     The resume as the model sees it, and as the checks below judge it. Each job is a dict with: title, employer,
     achievements (already stripped of markup), start_month, start_year, end_month, end_year, current.
@@ -165,6 +165,8 @@ def build_facts(jobs: Sequence[Dict], skills: Sequence[str], education: Sequence
     if listed:
         lines.append("SKILLS THE CANDIDATE LISTS: " + "; ".join(listed))
     edu = [e.strip() for e in education if isinstance(e, str) and e.strip()][:6]
+    if projects:
+        lines.append("PROJECTS (built by the candidate; not employment)\n" + "\n".join(f"- {p}" for p in projects))
     if edu:
         lines.append("EDUCATION: " + "; ".join(edu))
     return "\n".join(lines)[:limit]

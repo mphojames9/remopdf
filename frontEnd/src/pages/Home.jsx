@@ -9,6 +9,7 @@ import Navbar from '../components/Navbar';
 import PricingModal from '../components/Pricing/PricingModal';
 import { getCurrentUser, getToken, loginWithGoogle } from '../api/auth';
 import { forgetAiPass } from '../api/payments';
+import { TEMPLATE_COUNT } from '../data/templateCount';
 
 // TemplateShowcase pulls in every resume template, so it lives in its own chunk and is only
 // fetched when the Templates section is about to scroll into view.
@@ -127,7 +128,7 @@ const benefitCards = [
   { icon: 'spark', title: 'A draft in 10 minutes', desc: 'Add your work history and the AI writes your first summary. You edit it.' },
   { icon: 'sign', title: 'Better wording', desc: 'Get stronger rewrites for any line, with a short reason why.' },
   { icon: 'spellcheck', title: 'No typos', desc: 'Spelling and grammar are checked as you type.' },
-  { icon: 'layout', title: 'ATS-ready templates', desc: '30 layouts that applicant tracking systems can read.' },
+  { icon: 'layout', title: 'ATS-ready templates', desc: `${TEMPLATE_COUNT} layouts that applicant tracking systems can read.` },
 ];
 
 const toolRows = [

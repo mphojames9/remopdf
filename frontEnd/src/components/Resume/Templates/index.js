@@ -42,6 +42,7 @@ import CorporateLegacyTemplate from './CorporateLegacyTemplate';
 import CyberMatrixTemplate from './CyberMatrixTemplate';
 import BordeauxEliteTemplate from './BordeauxEliteTemplate';
 import LegacyEliteTemplate from './LegacyEliteTemplate';
+import { TEMPLATE_COUNT } from '../../../data/templateCount';
 
 // One entry per template, keyed by the id that ResumeBuilder saves.
 export const TEMPLATE_COMPONENTS = {
@@ -92,6 +93,9 @@ export const TEMPLATE_COMPONENTS = {
 };
 
 export const TEMPLATE_IDS = Object.keys(TEMPLATE_COMPONENTS);
+if (import.meta.env?.DEV && TEMPLATE_IDS.length !== TEMPLATE_COUNT) {
+  console.warn(`data/templateCount.js says ${TEMPLATE_COUNT} templates but ${TEMPLATE_IDS.length} are registered. Update TEMPLATE_COUNT.`);
+}
 export const DEFAULT_TEMPLATE = 'parchment';
 
 export { LEGACY_TEMPLATE_IDS, resolveTemplateId } from './legacyTemplateIds';

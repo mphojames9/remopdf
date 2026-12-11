@@ -91,7 +91,7 @@ export default function TemplateSlideshow({ onUseTemplate, color, interval = 550
   const accent = choice || DEFAULT_ACCENT[card.id];
   const running = playing && inView && !hover && !focused;
 
-  // There are ~30 layouts, so only the current, the one leaving and its two neighbours stay mounted.
+  // There are 40+ layouts, so only the current, the one leaving and its two neighbours stay mounted.
   // Neighbours are pre-mounted so the next slide is ready before its transition starts.
   const live = new Set([index, prev, (index + 1) % n, (index - 1 + n) % n]);
 

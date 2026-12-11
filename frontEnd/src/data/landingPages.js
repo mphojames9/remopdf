@@ -2,18 +2,20 @@
 // components/Seo.jsx, and is listed in public/sitemap.xml. Add a page here, then add its URL to the sitemap.
 // Keep the copy true to what the tool really does.
 
+import { TEMPLATE_COUNT } from './templateCount';
+
 export const LANDING_PAGES = [
   {
     slug: 'cv-maker-south-africa',
     nav: 'CV maker for South Africa',
     title: 'CV Maker South Africa: ATS-Friendly CV Templates | RemoPDF',
-    description: 'Make a CV for South African employers: pick one of 30 ATS-ready templates, get AI help with your profile, and download a clean A4 PDF.',
+    description: `Make a CV for South African employers: pick one of ${TEMPLATE_COUNT} ATS-ready templates, get AI help with your profile, and download a clean A4 PDF.`,
     eyebrow: 'CV maker',
     h1: 'Make a CV that South African employers can read',
     intro: 'Pick a template, add your work history and download a clean A4 PDF. The AI helps you write your profile and stronger bullet points, and the layouts are built to scan cleanly in applicant tracking systems.',
     cta: { label: 'Build my CV', to: '/ResumeBuilder' },
     steps: [
-      { t: 'Choose a template', d: 'Browse 30 layouts, then pick the colour that suits you.' },
+      { t: 'Choose a template', d: `Browse ${TEMPLATE_COUNT} layouts, then pick the colour that suits you.` },
       { t: 'Add your details', d: 'Type them in, or upload your old CV and improve it instead of retyping.' },
       { t: 'Download your PDF', d: 'Preview it, then download an A4 PDF that is ready to email or upload.' },
     ],
@@ -35,13 +37,13 @@ export const LANDING_PAGES = [
     slug: 'ats-cv-template',
     nav: 'ATS-friendly CV templates',
     title: 'ATS-Friendly CV Templates That Scan Cleanly | RemoPDF',
-    description: 'Choose from 30 ATS-ready CV and resume templates, check your CV against a job advert, and download a clean PDF. Edit it online.',
+    description: `Choose from ${TEMPLATE_COUNT} ATS-ready CV and resume templates, check your CV against a job advert, and download a clean PDF. Edit it online.`,
     eyebrow: 'ATS-friendly templates',
     h1: 'ATS-friendly CV templates you can edit and download',
-    intro: 'Many employers use applicant tracking systems (ATS) to scan CVs before a person reads them. RemoPDF’s 30 templates keep your headings and text easy for those systems to find.',
+    intro: `Many employers use applicant tracking systems (ATS) to scan CVs before a person reads them. RemoPDF’s ${TEMPLATE_COUNT} templates keep your headings and text easy for those systems to find.`,
     cta: { label: 'Pick a template', to: '/ResumeBuilder' },
     steps: [
-      { t: 'Pick a layout', d: 'Preview any of the 30 templates and switch template or colour at any time.' },
+      { t: 'Pick a layout', d: `Preview any of the ${TEMPLATE_COUNT} templates and switch template or colour at any time.` },
       { t: 'Paste the job advert', d: 'See the keywords it asks for and which of your skills already match.' },
       { t: 'Download as PDF', d: 'Get a clean A4 PDF to email or upload to a job site.' },
     ],

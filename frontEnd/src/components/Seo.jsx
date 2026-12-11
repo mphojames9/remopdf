@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { LANDING_PAGES } from '../data/landingPages';
+import { TEMPLATE_COUNT } from '../data/templateCount';
 
 // Sets the title, description, canonical link and social tags for the page that is on screen.
 // Google runs the site's JavaScript, so it reads these per-page values. index.html carries the home page's values
@@ -19,7 +20,7 @@ const PAGES = {
   '/resumebuilder': {
     path: '/ResumeBuilder',
     title: 'Resume & CV Builder with ATS-Friendly Templates | RemoPDF',
-    description: 'Choose from 30 ATS-ready resume and CV templates, get AI writing help, and download a clean A4 PDF. Start building in minutes.',
+    description: `Choose from ${TEMPLATE_COUNT} ATS-ready resume and CV templates, get AI writing help, and download a clean A4 PDF. Start building in minutes.`,
   },
   '/workspace': {
     path: '/Workspace',

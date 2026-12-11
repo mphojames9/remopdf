@@ -3,10 +3,11 @@ import logo from '../../assets/logo.webp';
 import logoMobile from '../../assets/logo1.webp';
 import { friendlyAuthError, getGoogleIdToken, isSignInCancelled } from '../../api/googleAuth';
 import { wakeServer } from '../../api/auth';
+import { TEMPLATE_COUNT } from '../../data/templateCount';
 
 const COPY = {
   heading: 'Make a resume applicant tracking systems can read.',
-  lead: 'Pick one of 30 layouts and download a clean A4 PDF.',
+  lead: `Pick one of ${TEMPLATE_COUNT} layouts and download a clean A4 PDF.`,
 };
 
 /* Icons */
