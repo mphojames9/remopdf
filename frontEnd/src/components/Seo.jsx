@@ -32,6 +32,11 @@ const PAGES = {
     title: 'Invoice Generator: Create and Download a PDF Invoice | RemoPDF',
     description: 'Create a professional PDF invoice. Add your details and line items, preview it, then download it to send to your client.',
   },
+  '/ats-score-checker': {
+    path: '/ats-score-checker',
+    title: 'Free ATS Score Checker: See How Your Resume Reads | RemoPDF',
+    description: 'Check your resume for free. Get a score out of 100, see what an applicant tracking system can read, and match it to a job advert. Nothing is uploaded.',
+  },
   '/ziptool': {
     path: '/ZipTool',
     title: 'Zip & Unzip Files Online | RemoPDF',

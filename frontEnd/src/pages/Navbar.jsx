@@ -19,6 +19,7 @@ const PATHS = {
   resume: ['M7 3h8l4 4v14H7z', 'M15 3v4h4', 'M10 12h6M10 16h6'],
   zip: ['M5 4h14v16H5z', 'M12 4v3m0 3v3m0 3v3', 'M10.5 7h3'],
   invoice: ['M6 3h12v18l-3-2-3 2-3-2-3 2z', 'M9 8h6M9 12h6'],
+  score: ['M4 8V5a1 1 0 0 1 1-1h3', 'M16 4h3a1 1 0 0 1 1 1v3', 'M20 16v3a1 1 0 0 1-1 1h-3', 'M8 20H5a1 1 0 0 1-1-1v-3', 'm9 12 2 2 4-4'],
   arrow: ['M5 12h14', 'm13 6 6 6-6 6'],
   upRight: ['M7 17 17 7', 'M8 7h9v9'],
 };
@@ -33,6 +34,11 @@ function Icon({ name, className = 'h-5 w-5' }) {
   );
 }
 
+// A small tag beside a tool's name (the entry's `badge`).
+function Badge({ children }) {
+  return <span className="ml-2 inline-block -translate-y-px rounded-full bg-[#d9856b]/20 px-2 py-0.5 align-middle text-[0.6875rem] font-medium uppercase tracking-wide text-[#a85a43]">{children}</span>;
+}
+
 /* ------------------------------------------------------------------ */
 /*  Content: edit these to change the menu                             */
 /* ------------------------------------------------------------------ */
@@ -42,6 +48,7 @@ const TOOLS = [
   { label: 'Resume builder', desc: 'ATS-friendly resumes from a template.', to: '/ResumeBuilder', icon: 'resume' },
   { label: 'Zip tool', desc: 'Bundle or extract files in your browser.', to: '/ZipTool', icon: 'zip' },
   { label: 'Invoice builder', desc: 'Create a clean invoice and download it as a PDF.', to: '/InvoiceBuilder', icon: 'invoice' },
+  { label: 'ATS score checker', desc: 'See how an applicant tracking system reads your resume. Free, no sign-in.', to: '/ats-score-checker', icon: 'score', badge: 'Free' },
 ];
 
 // Section links live on the home page. From any other page they go to "/#id" and scroll after navigating.
@@ -193,13 +200,13 @@ function ToolsMenu({ pathname }) {
         className={`absolute left-0 top-full z-50 w-[34rem] origin-top-left pt-4 transition duration-200 ${open ? 'visible translate-y-0 scale-100 opacity-100' : 'invisible -translate-y-1 scale-[0.97] opacity-0'}`}
       >
         <div className="grid grid-cols-2 gap-1.5 rounded-3xl bg-white p-2.5 shadow-[0_30px_80px_-24px_rgba(14,23,38,0.4)] ring-1 ring-[#0e1726]/10">
-          {TOOLS.map((t) => (
+          {TOOLS.map((t, i) => (
             <NavLink
               key={t.to}
               to={t.to}
               tabIndex={open ? 0 : -1}
               className={({ isActive }) =>
-                `group relative flex flex-col gap-3 rounded-2xl p-4 transition-colors hover:bg-[#fafafb] ${FOCUS} ${isActive ? 'bg-[#f3dbd1]/50' : ''}`
+                `group relative flex flex-col gap-3 rounded-2xl p-4 transition-colors hover:bg-[#fafafb] ${FOCUS} ${isActive ? 'bg-[#f3dbd1]/50' : ''} ${TOOLS.length % 2 === 1 && i === TOOLS.length - 1 ? 'col-span-2' : ''}`
               }
             >
               <span className="flex items-center justify-between">
@@ -209,7 +216,10 @@ function ToolsMenu({ pathname }) {
                 <Icon name="upRight" className="h-4 w-4 -translate-x-1 translate-y-1 text-slate-400 opacity-0 transition duration-200 group-hover:translate-x-0 group-hover:translate-y-0 group-hover:opacity-100" />
               </span>
               <span className="min-w-0">
-                <span className="block font-display text-[0.95rem] font-normal text-[#0e1726]">{t.label}</span>
+                <span className="block font-display text-[0.95rem] font-normal text-[#0e1726]">
+                  {t.label}
+                  {t.badge && <Badge>{t.badge}</Badge>}
+                </span>
                 <span className="mt-1 block text-sm leading-snug text-slate-600">{t.desc}</span>
               </span>
             </NavLink>
@@ -233,7 +243,7 @@ function MobileMenu({ open, onClose, activeHash, onHome }) {
       <nav aria-label="Mobile" className="max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-3xl bg-white p-3 shadow-[0_30px_80px_-24px_rgba(14,23,38,0.45)] ring-1 ring-[#0e1726]/10">
         <ul className="grid grid-cols-2 gap-2">
           {TOOLS.map((t, i) => (
-            <li key={t.to} {...rise(i)}>
+            <li key={t.to} {...rise(i)} className={`${open ? 'nav-rise' : ''} ${TOOLS.length % 2 === 1 && i === TOOLS.length - 1 ? 'col-span-2' : ''}`.trim() || undefined}>
               <NavLink
                 to={t.to}
                 onClick={onClose}
@@ -243,7 +253,10 @@ function MobileMenu({ open, onClose, activeHash, onHome }) {
                   <Icon name={t.icon} className="h-[1.1rem] w-[1.1rem]" />
                 </span>
                 <span>
-                  <span className="block text-[0.95rem] font-semibold text-[#0e1726]">{t.label}</span>
+                  <span className="block text-[0.95rem] font-semibold text-[#0e1726]">
+                    {t.label}
+                    {t.badge && <Badge>{t.badge}</Badge>}
+                  </span>
                   <span className="mt-0.5 block text-xs leading-snug text-slate-500">{t.desc}</span>
                 </span>
               </NavLink>

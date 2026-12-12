@@ -164,6 +164,19 @@ const atsFound = [
   { label: 'Education', left: 2, top: 62.5, w: 29, h: 12.5 },
 ];
 
+// The ATS score checker section (#ats-checker): what it looks at, and the example result drawn beside it.
+const checkerPoints = [
+  'Contact details, headings, dates and layout, the way a scan reads them',
+  'Your resume against a job advert, keyword by keyword',
+  'The years of experience and the education the job asks for',
+];
+
+const checkerRows = [
+  { label: 'Contact details', state: 'good', note: 'Found' },
+  { label: 'Work history and education', state: 'good', note: 'Found' },
+  { label: 'Keywords from the job', state: 'warn', note: '12 of 16' },
+  { label: 'Measurable results', state: 'warn', note: 'Add numbers' },
+];
 
 const steps = [
   { title: 'Start with what you have', desc: 'Pick a template, or import the resume you already have. Then add your work history, education and skills.' },
@@ -255,6 +268,53 @@ function ScanStage() {
 // Small page and line shapes that the scenes below (hero, ATS scan, PDF editor) are drawn with.
 const SHEET_SHADOW = 'shadow-[0_26px_50px_-18px_rgba(14,23,38,.6)]';
 const LINE = 'block h-2 rounded-full bg-slate-200';
+
+// A drawn example of a result, not a live one: it shows what the checker gives back.
+function CheckerPreview() {
+  const R = 44;
+  const C = 2 * Math.PI * R;
+  const SCORE = 82;
+  return (
+    <div className="reveal relative mx-auto w-full max-w-md" role="img" aria-label="Example result: an ATS score of 82 out of 100, rated Strong, with contact details and work history found and keywords and measurable results to improve.">
+      <div aria-hidden="true" className="absolute -inset-4 -z-10 rounded-[2.5rem] bg-[radial-gradient(60%_60%_at_50%_40%,rgba(217,133,107,.22),transparent)]" />
+      <div aria-hidden="true" className="rounded-3xl bg-white p-6 shadow-[0_30px_60px_-28px_rgba(14,23,38,.45)] ring-1 ring-[#0e1726]/10 sm:p-7">
+        <div className="flex items-center gap-5">
+          <div className="relative h-24 w-24 shrink-0">
+            <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
+              <circle cx="50" cy="50" r={R} fill="none" stroke="#0e1726" strokeOpacity=".08" strokeWidth="7" />
+              <circle cx="50" cy="50" r={R} fill="none" stroke="#0f9d6e" strokeWidth="7" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - SCORE / 100)} />
+            </svg>
+            <span className="absolute inset-0 flex items-center justify-center font-display text-3xl font-light tracking-[-0.03em]">{SCORE}</span>
+          </div>
+          <div>
+            <p className="text-xs uppercase tracking-[0.14em] text-slate-400">Example result</p>
+            <p className="mt-1 font-display text-2xl font-light tracking-[-0.02em]">Strong</p>
+            <p className="mt-0.5 text-sm text-slate-500">A solid base, with a few fixes</p>
+          </div>
+        </div>
+
+        <ul className="mt-6 divide-y divide-[#0e1726]/10 border-y border-[#0e1726]/10">
+          {checkerRows.map((row) => (
+            <li key={row.label} className="flex items-center gap-3 py-3 text-[0.9375rem]">
+              <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${row.state === 'good' ? 'bg-[#0f9d6e]/12 text-[#0f9d6e]' : 'bg-[#d9856b]/20 text-[#a85a43]'}`}>
+                {row.state === 'good' ? <Icon name="check" className="h-3 w-3" /> : <span className="h-1.5 w-1.5 rounded-full bg-current" />}
+              </span>
+              <span className="flex-1 text-[#0e1726]">{row.label}</span>
+              <span className="text-sm text-slate-500">{row.note}</span>
+            </li>
+          ))}
+        </ul>
+
+        <div className="mt-5 flex flex-wrap gap-2">
+          <span className="text-sm text-slate-400">Missing:</span>
+          {['Salesforce', 'CRM'].map((k) => (
+            <span key={k} className="rounded-full bg-[#fff6f2] px-3 py-1 text-sm text-[#8a4631] ring-1 ring-[#e6b8a7]">{k}</span>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function MiniSheet({ className = '', children }) {
   return <span className={`block rounded-[5px] bg-white p-3.5 ring-1 ring-black/10 ${SHEET_SHADOW} ${className}`}>{children}</span>;
@@ -514,6 +574,7 @@ const footerCols = [
     title: 'Product',
     links: [
       { label: 'Resume builder', to: '/ResumeBuilder', kind: 'route' },
+      { label: 'ATS score checker', to: '/ats-score-checker', kind: 'route' },
       { label: 'Templates', to: '/#templates', kind: 'route' },
       { label: 'PDF editor', to: PDF_EDITOR_ROUTE, kind: 'route' },
       { label: 'Pricing', to: '/#pricing', kind: 'route' },
@@ -1183,6 +1244,40 @@ export default function Home() {
               </div>
             </div>
             <ScanStage />
+          </div>
+        </section>
+
+        {/* ATS score checker */}
+        <section id="ats-checker" className="scroll-mt-20 border-t border-[#0e1726]/10 bg-white">
+          <div className="mx-auto grid max-w-7xl items-center gap-12 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-[0.95fr_1.05fr] lg:gap-20 lg:px-8">
+            <CheckerPreview />
+            <div>
+              <p className="reveal text-sm font-medium uppercase tracking-[0.14em] text-[#b5563a]">Free ATS score checker</p>
+              <h2 className="reveal mt-3 max-w-xl font-display text-3xl font-light leading-tight tracking-tight [text-wrap:balance] sm:text-4xl" style={{ '--i': 1 }}>
+                How well does your resume score?
+              </h2>
+              <p className="reveal mt-4 max-w-lg text-slate-600" style={{ '--i': 2 }}>
+                Upload your resume and get a score out of 100 in seconds, with a short list of what to fix first. It is free, there is nothing to sign up for, and your file is read in your browser, not uploaded.
+              </p>
+              <ul className="reveal mt-8 max-w-lg divide-y divide-[#0e1726]/10 border-y border-[#0e1726]/10" style={{ '--i': 3 }}>
+                {checkerPoints.map((pt) => (
+                  <li key={pt} className="flex gap-4 py-3.5">
+                    <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#d9856b] text-[#0e1726]">
+                      <Icon name="check" className="h-3.5 w-3.5" />
+                    </span>
+                    <span className="text-slate-600">{pt}</span>
+                  </li>
+                ))}
+              </ul>
+              <div className="reveal mt-8 flex flex-col gap-3 sm:flex-row" style={{ '--i': 4 }}>
+                <Link to="/ats-score-checker" onPointerMove={magnet} onPointerLeave={unmagnet} className="btn btn-primary magnet">
+                  Check my ATS score
+                </Link>
+                <Link to="/ResumeBuilder" className="btn btn-line">
+                  Build a resume
+                </Link>
+              </div>
+            </div>
           </div>
         </section>
 

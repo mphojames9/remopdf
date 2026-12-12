@@ -158,6 +158,32 @@ export async function docxToBlocks(buffer) {
   return blocks;
 }
 
+/**
+ * How a .docx is laid out, for the ATS checker: the widest table (in columns), how much of the text sits in tables, and whether
+ * any text is in a text box. A page laid out as a table, or text in text boxes, can make an ATS read the text in the wrong
+ * order or skip it, and docxToBlocks (which lists every paragraph in turn) cannot show that.
+ */
+export async function docxLayout(buffer) {
+  const none = { tableColumns: 0, tableShare: 0, textBoxes: false };
+  const entries = zipEntries(buffer);
+  const docName = Object.keys(entries).find((n) => /^word\/document\d*\.xml$/.test(n));
+  if (!docName) return none;
+  const xml = await readEntry(buffer, entries[docName]);
+  const wordsIn = (fragment) =>
+    (fragment.match(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g) || []).join(' ').replace(/<[^>]*>/g, ' ').split(/\s+/).filter(Boolean).length;
+
+  let tableColumns = 0;
+  let tableWords = 0;
+  for (const tbl of xml.match(/<w:tbl>[\s\S]*?<\/w:tbl>/g) || []) {
+    const grid = (tbl.match(/<w:tblGrid>[\s\S]*?<\/w:tblGrid>/) || [''])[0];
+    const columns = (grid.match(/<w:gridCol\b/g) || []).length;
+    tableColumns = Math.max(tableColumns, columns);
+    if (columns >= 2) tableWords += wordsIn(tbl);
+  }
+  const total = wordsIn(xml);
+  return { tableColumns, tableShare: total ? tableWords / total : 0, textBoxes: /<w:txbxContent>/.test(xml) };
+}
+
 /* ---------------------------------- PDF ------------------------------------ */
 
 const MAX_PDF_PAGES = 6;
