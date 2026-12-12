@@ -26,6 +26,7 @@ import JobTargetStudio from '../components/Resume/Sections/JobTargetStudio';
 import JobTargetBar from '../components/Resume/Sections/JobTargetBar';
 import ResumeCheck from '../components/Resume/Sections/ResumeCheck';
 import CvReview from '../components/Resume/Sections/CvReview';
+import LiveAtsPanel from '../components/Resume/Sections/LiveAtsPanel';
 import { scoreMatch } from '../components/Resume/Sections/scoreMatch';
 import { cleanResume } from '../components/Resume/Sections/resumeDoctor';
 import PreviewLoadingOverlay from '../components/Resume/PreviewLoadingOverlay';
@@ -3130,6 +3131,8 @@ export default function ResumeBuilder({ onBuildCoverLetter }) {
           <ResumeCheck data={resumeData} step={currentStepIndex} onApply={(fix) => setResumeData(fix)} onGoToStep={setCurrentStepIndex} />
           {/* The review of the whole CV as it is written now: a score, what works, what to fix in order of impact. Open on the last step. */}
           <CvReview data={resumeData} step={currentStepIndex} onGoToStep={setCurrentStepIndex} ats={atsResult} onOpenAts={() => setScoreSheetOpen(true)} />
+          {/* The same ATS score as the free checker, out of 100, kept up to date as the person types, with a feed of what each edit did. */}
+          <LiveAtsPanel data={resumeData} template={selectedTemplate} hiddenSections={hiddenSections} step={currentStepIndex} onGoToStep={setCurrentStepIndex} />
           {premium && hasJobTarget(jobTarget) && ActiveComponent !== PersonalInfo && (
             <JobTargetBar
               target={jobTarget}

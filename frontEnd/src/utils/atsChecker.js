@@ -397,12 +397,13 @@ function columnSwitches(blocks) {
   return n;
 }
 
-export function analyzeResume({ text, jobText = '', jobTitle = '', blocks = null, layout = null, now = new Date() } = {}) {
+export function analyzeResume({ text, jobText = '', jobTitle = '', jobKeywords = null, blocks = null, layout = null, now = new Date() } = {}) {
   const raw = String(text || '').replace(/\r/g, '');
   const lines = raw.split('\n');
   const plain = stripMarkup(raw);
   const words = wordsOf(plain).length;
-  const hasJob = String(jobText || '').trim().length >= 40;
+  const givenTerms = Array.isArray(jobKeywords) ? jobKeywords.filter((k) => k && String(k.term || '').trim()) : [];
+  const hasJob = String(jobText || '').trim().length >= 40 || givenTerms.length > 0;
 
   // Almost nothing came out of the file: a scan or a picture. A short resume that does have words is still scored (and told it is short).
   if (words < 15) {
@@ -543,7 +544,8 @@ export function analyzeResume({ text, jobText = '', jobTitle = '', blocks = null
 
   if (hasJob) {
     const skillsNorm = skillItems.map(norm).filter(Boolean);
-    const terms = extractJobKeywords(jobText);
+    // The builder already knows the job's keywords (the person confirmed them), so they are used as given.
+    const terms = givenTerms.length ? givenTerms.map((k) => ({ term: String(k.term).trim(), must: k.must === true, count: 1 })) : extractJobKeywords(jobText);
     const covered = [];
     const missing = [];
     let have = 0;
