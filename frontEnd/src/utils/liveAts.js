@@ -16,7 +16,7 @@
 */
 
 import { analyzeResume } from './atsChecker.js';
-import { stripMarkup, hasJobTarget } from '../components/Resume/Sections/atsScore.js';
+import { stripMarkup, hasJobTarget, norm, matchTerm, hasResultFigure } from '../components/Resume/Sections/atsScore.js';
 import { formatDate } from '../components/Resume/Sections/dateFormat.js';
 
 // Templates drawn as two columns. The checker caps the score at 84 for these, as it does for a two-column PDF.
@@ -57,62 +57,67 @@ const bulletLines = (text) =>
 
 const textOf = (v) => (typeof v === 'string' ? stripMarkup(v).trim() : '');
 
-export function resumeToCheckerText(data, { hiddenSections = [] } = {}) {
+/*
+  The resume as ordered blocks: a header (name and contact, no heading) and then one block per section, each with the
+  standard heading an ATS looks for. resumeToCheckerText joins them; the panel's "how an ATS reads your resume" shows them.
+    -> [{ key, heading, lines }]
+*/
+export function resumeToBlocks(data, { hiddenSections = [] } = {}) {
   const d = data || {};
   const p = d.personal || {};
   const hidden = new Set(hiddenSections);
-  const out = [];
+  const blocks = [];
+  const add = (key, heading, lines) => {
+    const clean = lines.filter((l) => typeof l === 'string' && l.trim());
+    if (clean.length) blocks.push({ key, heading, lines: clean });
+  };
 
   const name = [str(p.firstName), str(p.lastName)].filter(Boolean).join(' ');
-  if (name) out.push(name);
   const place = [str(p.city), str(p.province)].filter(Boolean).join(', ');
   const sites = (Array.isArray(p.websites) ? p.websites : []).map((w) => str(typeof w === 'string' ? w : w && (w.url || w.href || w.value))).filter(Boolean);
   const contact = [place, str(p.email), str(p.phone), ...sites].filter(Boolean).join(' | ');
-  if (contact) out.push(contact);
-  if (str(p.profession)) out.push(str(p.profession));
+  add('header', '', [name, contact, str(p.profession)]);
 
   const summary = textOf(d.summary);
-  if (summary && !hidden.has('summary')) out.push('', 'PROFESSIONAL SUMMARY', summary);
+  if (summary && !hidden.has('summary')) add('summary', 'PROFESSIONAL SUMMARY', [summary]);
 
   const jobs = (Array.isArray(d.experiences) ? d.experiences : []).filter((j) => j && (str(j.title) || str(j.employer)));
-  if (jobs.length) {
-    out.push('', 'WORK EXPERIENCE');
-    jobs.forEach((j) => {
-      out.push([str(j.title), str(j.employer), j.remote ? 'Remote' : str(j.location)].filter(Boolean).join(' | '));
-      const dates = range(when(j.startMonth, j.startYear), when(j.endMonth, j.endYear), j.current);
-      if (dates) out.push(dates);
-      out.push(...bulletLines(j.achievements));
-    });
-  }
+  add('experience', 'WORK EXPERIENCE', jobs.flatMap((j) => [
+    [str(j.title), str(j.employer), j.remote ? 'Remote' : str(j.location)].filter(Boolean).join(' | '),
+    range(when(j.startMonth, j.startYear), when(j.endMonth, j.endYear), j.current),
+    ...bulletLines(j.achievements),
+  ]));
 
   const schools = (Array.isArray(d.education) ? d.education : []).filter((e) => e && (str(e.institution) || str(e.degree)));
-  if (schools.length) {
-    out.push('', 'EDUCATION');
-    schools.forEach((e) => {
-      out.push([str(e.degree), str(e.field)].filter(Boolean).join(', '));
-      out.push([str(e.institution), str(e.location)].filter(Boolean).join(', '));
-      const done = when(e.gradMonth, e.gradYear);
-      if (done) out.push(done);
-      out.push(...bulletLines(e.achievements));
-    });
-  }
+  add('education', 'EDUCATION', schools.flatMap((e) => [
+    [str(e.degree), str(e.field)].filter(Boolean).join(', '),
+    [str(e.institution), str(e.location)].filter(Boolean).join(', '),
+    when(e.gradMonth, e.gradYear),
+    ...bulletLines(e.achievements),
+  ]));
 
   const skills = (Array.isArray(d.skills) ? d.skills : []).map((s) => str(s && (typeof s === 'string' ? s : s.text))).filter(Boolean);
-  if (skills.length && !hidden.has('skills')) out.push('', 'SKILLS', skills.join(', '));
+  if (skills.length && !hidden.has('skills')) add('skills', 'SKILLS', [skills.join(', ')]);
 
   const certs = d.certificates && d.certificates.enabled ? d.certificates.items || [] : [];
-  const certLines = certs.map((c) => [str(c.name), str(c.issuer), str(c.date)].filter(Boolean).join(', ')).filter(Boolean);
-  if (certLines.length && !hidden.has('certificates')) out.push('', 'CERTIFICATIONS', ...certLines);
+  if (!hidden.has('certificates')) add('certificates', 'CERTIFICATIONS', certs.map((c) => [str(c.name), str(c.issuer), str(c.date)].filter(Boolean).join(', ')));
 
   const projects = d.projects && d.projects.enabled ? d.projects.items || [] : [];
-  const projectLines = projects.flatMap((x) => [str(x.name || x.title), ...bulletLines(x.description)]).filter(Boolean);
-  if (projectLines.length && !hidden.has('projects')) out.push('', 'PROJECTS', ...projectLines);
+  if (!hidden.has('projects')) add('projects', 'PROJECTS', projects.flatMap((x) => [str(x.name || x.title), ...bulletLines(x.description)]));
 
   const langs = d.languages && d.languages.enabled ? d.languages.items || [] : [];
   const langLines = langs.map((l) => [str(l.name), str(l.level)].filter(Boolean).join(' - ')).filter(Boolean);
-  if (langLines.length && !hidden.has('languages')) out.push('', 'LANGUAGES', langLines.join(', '));
+  if (langLines.length && !hidden.has('languages')) add('languages', 'LANGUAGES', [langLines.join(', ')]);
 
-  return out.join('\n');
+  return blocks;
+}
+
+export function resumeToCheckerText(data, opts = {}) {
+  const skip = new Set(opts.skipSections || []);
+  return resumeToBlocks(data, opts)
+    .filter((b) => !skip.has(b.key))
+    .map((b) => [b.heading, ...b.lines].filter(Boolean).join('\n'))
+    .join('\n\n');
 }
 
 // The builder keeps the job as keywords, requirements and duties, not the advert itself. Rebuild something the checker can read.
@@ -194,6 +199,54 @@ const flatChecks = (result) => {
   return map;
 };
 
+
+// ---- C. practical help with achievement lines, from the person's own lines -------------------------------------------------
+const WEAK_OPENER = /^(?:responsible\s+for|duties\s+(?:included?|were)|tasked\s+with|in\s+charge\s+of|involved\s+in|worked\s+(?:on|with)|helped(?:\s+with)?|assisted\s+(?:with|in)|handled)\b/i;
+
+export const BEFORE_AFTER = {
+  before: 'Responsible for managing production.',
+  after: 'Managed daily production activities and coordinated three assistant managers to keep output on schedule.',
+  why: 'It starts with what you did, says who or what it covered and how big it was, and shows impact without inventing a financial result.',
+};
+
+export function achievementHelp(data) {
+  const lines = [];
+  (Array.isArray(data && data.experiences) ? data.experiences : []).forEach((j) => bulletLines(j && j.achievements).forEach((l) => lines.push(l.replace(/^-\s*/, ''))));
+  const weak = lines.filter((l) => WEAK_OPENER.test(l)).slice(0, 3).map((line) => ({ line, ask: 'Start with the verb for what you did (Managed, Built, Handled…), then say who or what it covered and how many or how often.' }));
+  const plain = lines.filter((l) => !WEAK_OPENER.test(l) && !hasResultFigure(l) && l.split(/\s+/).length >= 4).slice(0, Math.max(0, 3 - weak.length)).map((line) => ({ line, ask: 'Is there a real number here: how many people, items, customers or how often? Add it only if you know it.' }));
+  return { example: BEFORE_AFTER, lines: [...weak, ...plain], total: lines.length };
+}
+
+// ---- D. found / needs verification / not demonstrated -----------------------------------------------------------------------
+/*
+  Found                 the skill is shown in the work: it appears in a job, a project, the summary or a qualification.
+  Needs verification   it is only listed under Skills, or only partly matched (like "Microsoft Office" for Excel): mentioned, not shown.
+  Not demonstrated     nothing on the resume mentions it. That is not the same as the person not having the skill.
+*/
+export function keywordStatuses(keywords, data, hiddenSections) {
+  const evidence = norm(resumeToCheckerText(data, { hiddenSections, skipSections: ['skills', 'header'] }).replace(/['’]s\b/g, ''));
+  const everything = norm(resumeToCheckerText(data, { hiddenSections }).replace(/['’]s\b/g, ''));
+  const skills = (Array.isArray(data && data.skills) ? data.skills : []).map((s) => norm(str(s && (typeof s === 'string' ? s : s.text)))).filter(Boolean);
+  return keywords.map((k) => {
+    const shown = matchTerm(k.term, evidence, { skills: [] });
+    const anywhere = shown === 'full' ? 'full' : matchTerm(k.term, everything, { skills });
+    const status = shown === 'full' ? 'found' : anywhere === 'full' || anywhere === 'partial' || shown === 'partial' ? 'verify' : 'absent';
+    return { term: k.term, must: Boolean(k.must), kind: k.kind, status, why: status === 'verify' ? (anywhere === 'partial' || shown === 'partial' ? 'Only a related term appears, not this one.' : 'It is in your Skills list, but no job or project shows it in use.') : '' };
+  });
+}
+
+// ---- E. what an ATS reads, in the order it reads it -------------------------------------------------------------------------
+export function readingOrder(data, hiddenSections) {
+  const wordsIn = (lines) => (lines.join(' ').match(/[\p{L}\p{N}][\p{L}\p{N}'’+#./-]*/gu) || []).length;
+  return resumeToBlocks(data, { hiddenSections }).map((b) => ({
+    key: b.key,
+    heading: b.heading || 'Header',
+    words: wordsIn(b.lines),
+    lines: b.lines.length,
+    preview: b.lines.slice(0, 3).map((l) => (l.length > 110 ? `${l.slice(0, 107)}…` : l)),
+  }));
+}
+
 export function analyzeBuilder({ data, template, hiddenSections = [], now = new Date() } = {}) {
   const text = resumeToCheckerText(data, { hiddenSections });
   const target = data && data.jobTarget;
@@ -260,6 +313,10 @@ export function analyzeBuilder({ data, template, hiddenSections = [], now = new 
     checks: flatChecks(result),
     text,
     title: (target && target.title) || result.title,
+    help: achievementHelp(data),
+    reading: readingOrder(data, hiddenSections),
+    columns: Boolean(columnLayoutFor(template)),
+    keywordStatus: targeted ? keywordStatuses(scored, data, hiddenSections) : null,
     keywordGroups: targeted ? { technical: missing.filter((k) => k.kind === 'technical'), soft: missing.filter((k) => k.kind === 'soft'), covered, notScored } : null,
   };
 }

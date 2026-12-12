@@ -137,3 +137,49 @@ test('the advice on numbers and columns is honest', () => {
   assert.match(cols, /not a rule for every employer/i);
   assert.ok(r.fixFirst.every((f) => !/^Move everything into a single column/.test(f.text)));
 });
+
+// ---- found / needs verification / not demonstrated, achievement help, reading order ----
+import { keywordStatuses, achievementHelp, readingOrder, resumeToBlocks } from './liveAts.js';
+
+test('a skill shown in the work is Found; one only in the Skills list needs verification; one not there is not demonstrated', () => {
+  const d = devCv();
+  d.skills.push({ text: 'Axios' });
+  const st = Object.fromEntries(keywordStatuses([{ term: 'MongoDB' }, { term: 'Axios' }, { term: 'React.js' }], d).map((k) => [k.term, k]));
+  assert.equal(st.MongoDB.status, 'found');
+  assert.equal(st.Axios.status, 'verify');
+  assert.match(st.Axios.why, /Skills list/);
+  assert.equal(st['React.js'].status, 'absent');
+});
+
+test('analyzeBuilder exposes the three statuses for scored keywords only', () => {
+  const r = analyzeBuilder({ data: devCv(), template: 'ats-clean', now: NOW });
+  const terms = r.keywordStatus.map((k) => k.term);
+  assert.ok(terms.includes('React.js') && !terms.includes('updated CV'));
+  assert.ok(r.keywordStatus.every((k) => ['found', 'verify', 'absent'].includes(k.status)));
+});
+
+test('achievement help quotes the person’s own weak lines and never rewrites them with made-up results', () => {
+  const d = devCv();
+  d.experiences[0].achievements = '- Responsible for managing production\n- Styled interfaces with Tailwind CSS\n- Cut load time by 30%';
+  const h = achievementHelp(d);
+  assert.equal(h.lines[0].line, 'Responsible for managing production');
+  assert.match(h.lines[0].ask, /Start with the verb/);
+  assert.ok(h.lines.some((l) => l.line.startsWith('Styled interfaces')));
+  assert.ok(!h.lines.some((l) => /30%/.test(l.line)), 'a line that already has a figure is not flagged');
+  assert.ok(h.lines.every((l) => !/\d/.test(l.ask)));
+  assert.match(h.example.before, /Responsible for managing production/);
+});
+
+test('reading order lists the sections as the text is read, with counts and a preview', () => {
+  const order = readingOrder(devCv(), []);
+  assert.deepEqual(order.map((b) => b.key), ['header', 'summary', 'experience', 'education', 'skills']);
+  assert.equal(order[0].heading, 'Header');
+  assert.ok(order[2].preview[0].includes('Full-Stack Developer'));
+  assert.ok(order.every((b) => b.words > 0));
+  assert.deepEqual(resumeToBlocks(devCv(), { hiddenSections: ['skills'] }).map((b) => b.key).includes('skills'), false);
+});
+
+test('the result says whether the template is two-column', () => {
+  assert.equal(analyzeBuilder({ data: devCv(), template: 'parchment', now: NOW }).columns, true);
+  assert.equal(analyzeBuilder({ data: devCv(), template: 'ats-clean', now: NOW }).columns, false);
+});

@@ -119,6 +119,34 @@ function Stat({ value, label }) {
   );
 }
 
+// Before and after, then the person's own lines that need the same treatment. It never writes a result for them.
+function Writing({ help }) {
+  const { example, lines } = help;
+  return (
+    <div className="mt-3 space-y-3 rounded-[6px] bg-slate-50 px-3 py-3">
+      <div>
+        <p className="text-[12px] font-semibold text-slate-700">An example</p>
+        <p className="mt-1.5 break-words text-[12.5px] leading-snug text-slate-500"><span className="font-semibold text-[#a85a43]">Before: </span>{example.before}</p>
+        <p className="mt-1 break-words text-[12.5px] leading-snug text-slate-800"><span className="font-semibold text-emerald-700">After: </span>{example.after}</p>
+        <p className="mt-1 break-words text-[12px] leading-snug text-slate-500">{example.why}</p>
+      </div>
+      {lines.length > 0 && (
+        <div>
+          <p className="text-[12px] font-semibold text-slate-700">Lines on your resume to look at</p>
+          <ul className="mt-1.5 space-y-2">
+            {lines.map((l) => (
+              <li key={l.line} className="text-[12.5px] leading-snug text-slate-600">
+                <span className="break-words text-slate-800">“{l.line}”</span>
+                <span className="mt-0.5 block text-slate-500">{l.ask}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
 const SECTION_NAMES = { summary: 'Summary', experience: 'Experience', education: 'Education', skills: 'Skills', projects: 'Projects', certificates: 'Certificates', languages: 'Languages', interests: 'Interests', references: 'References' };
 
 const run = (data, template, hiddenSections) => {
@@ -212,6 +240,7 @@ export default function LiveAtsPanel({ data, template, hiddenSections, step, onG
           {result.fixFirst.length > 0 && (
             <div className="pt-4">
               <h3 className="px-4 text-[13px] font-semibold text-slate-900 sm:px-5">Fix these first</h3>
+              <p className="mt-0.5 px-4 text-[12px] leading-snug text-slate-500 sm:px-5">The points are an estimate of the improvement if the issue is genuinely resolved. Real results depend on what your resume says and what the job asks for. They are not guaranteed.</p>
               <ol className="mt-1 divide-y divide-slate-100">
                 {result.fixFirst.map((f, i) => {
                   const target = stepFor(f);
@@ -221,9 +250,10 @@ export default function LiveAtsPanel({ data, template, hiddenSections, step, onG
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                           <p className="break-words text-[14px] font-semibold leading-snug text-slate-900">{f.label}</p>
-                          <span className="rounded-[4px] bg-[#fff6f2] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#a85a43] ring-1 ring-[#e6b8a7]">up to +{f.gain}</span>
+                          <span title="Estimated improvement if this is genuinely resolved. Not guaranteed." className="rounded-[4px] bg-[#fff6f2] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#a85a43] ring-1 ring-[#e6b8a7]">up to +{f.gain} (estimate)</span>
                         </div>
                         <p className="mt-1 break-words text-[13px] leading-relaxed text-slate-600">{f.text}</p>
+                        {f.id === (result.fixFirst.find((x) => x.id === 'results' || x.id === 'verbs') || {}).id && result.help && <Writing help={result.help} />}
                         {onGoToStep && target !== undefined && target !== step && (
                           <button type="button" onClick={() => onGoToStep(target)} className={`mt-2 rounded-[5px] bg-white px-3 py-2 text-[13px] font-semibold text-slate-700 ring-1 ring-slate-300 transition-colors hover:bg-slate-50 ${FOCUS}`}>
                             Open {STEP_NAME[target]}
@@ -256,35 +286,47 @@ export default function LiveAtsPanel({ data, template, hiddenSections, step, onG
           {result.mode === 'job' && (
             <div className="border-t border-slate-100 pt-4">
               <SectionTitle note="Checked against the job you are targeting.">Match with the job{result.title ? `: ${result.title}` : ''}</SectionTitle>
-              {result.keywords && result.keywordGroups && (
-                <div className="px-4 pt-3 sm:px-5">
-                  <p className="text-[13px] text-slate-800">
-                    <span className="font-semibold tabular-nums">{result.keywords.pct}%</span> of the skills the job asks for are on your resume
-                    <span className="text-slate-500"> ({result.keywords.covered.length} found, {result.keywords.missing.length} missing)</span>
-                  </p>
-                  <span className="mt-2 block h-1.5 w-full overflow-hidden rounded-full bg-slate-100" aria-hidden="true"><span className="block h-full rounded-full bg-emerald-500" style={{ width: `${result.keywords.pct}%` }} /></span>
-                  {result.keywords.covered.length > 0 && (
-                    <p className="mt-3 break-words text-[12.5px] leading-relaxed text-slate-600"><span className="font-semibold text-slate-800">Found: </span>{result.keywords.covered.map((k) => k.term).join(', ')}.</p>
-                  )}
-                  {result.keywordGroups.technical.length > 0 && (
-                    <p className="mt-2 break-words text-[12.5px] leading-relaxed text-slate-600">
-                      <span className="font-semibold text-slate-800">Tools and skills not on your resume: </span>
-                      {result.keywordGroups.technical.map((k) => `${k.term}${k.must ? ' (required)' : k.partial ? ' (only partly)' : ''}`).join(', ')}.
+              {result.keywords && result.keywordStatus && (() => {
+                const by = (st) => result.keywordStatus.filter((k) => k.status === st);
+                const found = by('found');
+                const verify = by('verify');
+                const absent = by('absent');
+                const tag = (k) => `${k.term}${k.must ? ' (required)' : ''}`;
+                return (
+                  <div className="px-4 pt-3 sm:px-5">
+                    <p className="text-[13px] leading-relaxed text-slate-800">
+                      Your resume contains <span className="font-semibold tabular-nums">{result.keywords.pct}%</span> of the skills and requirements identified in this job advert. This measures keyword coverage, not your likelihood of being shortlisted.
                     </p>
-                  )}
-                  {result.keywordGroups.soft.length > 0 && (
-                    <p className="mt-2 break-words text-[12.5px] leading-relaxed text-slate-600">
-                      <span className="font-semibold text-slate-800">Ways of working not shown: </span>
-                      {result.keywordGroups.soft.map((k) => k.term).join(', ')}. Show these through what you did, not by listing them.
-                    </p>
-                  )}
-                  {(result.keywordGroups.technical.length > 0 || result.keywordGroups.soft.length > 0) && (
-                    <p className="mt-2 rounded-[6px] bg-slate-50 px-3 py-2 text-[12.5px] leading-relaxed text-slate-600">
-                      Add only what you have really used. A keyword you cannot talk about in an interview costs more than it earns. If you have used one, name it in your Skills list and in a line about the work.
-                    </p>
-                  )}
-                </div>
-              )}
+                    <span className="mt-2 block h-1.5 w-full overflow-hidden rounded-full bg-slate-100" aria-hidden="true"><span className="block h-full rounded-full bg-emerald-500" style={{ width: `${result.keywords.pct}%` }} /></span>
+                    <p className="mt-1.5 text-[12px] tabular-nums text-slate-500">{result.keywordStatus.length} identified: {found.length} found, {verify.length} need verification, {absent.length} not demonstrated. The percentage counts required skills three times and counts any mention, including your Skills list; the groups below show where each one is actually backed up.</p>
+
+                    <dl className="mt-3 space-y-3">
+                      <div>
+                        <dt className="flex items-center gap-2 text-[12.5px] font-semibold text-slate-900"><span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />Found <span className="font-normal text-slate-500">(shown in your work, projects or summary)</span></dt>
+                        <dd className="mt-1 break-words pl-4 text-[12.5px] leading-relaxed text-slate-600">{found.length ? `${found.map((k) => k.term).join(', ')}.` : 'None of them is shown in your work yet.'}</dd>
+                      </div>
+                      <div>
+                        <dt className="flex items-center gap-2 text-[12.5px] font-semibold text-slate-900"><span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden="true" />Needs verification <span className="font-normal text-slate-500">(mentioned, but not shown in use)</span></dt>
+                        <dd className="mt-1 pl-4 text-[12.5px] leading-relaxed text-slate-600">
+                          {verify.length === 0 ? 'None.' : (
+                            <ul className="space-y-1">
+                              {verify.map((k) => (<li key={k.term} className="break-words"><span className="text-slate-800">{tag(k)}</span><span className="text-slate-500">: {k.why}</span></li>))}
+                            </ul>
+                          )}
+                          {verify.length > 0 && <span className="mt-1.5 block text-slate-500">If you have used it, add a line under the job or project that shows how.</span>}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="flex items-center gap-2 text-[12.5px] font-semibold text-slate-900"><span className="h-2 w-2 rounded-full bg-[#d9856b]" aria-hidden="true" />Not demonstrated <span className="font-normal text-slate-500">(nothing on the resume mentions it)</span></dt>
+                        <dd className="mt-1 break-words pl-4 text-[12.5px] leading-relaxed text-slate-600">
+                          {absent.length ? `${absent.map(tag).join(', ')}.` : 'None.'}
+                          {absent.length > 0 && <span className="mt-1.5 block text-slate-500">Not on your resume is not the same as not in your experience. Add one only if you have really used it, with a line that shows where; skip the rest. A keyword you cannot talk about in an interview costs more than it earns.</span>}
+                        </dd>
+                      </div>
+                    </dl>
+                  </div>
+                );
+              })()}
               {result.keywordGroups && result.keywordGroups.notScored.length > 0 && (
                 <div className="mt-4 border-t border-slate-100 pt-3">
                   <SectionTitle note="In the job advert, but not scored as keywords, because words alone should not decide them.">Check these yourself</SectionTitle>
@@ -314,6 +356,41 @@ export default function LiveAtsPanel({ data, template, hiddenSections, step, onG
               )}
             </div>
           )}
+
+          <details className="group border-t border-slate-100">
+            <summary className={`flex cursor-pointer list-none items-center gap-3 px-4 py-3.5 sm:px-5 [&::-webkit-details-marker]:hidden ${FOCUS}`}>
+              <span className="transition-transform duration-200 group-open:rotate-90 motion-reduce:transition-none"><Chevron open={false} /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[13px] font-semibold text-slate-900">How an ATS reads your resume</span>
+                <span className="mt-0.5 block text-[12px] leading-snug text-slate-500">{result.reading.filter((b) => b.key !== 'header').length} {result.reading.filter((b) => b.key !== 'header').length === 1 ? 'section' : 'sections'} found, in the order we read them</span>
+              </span>
+            </summary>
+            <div className="px-4 pb-4 sm:px-5">
+              {result.columns ? (
+                <p className="rounded-[6px] bg-[#fff6f2] px-3 py-2.5 text-[12.5px] leading-relaxed text-[#8a4632]">
+                  Your resume uses two columns. We found the sections below, reading each one top to bottom. Some ATS platforms may read the columns in a different order, for example the side column first, or across both columns line by line. If an application form fills in your details wrongly, this is the likely cause.
+                </p>
+              ) : (
+                <p className="rounded-[6px] bg-slate-50 px-3 py-2.5 text-[12.5px] leading-relaxed text-slate-600">Your resume is a single column, so it reads from top to bottom in this order.</p>
+              )}
+              <ol className="mt-3 space-y-3">
+                {result.reading.map((b, i) => (
+                  <li key={b.key} className="flex gap-3">
+                    <span className="mt-0.5 w-5 shrink-0 text-right text-[12.5px] font-bold tabular-nums text-slate-400" aria-hidden="true">{i + 1}.</span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[13px] font-semibold text-slate-900">{b.heading === 'Header' ? 'Header (name and contact)' : b.heading.charAt(0) + b.heading.slice(1).toLowerCase()} <span className="font-normal tabular-nums text-slate-500">· {b.words} words</span></p>
+                      {b.preview.map((l, n) => (<p key={n} className="mt-0.5 break-words text-[12px] leading-snug text-slate-500">{l}</p>))}
+                      {b.lines > b.preview.length && <p className="mt-0.5 text-[12px] text-slate-400">and {b.lines - b.preview.length} more {b.lines - b.preview.length === 1 ? 'line' : 'lines'}</p>}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+              {['experience', 'education', 'skills'].filter((k) => !result.reading.some((b) => b.key === k)).map((k) => (
+                <p key={k} className="mt-3 text-[12.5px] leading-relaxed text-[#a85a43]">Not found: {SECTION_NAMES[k]}. An ATS would not see this section.</p>
+              ))}
+              <p className="mt-3 text-[12px] leading-snug text-slate-500">This is the text we read from what you have entered. Your downloaded PDF’s own layout decides the final reading order in each ATS.</p>
+            </div>
+          </details>
 
           <div className="border-t border-slate-100 pt-4">
             <SectionTitle note="Every area of the score, with the points it earns. Open one to see each check.">Full breakdown</SectionTitle>
