@@ -205,7 +205,7 @@ export default function LiveAtsPanel({ data, template, hiddenSections, step, onG
 
           {result.capped === 'columns' && (
             <p className="mx-4 mt-3 rounded-[6px] bg-[#fff6f2] px-3 py-2.5 text-[13px] leading-relaxed text-[#8a4632] sm:mx-5">
-              This template uses two columns, which holds the score at 84. Many ATS read across a row or skip a column. A one-column template lifts it.
+              This template uses two columns, so the score is held at 84. That is a precaution, not a rule: many modern systems read columns correctly, and a person reading it directly will not mind. For an online application form or a large company’s portal, a one-column template is the safer choice.
             </p>
           )}
 
@@ -256,23 +256,46 @@ export default function LiveAtsPanel({ data, template, hiddenSections, step, onG
           {result.mode === 'job' && (
             <div className="border-t border-slate-100 pt-4">
               <SectionTitle note="Checked against the job you are targeting.">Match with the job{result.title ? `: ${result.title}` : ''}</SectionTitle>
-              {result.keywords && (
+              {result.keywords && result.keywordGroups && (
                 <div className="px-4 pt-3 sm:px-5">
                   <p className="text-[13px] text-slate-800">
-                    <span className="font-semibold tabular-nums">{result.keywords.pct}%</span> of the job’s keywords are on your resume
+                    <span className="font-semibold tabular-nums">{result.keywords.pct}%</span> of the skills the job asks for are on your resume
                     <span className="text-slate-500"> ({result.keywords.covered.length} found, {result.keywords.missing.length} missing)</span>
                   </p>
                   <span className="mt-2 block h-1.5 w-full overflow-hidden rounded-full bg-slate-100" aria-hidden="true"><span className="block h-full rounded-full bg-emerald-500" style={{ width: `${result.keywords.pct}%` }} /></span>
                   {result.keywords.covered.length > 0 && (
                     <p className="mt-3 break-words text-[12.5px] leading-relaxed text-slate-600"><span className="font-semibold text-slate-800">Found: </span>{result.keywords.covered.map((k) => k.term).join(', ')}.</p>
                   )}
-                  {result.keywords.missing.length > 0 && (
+                  {result.keywordGroups.technical.length > 0 && (
                     <p className="mt-2 break-words text-[12.5px] leading-relaxed text-slate-600">
-                      <span className="font-semibold text-slate-800">Missing: </span>
-                      {result.keywords.missing.map((k) => `${k.term}${k.must ? ' (required)' : k.partial ? ' (only partly)' : ''}`).join(', ')}.
-                      <span className="text-slate-500"> Add only what you genuinely have, in your skills list or in a line about the work.</span>
+                      <span className="font-semibold text-slate-800">Tools and skills not on your resume: </span>
+                      {result.keywordGroups.technical.map((k) => `${k.term}${k.must ? ' (required)' : k.partial ? ' (only partly)' : ''}`).join(', ')}.
                     </p>
                   )}
+                  {result.keywordGroups.soft.length > 0 && (
+                    <p className="mt-2 break-words text-[12.5px] leading-relaxed text-slate-600">
+                      <span className="font-semibold text-slate-800">Ways of working not shown: </span>
+                      {result.keywordGroups.soft.map((k) => k.term).join(', ')}. Show these through what you did, not by listing them.
+                    </p>
+                  )}
+                  {(result.keywordGroups.technical.length > 0 || result.keywordGroups.soft.length > 0) && (
+                    <p className="mt-2 rounded-[6px] bg-slate-50 px-3 py-2 text-[12.5px] leading-relaxed text-slate-600">
+                      Add only what you have really used. A keyword you cannot talk about in an interview costs more than it earns. If you have used one, name it in your Skills list and in a line about the work.
+                    </p>
+                  )}
+                </div>
+              )}
+              {result.keywordGroups && result.keywordGroups.notScored.length > 0 && (
+                <div className="mt-4 border-t border-slate-100 pt-3">
+                  <SectionTitle note="In the job advert, but not scored as keywords, because words alone should not decide them.">Check these yourself</SectionTitle>
+                  <ul className="mt-2 divide-y divide-slate-100">
+                    {result.keywordGroups.notScored.map((k) => (
+                      <li key={k.term} className="px-4 py-2.5 sm:px-5">
+                        <p className="break-words text-[13px] font-semibold text-slate-900">{k.term}</p>
+                        <p className="mt-0.5 break-words text-[12.5px] leading-relaxed text-slate-600">{k.note}</p>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               )}
               {result.qualifications && result.qualifications.length > 0 && (

@@ -132,6 +132,61 @@ export function jobTextFromTarget(target) {
   return text.length >= 40 ? text : '';
 }
 
+
+/*
+  Not every phrase in a job advert is a skill. "Updated CV" and "GitHub profile" are things to do, "IT qualifications" is
+  something you either hold or do not, and "healthcare applications" is a field you either worked in or did not. Scoring
+  them as keywords tells the person to add words that may not be true, so they are sorted out first:
+
+    technical       tools, languages and methods              scored
+    soft            analytical, problem-solving ...          scored
+    qualification   degrees, certificates, bootcamps          not scored: checked against Education and Certificates
+    domain          an industry or field                      not scored: only if the person really worked in it
+    profile         a GitHub or portfolio link                not scored: a contact-details tip
+    document        "updated CV"                              not scored: not a skill at all
+*/
+const DOCUMENT = /\b(?:updated?|current|latest|tailored|attached|your)\s+(?:cv|resume|r[eé]sum[eé])\b|^(?:cv|resume|r[eé]sum[eé])$/i;
+const PROFILE = /\b(?:github|gitlab|linkedin|bitbucket|behance|dribbble|stack\s?overflow|portfolio|personal\s+website)\b.*\b(?:profile|account|link|page|url|site)\b|^portfolio$/i;
+const QUALIFICATION = /\b(?:qualifications?|certificates?|certifications?|certified|degree|diploma|bootcamp|matric|nqf|national\s+certificate|honours?|bsc|bcom|training)\b/i;
+const DOMAIN = /\b(?:healthcare|health\s?care|medical|fintech|banking|insurance|retail|e-?commerce|logistics|mining|telecoms?|education|government|legal|real\s+estate)\b.*\b(?:applications?|solutions?|industry|sector|systems?|software|domain|products?)\b/i;
+const SOFT = /^(?:analytical|analytic|problem[\s-]?solving|communication|teamwork|team\s?player|collaboration|leadership|time\s+management|attention\s+to\s+detail|critical\s+thinking|adaptab\w+|creativ\w+|initiative|self[\s-]?motivated)$/i;
+
+export const keywordKind = (term) => {
+  const t = String(term || '').trim();
+  if (DOCUMENT.test(t)) return 'document';
+  if (PROFILE.test(t)) return 'profile';
+  if (QUALIFICATION.test(t)) return 'qualification';
+  if (DOMAIN.test(t)) return 'domain';
+  if (SOFT.test(t)) return 'soft';
+  return 'technical';
+};
+
+const SCORED_KINDS = new Set(['technical', 'soft']);
+
+// "Junior Software Developer / Full-Stack Developer Intern" is two titles. Match the one the resume already has.
+const LEVEL = /\b(?:junior|senior|jr|sr|intern(?:ship)?|graduate|trainee|entry[\s-]level|lead|principal)\b/gi;
+const compact = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+export const titleAlternatives = (title) =>
+  String(title || '')
+    .split(/\s*(?:\/|\||\bor\b|,)\s*/i)
+    .map((t) => t.trim())
+    .filter((t) => t.length >= 3);
+
+const pickTitle = (title, text) => {
+  const alts = titleAlternatives(title);
+  if (alts.length < 2) return { chosen: title || '', alts, matched: false };
+  const hay = compact(text);
+  const hit = alts.find((a) => {
+    const core = compact(a.replace(LEVEL, ' '));
+    return core.length >= 6 && hay.includes(core);
+  });
+  return { chosen: hit || alts[0], alts, matched: Boolean(hit) };
+};
+
+// Wording the panel shows instead of the checker page's, where the checker's is too blunt for someone who is paying for advice.
+const FIX_FIGURES = 'Add a real figure wherever you have one: a percentage, an amount, a team size or the time saved. Use only numbers you can back up. Where you have none, say how big or how often (“weekly reports for 12 branches”) or leave the number out.';
+const FIX_COLUMNS = 'Two columns can scramble the reading order in some applicant tracking systems, mainly older ones and some online application forms. It is not a rule for every employer. For an online form or a large company’s portal, use a one-column template; for a person reading it directly, columns are fine.';
+
 const flatChecks = (result) => {
   const map = {};
   (result.parts || []).forEach((part) => (part.checks || []).forEach((c) => { const total = (part.checks || []).reduce((n, x) => n + (x.pts || 1), 0) || 1;
@@ -143,15 +198,70 @@ export function analyzeBuilder({ data, template, hiddenSections = [], now = new 
   const text = resumeToCheckerText(data, { hiddenSections });
   const target = data && data.jobTarget;
   const jobText = jobTextFromTarget(target);
+  const targeted = hasJobTarget(target);
+
+  // Sort the advert's keywords. Only skills and ways of working are scored; the rest become advice (see keywordKind).
+  const all = targeted ? target.keywords.map((k) => ({ ...k, kind: keywordKind(k.term) })) : [];
+  const scored = all.filter((k) => SCORED_KINDS.has(k.kind));
+  const title = pickTitle(target && target.title, text);
+
   const result = analyzeResume({
     text,
     jobText,
-    jobTitle: target && target.title ? target.title : '',
-    jobKeywords: hasJobTarget(target) ? target.keywords : null,
+    jobTitle: title.chosen,
+    jobKeywords: targeted ? scored : null,
     layout: columnLayoutFor(template),
     now,
   });
-  return { ...result, checks: flatChecks(result), text };
+  if (!result.readable) return { ...result, checks: {}, text };
+
+  // Wording for the panel (the checker page keeps its own).
+  const reword = new Map();
+  result.parts.forEach((part) =>
+    part.checks.forEach((c) => {
+      let fix = null;
+      if (part.id === 'results' && c.id === 'figures') fix = FIX_FIGURES;
+      else if (part.id === 'readable' && c.id === 'columns') fix = FIX_COLUMNS;
+      else if (part.id === 'keywords' && c.id === 'kw' && result.keywords) {
+        const ask = result.keywords.missing.filter((k) => k.must).concat(result.keywords.missing.filter((k) => !k.must)).slice(0, 4).map((k) => k.term);
+        if (ask.length) fix = `Add the ones you genuinely have, in your Skills list or in a line about the work: ${ask.join(', ')}. Skip any you have not used; a keyword you cannot talk about in an interview costs more than it earns.`;
+      } else if (part.id === 'title' && c.id === 'title' && title.alts.length > 1 && !title.matched) {
+        fix = `The job is advertised as ${title.alts.map((t) => `“${t}”`).join(' or ')}. If one of these describes you, use it in your headline or summary. If you are not an intern or a junior, do not claim it; a close title you really hold is better.`;
+      }
+      if (fix) { reword.set(c.fix, fix); c.fix = fix; }
+    })
+  );
+  result.fixFirst.forEach((f) => { if (reword.has(f.text)) f.text = reword.get(f.text); });
+  if (title.alts.length > 1 && title.matched) {
+    const t = result.parts.find((p) => p.id === 'title');
+    if (t) t.checks.forEach((c) => { c.detail = `You use “${title.chosen}”, one of the titles the job accepts`; });
+  }
+
+  // The keywords that were kept out of the score, each with what to do about it.
+  const hasLink = (re) => {
+    const sites = (data && data.personal && Array.isArray(data.personal.websites) ? data.personal.websites : []).map((w) => (typeof w === 'string' ? w : w && (w.url || w.href || w.value) || '')).join(' ');
+    return re.test(`${sites} ${text.split('\n').slice(0, 4).join(' ')}`);
+  };
+  const advice = (k) => {
+    if (k.kind === 'document') return { ...k, note: 'Not a skill. Just make sure your CV is up to date before you send it.' };
+    if (k.kind === 'profile') {
+      const re = /github/i.test(k.term) ? /github/i : /linkedin/i.test(k.term) ? /linkedin/i : /gitlab/i.test(k.term) ? /gitlab/i : /behance/i.test(k.term) ? /behance/i : /portfolio|website|https?:\/\/|www\./i;
+      return { ...k, note: hasLink(re) ? 'Already in your contact details.' : 'Not a skill: a link. If it shows real work, add it to your contact details.' };
+    }
+    if (k.kind === 'qualification') return { ...k, note: 'Checked against what you actually hold, not by wording. List only qualifications you have or are working towards, with the year.' };
+    return { ...k, note: 'A field, not a skill. Mention it only if you have really worked in it (a project, an internship). Do not add it to match the advert.' };
+  };
+  const notScored = all.filter((k) => !SCORED_KINDS.has(k.kind)).map(advice);
+  const missing = result.keywords ? result.keywords.missing.map((k) => ({ ...k, kind: keywordKind(k.term) })) : [];
+  const covered = result.keywords ? result.keywords.covered.map((k) => ({ ...k, kind: keywordKind(k.term) })) : [];
+
+  return {
+    ...result,
+    checks: flatChecks(result),
+    text,
+    title: (target && target.title) || result.title,
+    keywordGroups: targeted ? { technical: missing.filter((k) => k.kind === 'technical'), soft: missing.filter((k) => k.kind === 'soft'), covered, notScored } : null,
+  };
 }
 
 /*
