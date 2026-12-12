@@ -855,6 +855,7 @@ const Tabs = ({ tabs, value, onChange }) => {
             >
               {tab.label}
               {tab.alert && <span className="absolute right-1 top-1.5 h-[6px] w-[6px] rounded-full bg-[#d1622b]" aria-hidden="true" />}
+              {tab.badge != null && <span className="ml-1.5 hidden rounded-full bg-slate-900/10 px-1.5 text-[11px] tabular-nums @min-[520px]:inline" aria-hidden="true">{tab.badge}</span>}
               {tab.badge != null && <span className="sr-only">, {tab.badge} to look at</span>}
             </button>
           );
@@ -863,21 +864,6 @@ const Tabs = ({ tabs, value, onChange }) => {
     </div>
   );
 };
-
-// One of the three ratings at the top of the Overview. Tap it and the tab that explains it opens.
-const RatingTile = ({ title, rating, detail, onClick }) => (
-  <button
-    type="button"
-    onClick={onClick}
-    className={`flex min-h-[128px] min-w-0 flex-col items-start justify-between rounded-2xl bg-white p-2.5 text-left transition-shadow min-[400px]:p-3.5 hover:shadow-[0_4px_14px_rgba(15,23,42,.08)] ${FOCUS}`}
-  >
-    <span className="max-w-full text-[13px] font-medium leading-snug text-slate-900 [overflow-wrap:anywhere] min-[400px]:text-[15px]">{title}</span>
-    <span>
-      <span className="block text-[19px] font-semibold leading-none min-[400px]:text-[21px]" style={{ color: rating.color }}>{rating.word}</span>
-      <span className="mt-1.5 block text-[12px] leading-tight text-slate-500">{detail}</span>
-    </span>
-  </button>
-);
 
 // A white card with a title and a chevron that folds it away.
 const Fold = ({ title, defaultOpen = true, children }) => {
@@ -904,74 +890,70 @@ const Fold = ({ title, defaultOpen = true, children }) => {
   );
 };
 
-// One written part of the Overview: "Keywords & skills · Good", what it means in a sentence, and what to improve.
-const OverviewSection = ({ section }) => (
-  <div className="border-t border-slate-100 pt-5 first:border-0 first:pt-0">
-    <h3 className="text-[16px] font-semibold leading-snug text-slate-900">
-      {section.title}
-      <span className="mx-1.5 text-slate-300">{'\u00B7'}</span>
-      <span style={{ color: section.rating.color }}>{section.rating.word}</span>
-    </h3>
-    <p className="mt-2 text-[14.5px] leading-relaxed text-slate-700">{section.text}</p>
-    {section.items.length > 0 && (
-      <>
-        <p className="mt-3 text-[14.5px] font-semibold text-slate-900">To improve:</p>
-        <ul className="mt-1.5 space-y-1">
-          {section.items.map((item) => (
-            <li key={item.label}>
-              <button type="button" onClick={item.onClick} className={`flex w-full items-start gap-2.5 rounded-md py-1 text-left text-[14px] leading-snug text-slate-700 transition-colors hover:text-[#0f6cbd] ${FOCUS}`}>
-                <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: BLUE }} aria-hidden="true" />
-                <span className="min-w-0">
-                  {item.label}
-                  {item.must && <span className="ml-1.5 text-[12px] font-semibold text-[#d03c3c]">required</span>}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </>
+// One area of the match: its rating, what it means, exactly what to do, and the way to the full list.
+const AreaCard = ({ area }) => (
+  <section className="flex min-w-0 flex-col rounded-2xl bg-white p-4 sm:p-5 @min-[600px]:[&:last-child:nth-child(odd)]:col-span-2">
+    <div className="flex items-start justify-between gap-3">
+      <h3 className="text-[15px] font-semibold text-slate-900">{area.title}</h3>
+      <span className="shrink-0 rounded-full px-2.5 py-1 text-[12.5px] font-semibold" style={{ color: area.rating.color, background: `${area.rating.color}1a` }}>{area.rating.word}</span>
+    </div>
+    <p className="mt-1 text-[22px] font-semibold leading-tight text-slate-900">{area.detail}</p>
+    <p className="mt-1.5 text-[13.5px] leading-relaxed text-slate-600">{area.text}</p>
+    {area.items.length > 0 && (
+      <ol className={`mt-3 ${area.id === 'keywords' ? 'flex flex-wrap gap-2' : 'divide-y divide-slate-100'}`}>
+        {area.items.map((item, i) => (
+          <li key={item.label}>
+            <button
+              type="button"
+              onClick={item.onClick}
+              className={`text-left text-[13.5px] leading-snug transition-colors hover:text-[#0f6cbd] ${FOCUS} ${area.id === 'keywords' ? 'rounded-lg bg-[#fdeeee] px-2.5 py-1.5 font-medium text-[#a82d2d]' : 'flex w-full gap-2.5 py-2 text-slate-700'}`}
+            >
+              {area.id !== 'keywords' && <span className="w-4 shrink-0 font-semibold tabular-nums text-slate-400">{i + 1}</span>}
+              <span className="min-w-0">{item.label}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
     )}
-  </div>
+    <div className="mt-auto pt-4">
+      <button type="button" onClick={area.onClick} className={`w-full rounded-lg py-2.5 text-[13.5px] font-semibold ${FOCUS}`} style={{ background: BLUE_SOFT, color: '#0f6cbd' }}>
+        See all
+      </button>
+    </div>
+  </section>
 );
 
-const OverviewTab = ({ result, tiles, sections, shown, ready }) => {
+const OverviewTab = ({ result, areas, shown, ready }) => {
   const index = tierIndex(result.score);
   const next = TIERS[index + 1];
   return (
     <div className="space-y-3">
-      <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))` }}>
-        {tiles.map((tile) => (
-          <RatingTile key={tile.title} {...tile} />
-        ))}
-      </div>
-
-      <Fold title="Overview">
-        <div className="flex items-end justify-between gap-4">
-          <p className="flex items-baseline leading-none" aria-hidden="true">
-            <span className="text-[44px] font-semibold tabular-nums tracking-[-0.03em] text-slate-900">{shown}</span>
-            <span className="ml-1.5 text-base font-medium text-slate-400">/100</span>
-          </p>
-          <div className="pb-0.5 text-right">
-            <p className="text-[16px] font-semibold" style={{ color: tierInk(index) }}>{scoreLabel(result.score)}</p>
-            <p className="mt-0.5 text-[13px] text-slate-500">
-              {next ? `${next.from - result.score} point${next.from - result.score === 1 ? '' : 's'} to ${next.name}` : 'Top band reached'}
+      <section className="grid items-center gap-5 rounded-2xl bg-white p-4 sm:p-5 @min-[600px]:grid-cols-2" aria-label="Score">
+        <div>
+          <div className="flex items-end justify-between gap-4">
+            <p className="flex items-baseline leading-none" aria-hidden="true">
+              <span className="text-[52px] font-semibold tabular-nums tracking-[-0.03em] text-slate-900">{shown}</span>
+              <span className="ml-1.5 text-base font-medium text-slate-400">/100</span>
             </p>
+            <div className="pb-1 text-right">
+              <p className="text-[16px] font-semibold" style={{ color: tierInk(index) }}>{scoreLabel(result.score)}</p>
+              <p className="mt-0.5 text-[13px] text-slate-500">
+                {next ? `${next.from - result.score} point${next.from - result.score === 1 ? '' : 's'} to ${next.name}` : 'Top band reached'}
+              </p>
+            </div>
+          </div>
+          <div className="mt-4">
+            <TierMeter score={result.score} ready={ready} />
           </div>
         </div>
-        <div className="mt-4">
-          <TierMeter score={result.score} ready={ready} />
-        </div>
+        <NextMove move={insight(result, false)} />
+      </section>
 
-        <div className="mt-5">
-          <NextMove move={insight(result, false)} />
-        </div>
-
-        <div className="mt-6 space-y-5">
-          {sections.map((section) => (
-            <OverviewSection key={section.title} section={section} />
-          ))}
-        </div>
-      </Fold>
+      <div className="grid gap-3 @min-[600px]:grid-cols-2">
+        {areas.map((area) => (
+          <AreaCard key={area.id} area={area} />
+        ))}
+      </div>
 
       <Fold title="Where your points come from" defaultOpen={false}>
         <Breakdown parts={result.parts} ready={ready} />
@@ -1202,8 +1184,6 @@ const Panel = ({ result, target, data, onClose, onEdit }) => {
       items: check.items.filter((item) => item.status !== 'met').slice(0, 3).map((item) => ({ label: item.title, onClick: () => openTab('requirements') })),
     });
   }
-  const tiles = parts.map(({ title, rating, detail, onClick }) => ({ title, rating, detail, onClick }));
-  const sections = parts.map(({ title, rating, text, items }) => ({ title, rating, text, items }));
 
   // "How to fix this" on a requirement card: the To fix page, with that finding open.
   const fixFor = (item) => {
@@ -1224,14 +1204,13 @@ const Panel = ({ result, target, data, onClose, onEdit }) => {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="jm-panel absolute inset-x-0 bottom-0 flex h-[90vh] max-h-[90vh] flex-col overflow-hidden rounded-t-[28px] shadow-2xl lg:inset-x-auto lg:bottom-3 lg:right-3 lg:top-3 lg:h-auto lg:max-h-none lg:w-[450px] lg:rounded-[28px]"
+        className="jm-panel absolute inset-0 flex h-[100dvh] flex-col overflow-hidden shadow-2xl lg:left-1/2 lg:rounded-l-3xl"
         style={{ background: PAGE }}
       >
-        <div ref={bodyRef} className="pro-scroll min-h-0 flex-1 overflow-y-auto">
+        <div ref={bodyRef} className="pro-scroll @container min-h-0 flex-1 overflow-y-auto">
           {/* Header: which job this is for. It is the top of the scrolling page; the tabs stay. */}
-          <div ref={heroRef} className="px-3 pb-2 pt-3 sm:px-4 sm:pt-4">
-            <span className="mx-auto mb-3 block h-1 w-10 rounded-full bg-slate-300 lg:hidden" aria-hidden="true" />
-            <div className="rounded-2xl bg-white px-4 py-4 sm:px-5">
+          <div ref={heroRef} className="mx-auto max-w-[860px] px-3 pb-2 sm:px-5" style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}>
+                        <div className="rounded-2xl bg-white px-4 py-4 sm:px-5">
               <div className="flex items-center justify-between gap-3">
                 <p className="min-w-0 truncate text-[14px] text-slate-500">
                   Job match for{target.company ? <span> {'\u00B7'} {target.company}</span> : null}
@@ -1286,11 +1265,11 @@ const Panel = ({ result, target, data, onClose, onEdit }) => {
           </div>
 
           <div ref={tabsRef} className="sticky top-0 z-10 px-3 pb-2 pt-1 sm:px-4" style={{ background: PAGE }}>
-            <Tabs tabs={tabs} value={page} onChange={openTab} />
+            <div className="mx-auto max-w-[828px]"><Tabs tabs={tabs} value={page} onChange={openTab} /></div>
           </div>
 
-          <div role="tabpanel" id="jm-tabpanel" aria-labelledby={`jm-tab-${page}`} className="px-3 pb-4 pt-1 sm:px-4" style={{ minHeight: panelMin }}>
-            {page === 'overview' && <OverviewTab result={result} tiles={tiles} sections={sections} shown={shown} ready={ready} />}
+          <div role="tabpanel" id="jm-tabpanel" aria-labelledby={`jm-tab-${page}`} className="mx-auto max-w-[860px] px-3 pb-5 pt-1 sm:px-5" style={{ minHeight: panelMin }}>
+            {page === 'overview' && <OverviewTab result={result} areas={parts} shown={shown} ready={ready} />}
             {page !== 'overview' && (
               <div className="rounded-2xl bg-white p-4 sm:p-5">
                 {page === 'fix' && review && <FixList review={review} focusId={focusId} onFocused={() => setFocusId(null)} />}
@@ -1302,7 +1281,7 @@ const Panel = ({ result, target, data, onClose, onEdit }) => {
         </div>
 
         {/* Footer */}
-        <div className="flex shrink-0 items-center gap-2.5 bg-white px-4 py-3 sm:px-5" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))', boxShadow: '0 -1px 0 rgba(15,23,42,.06)' }}>
+        <div className="flex shrink-0 items-center justify-center gap-2.5 bg-white px-4 py-3 sm:px-5 [&>button]:max-w-[320px]" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))', boxShadow: '0 -1px 0 rgba(15,23,42,.06)' }}>
           <button
             type="button"
             onClick={() => {
