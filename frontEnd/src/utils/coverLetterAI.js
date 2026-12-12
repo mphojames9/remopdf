@@ -173,7 +173,7 @@ export async function generateCoverLetterBody({
   // No sign-in, no request: the server would refuse it anyway.
   if (!getToken()) throw new WritingAIError('signin', 'Sign in to have AI write your letter.');
 
-  const brief = buildResumeBrief(resumeData);
+  const brief = buildResumeBrief(resumeData, jobTitle);
   if (!brief.hasContent) throw new WritingAIError('empty', 'Add some details to your resume first.');
 
   const data = await postWithPass(

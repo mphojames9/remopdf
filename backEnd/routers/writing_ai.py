@@ -63,7 +63,7 @@ from typing import List, Literal, Optional
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from routers import ai_models, coaching, grounding
+from routers import ai_models, coaching, grounding, letter_experience
 from routers.ai_models import DEFAULT_MODEL, extract_json  # noqa: F401  (job_match and the tests import both from here)
 from routers.job_posting import PostingError, clean_posting_fields, read_posting_text, read_posting_url
 from routers.letter_quality import (
@@ -617,7 +617,13 @@ says so.
 - You know nothing about the company except its name and what <job_requirements> states. Do not describe what \
 it does, its products, its mission, its culture or its reputation, and do not claim the applicant admires or has \
 used any of them.
-- State years of experience only if "Years of experience" is given. Never work them out yourself.
+- State a number of years only when "Years of relevant experience" is given, or the resume data states it itself, \\
+and only about the kind of work it is stated for. Never work years out yourself, never add up jobs, and never attach \\
+years from one field to a title in another ("eight years in operations" is not eight years as a developer).
+- Never move a technology, tool, database or feature from one system, job or project to another. If the resume ties \\
+a database to one service, do not attach it to a different one.
+- Never tell the reader that the work matches or meets the requirements, or that it demonstrates an ability. Describe \\
+the work and stop.
 - Write in the first person, in the applicant's voice. Use British / South African spelling.
 - Write ONLY the body: no date, no addresses, no subject line, no salutation (\"Dear ...\"), no closing \
 (\"Yours sincerely\", \"Kind regards\") and no signature or name at the end. The app adds those.
@@ -652,8 +658,8 @@ organisation\" and describe the kind of work the applicant does. If no company i
 and never invent a name.
 
 HOW TO WRITE IT
-- Paragraph 1: the position (first sentence), then who the applicant is: the profession, the years of experience if \
-given, and the qualification under "Qualifications held" that answers the posting best, if there is one.
+- Paragraph 1: the position (first sentence), then who the applicant is: the profession, the years of relevant \
+experience if given, and the qualification under "Qualifications held" that answers the posting best, if there is one.
 - Paragraph 2: the most relevant job. Name the job title and the employer, then describe two or three of the \
 stated duties or achievements in plain, concrete language. This is where the letter earns its keep.
 - Paragraph 3: earlier relevant work, qualifications, certificates, licences and languages, each only if it \
@@ -711,13 +717,18 @@ exactly those pairs. The plan is not shown to anyone.
 - The body must satisfy every rule above. The plan never overrides them."""
 
 
+MAX_JOB_CHARS = 2500  # a detailed current role runs well past 1200, and a cut-off bullet gets guessed at
+
+
 class LetterJob(BaseModel):
     title: str = Field("", max_length=120)
     employer: str = Field("", max_length=120)
+    start_month: str = Field("", max_length=12)
     start_year: str = Field("", max_length=4)
+    end_month: str = Field("", max_length=12)
     end_year: str = Field("", max_length=4)
     current: bool = False
-    achievements: str = Field("", max_length=1200)
+    achievements: str = Field("", max_length=MAX_JOB_CHARS)
 
 
 class LetterEducation(BaseModel):
@@ -743,7 +754,7 @@ class CoverLetterRequest(BaseModel):
     job_title: str = Field("", max_length=120)
     company: str = Field("", max_length=120)
     tone: Literal["formal", "confident", "warm"] = "formal"
-    years_experience: int = Field(0, ge=0, le=60)  # worked out by the app; 0 = unknown
+    years_experience: int = Field(0, ge=0, le=60)  # no longer used: see _letter_years (older apps still send it)
     fresh: bool = False  # "Rewrite": skip the reply cache so the person gets a new version
     requirements: List[str] = Field(default_factory=list, max_length=15)  # what the job posting asks for (see /job-posting)
     duties: List[str] = Field(default_factory=list, max_length=8)  # what the role involves
@@ -756,6 +767,15 @@ def _one_line(value, limit: int = 160) -> str:
 def _data_block(text: str) -> str:
     """Resume text goes between tags, so it must not be able to close them."""
     return re.sub(r"</?\s*(resume_data|target|job_requirements|job_posting|matching_terms)\s*>", "", text, flags=re.I)
+
+
+def _letter_target(req: "CoverLetterRequest") -> str:
+    return _one_line(req.job_title, 120) or _one_line(req.resume.profession, 120)
+
+
+def _letter_years(req: "CoverLetterRequest") -> int:
+    """Years in this kind of work, counted here from the jobs. The app's own total is not trusted."""
+    return letter_experience.relevant_years(req.resume.jobs, req.job_title, req.resume.profession)
 
 
 def _resume_corpus(resume: LetterResume, summary: str, skills: List[str]) -> str:
@@ -821,8 +841,9 @@ def build_letter_messages(req: CoverLetterRequest):
 
     if _one_line(resume.profession):
         lines.append(f"Profession: {_one_line(resume.profession)}")
-    if req.years_experience > 0:
-        lines.append(f"Years of experience: {req.years_experience}")
+    years = _letter_years(req)
+    if years:
+        lines.append(f"Years of relevant experience (in this kind of work only): {years}")
     if summary:
         lines.append(f"Summary: {summary}")
 
@@ -836,7 +857,7 @@ def build_letter_messages(req: CoverLetterRequest):
         end = "present" if job.current else _one_line(job.end_year, 4)
         when = f" ({start} - {end})" if start and end else (f" (from {start})" if start else "")
         lines.append(f"{i}. {what}{when}")
-        duties = job.achievements.strip()[:1200]
+        duties = job.achievements.strip()[:MAX_JOB_CHARS]
         if duties:
             lines.append("   Duties and achievements as the applicant wrote them:")
             for row in duties.splitlines():
@@ -916,6 +937,13 @@ def build_letter_messages(req: CoverLetterRequest):
     terms_block = f"<matching_terms>\n{_data_block(', '.join(terms))}\n</matching_terms>\n\n" if terms else ""
 
     reminder = f'Reminder: the first sentence of the letter names the position "{_data_block(position)}".\n\n' if named else ""
+    if letter_experience.is_entry_level(named):
+        reminder += (
+            "ENTRY-LEVEL POSITION. Do not open with a senior title or a number of years. Open on what the applicant has "
+            "built or trained in that answers this job: projects, software or other training, an internship. Experience "
+            "from another field gets at most one sentence, named as that field, for what it carries over (such as "
+            "checking work carefully), never as experience in this one."
+        )
 
     user = (
         f"Tone: {LETTER_TONES[req.tone]}\n\n"
@@ -1026,10 +1054,10 @@ def cover_letter(body: CoverLetterRequest, request: Request):
     plan = _plan(access)
     model = plan.cache_id
     messages = build_letter_messages(body)
-    # "letter-v6": letters written before the grounding check (invented results, ranks, tools and figures), or by an
+    # "letter-v7": letters written before the experience check (inflated years and praise), or by an
     # earlier prompt, are never served from the cache.
     key = hashlib.sha256(
-        ("letter-v6\x00" + model + "\x00" + json.dumps(messages, ensure_ascii=False, sort_keys=True)).encode("utf-8")
+        ("letter-v7\x00" + model + "\x00" + json.dumps(messages, ensure_ascii=False, sort_keys=True)).encode("utf-8")
     ).hexdigest()
 
     now = time.time()
@@ -1045,14 +1073,19 @@ def cover_letter(body: CoverLetterRequest, request: Request):
     advert = [item for item in advert if item]
     quals, clean_summary, clean_skills = _qualification_facts(body)
     # What the letter may say about the applicant is what the resume says. The position and the company are named by
-    # the advert, and the years of experience are worked out by the app, so those may appear without being claims.
+    # the advert, and the relevant years are counted above, so those may appear without being claims.
     source = _letter_source(body.resume, clean_summary, clean_skills)
-    allowed = f"{title} {company} " + (f"{body.years_experience} years" if body.years_experience else "")
+    years, target = _letter_years(body), _letter_target(body)
+    allowed = f"{title} {company} " + (f"{years} years" if years else "")
 
     def problems_of(text: str) -> List[str]:
         # Position, vague wording, boilerplate and qualifications first; then anything the resume does not back
         # (an invented result, rank, tool or figure).
-        return (letter_problems(text, title, advert, quals.held, quals.history, quals.ignore) + grounding.letter_problems(source, text, allowed=allowed))[:6]
+        return (
+            letter_problems(text, title, advert, quals.held, quals.history, quals.ignore)
+            + letter_experience.problems(source, text, years, target)
+            + grounding.letter_problems(source, text, allowed=allowed)
+        )[:6]
 
     _spend(access, "letter")  # after the cache: a letter that was already written is free
     try:
@@ -1091,12 +1124,16 @@ def cover_letter(body: CoverLetterRequest, request: Request):
     if not letter:
         raise HTTPException(status_code=502, detail="The AI reply could not be used. Please try again.")
 
+    # Inflated years and empty praise come out first, keeping the sentence around them where that still reads well.
+    letter = letter_experience.strip_claims(source, letter, years, target)
+
     # The last guarantee, whatever the model did on either try: no sentence that names a degree, diploma or certificate
     # the resume does not list leaves this server. If too little true text is left, there is no AI letter at all and the
     # app shows its own draft, which is built only from the resume.
     letter = drop_unsupported_qualification_sentences(letter, quals.held, quals.history, quals.ignore)
     # Likewise for a result, rank, tool or figure the resume does not back: that sentence is removed, not softened.
     letter = grounding.drop_ungrounded_sentences(source, letter, allowed=allowed)
+    letter = letter_experience.drop_unbacked_years(source, letter, years, target)
     if len(letter) < LETTER_MIN_CHARS:
         raise HTTPException(status_code=502, detail="The AI reply could not be used. Please try again.")
 

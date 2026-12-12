@@ -82,6 +82,7 @@ const MAX_DUTIES = 8;
 const MAX_ITEM = 240;
 const MAX_BODY = 8000;
 const MAX_BULLETS = 3;
+const MAX_JOB_CHARS = 2500; // must not exceed MAX_JOB_CHARS in routers/writing_ai.py
 const MAX_SKILLS = 5;
 
 /* ------------------------------------------------------------------ small text helpers */
@@ -154,20 +155,80 @@ const namedSkills = (resumeData) =>
 
 export const fullNameOf = (personal) => clean(`${personal?.firstName || ''} ${personal?.lastName || ''}`);
 
-// Whole years between the earliest start year and the latest end year (or this year for a current job).
-// 0 when the resume has no usable years.
-export const yearsOfExperience = (jobs, now = new Date().getFullYear()) => {
-  let start = Infinity;
-  let end = -Infinity;
-  jobs.forEach((job) => {
-    const s = parseInt(job.startYear, 10);
-    if (!Number.isFinite(s)) return;
-    const e = job.current ? now : parseInt(job.endYear, 10);
-    start = Math.min(start, s);
-    end = Math.max(end, Number.isFinite(e) ? e : s);
+// Years a letter may claim: only work like the target position, overlaps counted once, gaps not counted.
+// The server makes the same decision (backEnd/routers/letter_experience.py): change the two together.
+const FIELDS = [
+  /software|developer|programm\w+|full[- ]?stack|front[- ]?end|back[- ]?end|\bweb\b|devops|\bcoding\b/i,
+  /\bproduction\b|\boperations?\b|manufactur\w*|\bfactory\b|\bplant\b|assembly|fabricat\w*|finisher|\bquality\b/i,
+  /warehous\w*|logistic\w*|supply chain|\bstock\b|dispatch|inventory|\bdriver\b|\bfleet\b/i,
+  /\bsales\b|business develop\w*|account manag\w*/i,
+  /\badmin\w*|\bclerk\b|secretar\w*|receptionist|\boffice\b|data captur\w*/i,
+  /accountant|accounting|bookkeep\w*|payroll|financ\w+/i,
+  /human resources?|\bhr\b|recruit\w*|\btalent\b/i,
+  /customer|call cent\w+|help ?desk/i,
+  /marketing|social media|\bbrand\b/i,
+  /\bnurs\w*|\bmedical\b|\bclinic\w*|pharmac\w*|care ?giver/i,
+  /teach\w*|lectur\w*|\btutor\w*|educat\w+/i,
+  /\bchef\b|\bcook\b|waiter|waitress|barista|hospitality/i,
+  /\bretail\b|\bstore\b|cashier|merchandis\w*/i,
+];
+const SENIORITY_WORDS = new Set('senior junior assistant intern internship trainee graduate apprentice learnership entry level acting deputy'.split(' '));
+const GENERIC_WORDS = new Set([...SENIORITY_WORDS, ...'manager management officer supervisor lead leader team head of and the a an founder co controller coordinator specialist consultant agent representative clerk executive director chief general engineer technician analyst associate principal staff worker department for in at to'.split(' ')]);
+const ENTRY_LEVEL = /\b(intern(ship)?|junior|graduate|trainee|entry[- ]level|learnership|apprentice(ship)?)\b/i;
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+const fieldsOf = (title) => {
+  const software = FIELDS[0].test(clean(title).replace(/business develop\w*/gi, ' '));
+  return FIELDS.map((re, i) => (i === 0 ? software : re.test(title)) && i).filter((i) => i !== false);
+};
+const titleWords = (title) => (clean(title).toLowerCase().match(/[a-z]+/g) || []).map((w) => w.replace(/s+$/, ''));
+const monthNumber = (value) => {
+  const v = clean(value).toLowerCase();
+  const n = /^\d+$/.test(v) ? Number(v) : MONTHS.indexOf(v.slice(0, 3)) + 1;
+  return n >= 1 && n <= 12 ? n : 1;
+};
+
+const sameWork = (jobTitle, target) => {
+  const bare = (t) => titleWords(t).filter((w) => !SENIORITY_WORDS.has(w)).join(' ');
+  if (bare(jobTitle) && bare(jobTitle) === bare(target)) return true;
+  const wanted = fieldsOf(target);
+  if (fieldsOf(jobTitle).some((f) => wanted.includes(f))) return true;
+  const core = titleWords(target).filter((w) => !GENERIC_WORDS.has(w));
+  return titleWords(jobTitle).some((w) => !GENERIC_WORDS.has(w) && core.includes(w));
+};
+
+// 0 = state no number (entry-level position, under two years, or no job that clearly matches).
+export const relevantYears = (jobs, position, profession = '', now = new Date()) => {
+  const target = clean(position) || clean(profession);
+  if (!target || ENTRY_LEVEL.test(clean(position))) return 0;
+  const employerOf = (job) => clean(job.employer).toLowerCase();
+  const matched = jobs.filter((job) => sameWork(job.title, target));
+  const employers = new Set(matched.map(employerOf).filter(Boolean));
+  // A promotion chain at one employer: "Assistant Manager" belongs with the "Production Manager" role after it.
+  const chain = jobs.filter(
+    (job) => !matched.includes(job) && clean(job.title) && fieldsOf(job.title).length === 0
+      && titleWords(job.title).every((w) => GENERIC_WORDS.has(w)) && employers.has(employerOf(job)),
+  );
+
+  const spans = [...matched, ...chain]
+    .map((job) => {
+      const startYear = parseInt(job.startYear, 10);
+      const endYear = job.current ? now.getFullYear() : parseInt(job.endYear, 10);
+      if (!Number.isFinite(startYear) || !Number.isFinite(endYear)) return null;
+      const endMonth = job.current ? now.getMonth() + 1 : monthNumber(job.endMonth);
+      return [startYear * 12 + monthNumber(job.startMonth) - 1, endYear * 12 + endMonth - 1];
+    })
+    .filter((span) => span && span[1] > span[0])
+    .sort((a, b) => a[0] - b[0]);
+
+  let months = 0;
+  let reached = 0;
+  spans.forEach(([from, to]) => {
+    months += Math.max(0, to - Math.max(from, reached));
+    reached = Math.max(reached, to);
   });
-  if (!Number.isFinite(start) || end <= start) return 0;
-  return Math.min(end - start, 60);
+  const years = Math.min(Math.floor(months / 12), 60);
+  return years >= 2 ? years : 0;
 };
 
 // Job titles that stand alone ("as Head of Sales"), so no "a" before them.
@@ -234,7 +295,7 @@ export function buildDraft(resumeData, details = {}) {
   const paragraphs = [];
 
   // 1. Who is writing, and for what.
-  const years = yearsOfExperience(jobs);
+  const years = Math.min(relevantYears(jobs, role, profession), relevantYears(jobs, profession));
   const intro = [tone.open(targetPhrase(role, company))];
   if (profession && years > 0) {
     intro.push(`I am ${article(profession)} ${profession} with ${years} ${years === 1 ? 'year' : 'years'} of professional experience.`);
@@ -391,17 +452,19 @@ const yearText = (value) => (/^\d{4}$/.test(clean(value)) ? clean(value) : '');
  * date of birth and the like are left out on purpose: the AI does not need them to write a letter.
  * hasContent is false for a resume with nothing to write from.
  */
-export function buildResumeBrief(resumeData) {
+export function buildResumeBrief(resumeData, jobTitle = '') {
   const personal = resumeData?.personal || {};
   const allJobs = namedJobs(resumeData);
 
   const jobs = allJobs.slice(0, 6).map((job) => ({
     title: clip(job.title, 120),
     employer: clip(job.employer, 120),
+    start_month: clip(job.startMonth, 12),
     start_year: yearText(job.startYear),
+    end_month: job.current ? '' : clip(job.endMonth, 12),
     end_year: job.current ? '' : yearText(job.endYear),
     current: Boolean(job.current),
-    achievements: achievementLines(job.achievements).join('\n').slice(0, 1200),
+    achievements: achievementLines(job.achievements).join('\n').slice(0, MAX_JOB_CHARS),
   }));
 
   const education = namedEducation(resumeData)
@@ -443,7 +506,7 @@ export function buildResumeBrief(resumeData) {
 
   return {
     resume,
-    yearsExperience: yearsOfExperience(allJobs),
+    yearsExperience: relevantYears(allJobs, jobTitle, personal.profession),
     hasContent: Boolean(resume.profession || resume.summary || jobs.length || education.length || skills.length),
   };
 }
