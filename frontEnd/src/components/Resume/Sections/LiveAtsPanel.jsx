@@ -52,6 +52,75 @@ function Badge({ score }) {
   );
 }
 
+
+const Tick = ({ ok }) =>
+  ok >= 1 ? (
+    <svg viewBox="0 0 24 24" className="mt-[3px] h-4 w-4 shrink-0 text-emerald-600" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-label="Passed" role="img"><path d="M5 12.5l4.2 4.2L19 7" /></svg>
+  ) : (
+    <svg viewBox="0 0 24 24" className={`mt-[3px] h-4 w-4 shrink-0 ${ok > 0 ? 'text-amber-600' : 'text-[#a85a43]'}`} fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-label={ok > 0 ? 'Partly' : 'Needs work'} role="img"><path d="M6 6l12 12M18 6L6 18" /></svg>
+  );
+
+const SectionTitle = ({ children, note }) => (
+  <div className="px-4 sm:px-5">
+    <h3 className="text-[13px] font-semibold text-slate-900">{children}</h3>
+    {note && <p className="mt-0.5 text-[12px] leading-snug text-slate-500">{note}</p>}
+  </div>
+);
+
+// One area of the score (Contact details, Dates ...): points earned of its weight, and every check inside it.
+function Area({ part, jumpTo, step, onGoToStep }) {
+  const earned = Math.round(part.value * part.weight * 10) / 10;
+  const pct = Math.round(Math.max(0, Math.min(1, part.value)) * 100);
+  const target = STEP_FOR[part.id];
+  const open = part.value < 0.85; // the areas that cost points start open
+  return (
+    <details className="group border-t border-slate-100 first:border-t-0" open={open}>
+      <summary className={`flex cursor-pointer list-none items-center gap-3 px-4 py-3 sm:px-5 [&::-webkit-details-marker]:hidden ${FOCUS}`}>
+        <span className="transition-transform duration-200 group-open:rotate-90 motion-reduce:transition-none"><Chevron open={false} /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block break-words text-[13.5px] font-semibold leading-snug text-slate-900">{part.label}</span>
+          <span className="mt-1.5 block h-1.5 w-full overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
+            <span className={`block h-full rounded-full ${pct >= 85 ? 'bg-emerald-500' : pct >= 50 ? 'bg-amber-500' : 'bg-[#d9856b]'}`} style={{ width: `${pct}%` }} />
+          </span>
+        </span>
+        <span className="shrink-0 text-[12.5px] font-semibold tabular-nums text-slate-700">{earned} <span className="font-normal text-slate-400">of {part.weight}</span></span>
+      </summary>
+      <ul className="space-y-3 px-4 pb-4 pl-[3.1rem] pr-4 sm:pr-5">
+        {part.checks.map((c) => (
+          <li key={c.id} className="flex gap-2.5">
+            <Tick ok={c.ok} />
+            <div className="min-w-0 flex-1">
+              <p className="break-words text-[13px] font-medium leading-snug text-slate-900">{c.label}</p>
+              <p className="mt-0.5 break-words text-[12.5px] leading-snug text-slate-600">{c.detail}</p>
+              {c.ok < 1 && <p className="mt-1 break-words text-[12.5px] leading-relaxed text-slate-800"><span className="font-semibold">What to do: </span>{c.fix}</p>}
+            </div>
+          </li>
+        ))}
+        {part.value < 1 && onGoToStep && target !== undefined && target !== step && (
+          <li><button type="button" onClick={() => jumpTo(target)} className={`rounded-[5px] bg-white px-3 py-2 text-[13px] font-semibold text-slate-700 ring-1 ring-slate-300 transition-colors hover:bg-slate-50 ${FOCUS}`}>Open {STEP_NAME[target]}</button></li>
+        )}
+      </ul>
+    </details>
+  );
+}
+
+const STATUS = {
+  met: { label: 'Met', cls: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' },
+  short: { label: 'Short', cls: 'bg-[#fff6f2] text-[#a85a43] ring-1 ring-[#e6b8a7]' },
+  unknown: { label: 'Not clear', cls: 'bg-slate-50 text-slate-600 ring-1 ring-slate-300' },
+};
+
+function Stat({ value, label }) {
+  return (
+    <div className="min-w-0 rounded-[6px] bg-slate-50 px-3 py-2.5">
+      <p className="text-[17px] font-bold tabular-nums leading-none text-slate-900">{value}</p>
+      <p className="mt-1 break-words text-[11.5px] leading-snug text-slate-500">{label}</p>
+    </div>
+  );
+}
+
+const SECTION_NAMES = { summary: 'Summary', experience: 'Experience', education: 'Education', skills: 'Skills', projects: 'Projects', certificates: 'Certificates', languages: 'Languages', interests: 'Interests', references: 'References' };
+
 const run = (data, template, hiddenSections) => {
   try {
     return { result: analyzeBuilder({ data, template, hiddenSections }), data, template, hiddenSections };
@@ -168,12 +237,69 @@ export default function LiveAtsPanel({ data, template, hiddenSections, step, onG
             </div>
           )}
 
-          {result.mode === 'job' && result.keywords && result.keywords.missing.length > 0 && (
-            <p className="border-t border-slate-100 px-4 py-3 text-[13px] leading-relaxed text-slate-600 sm:px-5">
-              <span className="font-semibold text-slate-800">Job keywords not on your resume yet: </span>
-              {result.keywords.missing.slice(0, 6).map((k) => k.term).join(', ')}. Add the ones you genuinely have.
-            </p>
+
+          <div className="border-t border-slate-100 px-4 py-4 sm:px-5">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <Stat value={result.stats.words} label={result.stats.words > 900 ? 'Words (long, aim for 300 to 900)' : result.stats.words < 300 ? 'Words (short, aim for 300 to 900)' : 'Words (a good length)'} />
+              <Stat value={`${result.stats.bulletsWithFigures} of ${result.stats.bullets}`} label="Achievements with a number" />
+              <Stat value={result.stats.years} label="Years counted from your dates" />
+              <Stat value={result.stats.skills} label="Skills an ATS can list" />
+            </div>
+            {result.stats.sections.length > 0 && (
+              <p className="mt-3 text-[12.5px] leading-relaxed text-slate-600">
+                <span className="font-semibold text-slate-800">Sections an ATS found: </span>
+                {result.stats.sections.map((k) => SECTION_NAMES[k] || k).join(', ')}.
+              </p>
+            )}
+          </div>
+
+          {result.mode === 'job' && (
+            <div className="border-t border-slate-100 pt-4">
+              <SectionTitle note="Checked against the job you are targeting.">Match with the job{result.title ? `: ${result.title}` : ''}</SectionTitle>
+              {result.keywords && (
+                <div className="px-4 pt-3 sm:px-5">
+                  <p className="text-[13px] text-slate-800">
+                    <span className="font-semibold tabular-nums">{result.keywords.pct}%</span> of the job’s keywords are on your resume
+                    <span className="text-slate-500"> ({result.keywords.covered.length} found, {result.keywords.missing.length} missing)</span>
+                  </p>
+                  <span className="mt-2 block h-1.5 w-full overflow-hidden rounded-full bg-slate-100" aria-hidden="true"><span className="block h-full rounded-full bg-emerald-500" style={{ width: `${result.keywords.pct}%` }} /></span>
+                  {result.keywords.covered.length > 0 && (
+                    <p className="mt-3 break-words text-[12.5px] leading-relaxed text-slate-600"><span className="font-semibold text-slate-800">Found: </span>{result.keywords.covered.map((k) => k.term).join(', ')}.</p>
+                  )}
+                  {result.keywords.missing.length > 0 && (
+                    <p className="mt-2 break-words text-[12.5px] leading-relaxed text-slate-600">
+                      <span className="font-semibold text-slate-800">Missing: </span>
+                      {result.keywords.missing.map((k) => `${k.term}${k.must ? ' (required)' : k.partial ? ' (only partly)' : ''}`).join(', ')}.
+                      <span className="text-slate-500"> Add only what you genuinely have, in your skills list or in a line about the work.</span>
+                    </p>
+                  )}
+                </div>
+              )}
+              {result.qualifications && result.qualifications.length > 0 && (
+                <ul className="mt-3 divide-y divide-slate-100 border-t border-slate-100">
+                  {result.qualifications.map((q) => (
+                    <li key={q.kind} className="px-4 py-3 sm:px-5">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <p className="break-words text-[13px] font-semibold text-slate-900">{q.kind === 'experience' ? 'Years of experience' : 'Education level'}: asks for {q.required}</p>
+                        <span className={`rounded-[4px] px-1.5 py-0.5 text-[10.5px] font-semibold ${(STATUS[q.status] || STATUS.unknown).cls}`}>{(STATUS[q.status] || STATUS.unknown).label}</span>
+                      </div>
+                      <p className="mt-1 break-words text-[12.5px] leading-snug text-slate-500">You have: {q.have}</p>
+                      <p className="mt-1 break-words text-[12.5px] leading-relaxed text-slate-700">{q.note}</p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           )}
+
+          <div className="border-t border-slate-100 pt-4">
+            <SectionTitle note="Every area of the score, with the points it earns. Open one to see each check.">Full breakdown</SectionTitle>
+            <div className="mt-2 border-t border-slate-100">
+              {result.parts.map((part) => (
+                <Area key={part.id} part={part} step={step} onGoToStep={onGoToStep} jumpTo={onGoToStep} />
+              ))}
+            </div>
+          </div>
 
           <div className="border-t border-slate-100 pt-4">
             <h3 className="px-4 text-[13px] font-semibold text-slate-900 sm:px-5">What your edits did</h3>
