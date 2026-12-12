@@ -3130,9 +3130,15 @@ export default function ResumeBuilder({ onBuildCoverLetter }) {
         <div className="pro-scroll flex-1 overflow-y-auto px-2 pt-4 sm:p-8 lg:p-12 lg:pt-6 pb-36 sm:pb-32">
           <ResumeCheck data={resumeData} step={currentStepIndex} onApply={(fix) => setResumeData(fix)} onGoToStep={setCurrentStepIndex} />
           {/* The review of the whole CV as it is written now: a score, what works, what to fix in order of impact. Open on the last step. */}
-          <CvReview data={resumeData} step={currentStepIndex} onGoToStep={setCurrentStepIndex} ats={atsResult} onOpenAts={() => setScoreSheetOpen(true)} />
+          {/* With a target job there is one feedback screen, Job match, so two different scores are never shown side by side. */}
+          {atsResult && currentStepIndex === 5 && (
+            <button type="button" onClick={() => setScoreSheetOpen(true)} className="mb-4 w-full rounded-lg bg-[#e6f3fd] py-3 text-[15px] font-semibold text-[#0f6cbd]">
+              See what to fix for this job
+            </button>
+          )}
+          {!atsResult && <CvReview data={resumeData} step={currentStepIndex} onGoToStep={setCurrentStepIndex} ats={atsResult} onOpenAts={() => setScoreSheetOpen(true)} />}
           {/* The same ATS score as the free checker, out of 100, kept up to date as the person types, with a feed of what each edit did. */}
-          <LiveAtsPanel data={resumeData} template={selectedTemplate} hiddenSections={hiddenSections} step={currentStepIndex} onGoToStep={setCurrentStepIndex} />
+          {!atsResult && <LiveAtsPanel data={resumeData} template={selectedTemplate} hiddenSections={hiddenSections} step={currentStepIndex} onGoToStep={setCurrentStepIndex} />}
           {premium && hasJobTarget(jobTarget) && ActiveComponent !== PersonalInfo && (
             <JobTargetBar
               target={jobTarget}

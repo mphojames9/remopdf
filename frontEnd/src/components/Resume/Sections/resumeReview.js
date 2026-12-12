@@ -209,19 +209,20 @@ export function reviewResume(target, data, precomputed) {
 
   if (missingSkills.length) {
     const big = keywordPart.value < 0.6;
-    const none = kw.covered.length === 0;
+    const none = skillsCovered === 0;
+    const skillTotal = skillsCovered + missingSkills.length;
     const sentences = [
       'An ATS ranks applicants by how many of the advert’s own words it finds on the resume, and a recruiter skims for the same words.',
       none
-        ? `Yours has none of the ${total} for “${jobTitle}”, so a scan would put it near the bottom of the pile.`
-        : `Yours has ${kw.covered.length} of the ${total}.`,
+        ? `Yours has none of the ${skillTotal} for “${jobTitle}”, so a scan would put it near the bottom of the pile.`
+        : `Yours has ${skillsCovered} of the ${skillTotal}.`,
       lost > 0 && `Keywords are worth ${keywordPart.weight} of the 100 points, and about ${lost} of them are still on the table.`,
       mustMissing.length &&
         `The must-haves count three times as much as the rest, and you are missing ${quoted(mustMissing.slice(0, 6).map((k) => labelFor(k.term)))}${mustMissing.length > 6 ? ` and ${mustMissing.length - 6} more` : ''}.`,
     ].filter(Boolean);
     add(big ? 'missing' : 'improve', big ? 94 : 60, {
       id: 'keywords',
-      title: none ? `None of the ${total} job keywords are on your resume` : big ? `Only ${kw.covered.length} of ${total} job keywords found` : `${plural(missingSkills.length, 'job keyword')} still missing`,
+      title: none ? `None of the ${skillTotal} job keywords are on your resume` : big ? `Only ${skillsCovered} of ${skillTotal} job keywords found` : `${plural(missingSkills.length, 'job keyword')} still missing`,
       body: sentences.join(' '),
       fix: 'Take the missing words one at a time. Where you really do, or have done, the thing, add it to the work-history line that shows it, or to your summary, in the job’s own wording. Where you haven’t, leave it out: a keyword you cannot talk about in an interview costs you more than it gains.',
       where: `${STEP.work}, ${STEP.summary}`,

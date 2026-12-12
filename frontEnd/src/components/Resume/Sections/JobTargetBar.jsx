@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { scoreLabel, norm, labelFor, isLicenceTerm } from './atsScore';
 import { scoreMatch } from './scoreMatch';
 import { reviewResume } from './resumeReview';
+import { mergeReview } from './mergeReview';
 import { isQualification } from './skillFilter';
 import { analyseRequirements, formatMonths } from './qualificationCheck';
 
@@ -701,7 +702,7 @@ const ReviewGroup = ({ title, note, items, offset, openIds, onToggle, register }
 // `focusId` opens one and scrolls to it, which is what "How to fix this" on a requirement card does.
 const FixList = ({ review, focusId, onFocused }) => {
   const all = useMemo(() => [...review.missing, ...review.improve], [review]);
-  const [openIds, setOpenIds] = useState(() => new Set());
+  const [openIds, setOpenIds] = useState(() => new Set(all[0] ? [all[0].id] : [])); // the first fix starts open
   const [showGood, setShowGood] = useState(false);
   const rows = useRef({});
   const register = useCallback((id, el) => {
@@ -1126,9 +1127,10 @@ const Panel = ({ result, target, data, onClose, onEdit }) => {
   const check = useMemo(() => analyseRequirements(target, data), [target, data]);
   const missingQuals = missing.filter(isQual).filter((kw) => !check.handled.has(norm(kw.term)));
   const hasMust = missingSkills.some((k) => k.must);
-  const review = useMemo(() => reviewResume(target, data, result), [target, data, result]);
+  const review = useMemo(() => mergeReview(reviewResume(target, data, result), data), [target, data, result]);
 
-  const totalKeywords = covered.length + missing.length;
+  const coveredSkills = covered.filter((k) => !isQual(k));
+  const totalKeywords = coveredSkills.length + missingSkills.length;
   const unmet = check.items.filter((item) => item.status !== 'met').length;
   const hasRequirements = check.items.length > 0 || missingQuals.length > 0;
   const fixCount = review ? review.missing.length + review.improve.length : 0;
@@ -1142,7 +1144,7 @@ const Panel = ({ result, target, data, onClose, onEdit }) => {
   // Three ratings, each on the same words as the page they open: Keywords & skills, Resume content, Requirements. A big gap
   // (a must-have keyword missing, a finding under "Fix first") keeps a rating from reading Excellent.
   const metCount = check.items.length - unmet;
-  const keywordRatio = totalKeywords ? Math.min(covered.length / totalKeywords, hasMust ? 0.84 : 1) : null;
+  const keywordRatio = totalKeywords ? Math.min(coveredSkills.length / totalKeywords, hasMust ? 0.84 : 1) : null;
   const contentRatio = review ? Math.min(Math.max(0, 1 - (review.missing.length * 2 + review.improve.length) / 8), review.missing.length > 0 ? 0.84 : 1) : null;
   const requirementRatio = check.items.length > 0 ? metCount / check.items.length : null;
   const fixes = review ? [...review.missing, ...review.improve] : [];
@@ -1153,15 +1155,15 @@ const Panel = ({ result, target, data, onClose, onEdit }) => {
       id: 'keywords',
       title: 'Keywords & skills',
       rating: rateRatio(keywordRatio),
-      detail: `${covered.length}/${totalKeywords} found`,
+      detail: `${coveredSkills.length}/${totalKeywords} found`,
       onClick: () => openTab('keywords'),
       text: (
         <>
-          <strong className="font-semibold text-slate-900">{covered.length} of {totalKeywords}</strong> keywords from the job are on your resume.
+          <strong className="font-semibold text-slate-900">{coveredSkills.length} of {totalKeywords}</strong> keywords from the job are on your resume.
           {missingSkills.length > 0 ? ' Add only the ones you really do.' : ' No skill or tool from the job is missing.'}
         </>
       ),
-      items: missingSkills.slice(0, 3).map((kw) => ({ label: labelFor(kw.term), must: Boolean(kw.must), onClick: () => openTab('keywords') })),
+      items: missingSkills.slice(0, hasMust ? missingSkills.filter((k) => k.must).length : 5).map((kw) => ({ label: labelFor(kw.term), must: Boolean(kw.must), onClick: () => openTab('keywords') })),
     });
   }
   if (contentRatio !== null) {
@@ -1176,7 +1178,7 @@ const Panel = ({ result, target, data, onClose, onEdit }) => {
         fixCount === 0
           ? 'Nothing big is holding your resume back for this job.'
           : `${review.missing.length ? `${review.missing.length} big gap${review.missing.length === 1 ? '' : 's'} to fix first` : 'No big gaps'}${review.improve.length ? `, ${review.improve.length} to improve` : ''}.`,
-      items: fixes.slice(0, 3).map((finding) => ({
+      items: fixes.slice(0, 5).map((finding) => ({
         label: finding.title,
         onClick: () => {
           setFocusId(finding.id);
@@ -1292,7 +1294,7 @@ const Panel = ({ result, target, data, onClose, onEdit }) => {
             {page !== 'overview' && (
               <div className="rounded-2xl bg-white p-4 sm:p-5">
                 {page === 'fix' && review && <FixList review={review} focusId={focusId} onFocused={() => setFocusId(null)} />}
-                {page === 'keywords' && <KeywordsTab covered={covered} missingSkills={missingSkills} hasMust={hasMust} total={totalKeywords} />}
+                {page === 'keywords' && <KeywordsTab covered={coveredSkills} missingSkills={missingSkills} hasMust={hasMust} total={totalKeywords} />}
                 {page === 'requirements' && <RequirementsTab check={check} leftovers={missingQuals} ready={ready} onFix={review ? fixFor : undefined} />}
               </div>
             )}
