@@ -488,7 +488,7 @@ export default function CoverLetterBuilder({ resumeData, accountFirstName = '', 
   const [fonts, setFonts] = useState(null);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState('');
-  const [confirm, setConfirm] = useState(''); // '' | 'reset' | 'regen': which "replace your edits?" question is showing
+  const [confirm, setConfirm] = useState(''); // '' | 'reset' | 'regen' | 'length': which "replace your edits?" question is showing
   const [ai, setAi] = useState({ state: 'idle', code: '' }); // state: idle | loading | done | blocked | error
   const aiStateRef = useRef('idle'); // the same state, readable inside effects and callbacks
   const [previewWidth, setPreviewWidth] = useState(0);
@@ -635,7 +635,7 @@ export default function CoverLetterBuilder({ resumeData, accountFirstName = '', 
   // Asks the AI for the letter. The reply replaces whatever is shown (callers ask first when the person has edits).
   // details: position, company and requirements to use instead of the saved ones (an advert was just read, and the
   // page has not drawn the new values yet).
-  const generate = async ({ fresh = false, details } = {}) => {
+  const generate = async ({ fresh = false, details, length } = {}) => {
     if (aiStateRef.current === 'loading') return;
     setAiStatus('loading');
     setConfirm('');
@@ -650,6 +650,7 @@ export default function CoverLetterBuilder({ resumeData, accountFirstName = '', 
       return;
     }
     const wroteFor = aiSignature(resume, target);
+    const size = length || target.length;
     try {
       const text = await generateCoverLetterBody({
         resumeData: resume,
@@ -658,10 +659,20 @@ export default function CoverLetterBuilder({ resumeData, accountFirstName = '', 
         tone: target.tone,
         requirements: target.requirements,
         duties: target.duties,
+        length: size,
         fresh,
       });
       if (!alive.current) return;
-      setLetter((prev) => ({ ...prev, aiBody: text.slice(0, MAX_BODY_CHARS), aiFor: wroteFor, body: '', bodyEdited: false }));
+      setLetter((prev) => ({
+        ...prev,
+        aiBody: text.slice(0, MAX_BODY_CHARS),
+        aiFor: wroteFor,
+        length: size,
+        // A change of length keeps the letter it replaces, for switching back.
+        ...(size !== prev.length ? { altBody: prev.aiBody, altFor: prev.aiFor } : null),
+        body: '',
+        bodyEdited: false,
+      }));
       setAiStatus('done');
     } catch (err) {
       if (!alive.current) return;
@@ -690,6 +701,30 @@ export default function CoverLetterBuilder({ resumeData, accountFirstName = '', 
   const rewrite = () => {
     if (letter.bodyEdited) setConfirm('regen');
     else generate({ fresh: true });
+  };
+
+  // "Make it shorter" / "Make it longer". The other length is kept, so going back is instant and uses no AI credit,
+  // unless the job or the resume has changed since it was written.
+  const otherLength = letter.length === 'short' ? 'full' : 'short';
+  const switchLength = () => {
+    if (letter.altBody && letter.altFor === aiSignature(resume, letter)) {
+      setConfirm('');
+      setLetter((prev) => ({
+        ...prev,
+        length: otherLength,
+        aiBody: prev.altBody,
+        aiFor: prev.altFor,
+        altBody: prev.aiBody,
+        altFor: prev.aiFor,
+        body: '',
+        bodyEdited: false,
+      }));
+    } else generate({ length: otherLength });
+  };
+
+  const changeLength = () => {
+    if (letter.bodyEdited) setConfirm('length');
+    else switchLength();
   };
 
   // Reads the advert (the link, or the text pasted instead), fills in the position, company and address, keeps what
@@ -1219,13 +1254,13 @@ export default function CoverLetterBuilder({ resumeData, accountFirstName = '', 
                     <div className="mb-3 flex flex-wrap items-center gap-2">
                       {confirm ? (
                         <>
-                          <span className="mr-auto text-[12.5px] text-slate-600">{confirm === 'regen' ? 'Replace your edits?' : 'Discard your edits?'}</span>
+                          <span className="mr-auto text-[12.5px] text-slate-600">{confirm === 'reset' ? 'Discard your edits?' : 'Replace your edits?'}</span>
                           <button
                             type="button"
-                            onClick={confirm === 'regen' ? () => generate({ fresh: true }) : resetToDraft}
+                            onClick={confirm === 'regen' ? () => generate({ fresh: true }) : confirm === 'length' ? switchLength : resetToDraft}
                             className="inline-flex h-9 items-center rounded-full bg-[#d9856b]/10 px-3.5 text-[12px] font-semibold text-[#a64a30] hover:bg-[#d9856b]/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d9856b]/60"
                           >
-                            {confirm === 'regen' ? 'Yes, rewrite' : 'Yes, reset'}
+                            {confirm === 'regen' ? 'Yes, rewrite' : confirm === 'length' ? (otherLength === 'short' ? 'Yes, shorten' : 'Yes, lengthen') : 'Yes, reset'}
                           </button>
                           <button type="button" onClick={() => setConfirm('')} className={ghostPillClass}>
                             Cancel
@@ -1237,6 +1272,11 @@ export default function CoverLetterBuilder({ resumeData, accountFirstName = '', 
                             <button type="button" onClick={rewrite} disabled={writing} className={aiButtonClass}>
                               <IconSparkle className={`h-3.5 w-3.5 ${writing ? 'animate-pulse' : ''}`} />
                               {writing ? 'Writing…' : letter.aiBody ? 'Rewrite with AI' : 'Write with AI'}
+                            </button>
+                          )}
+                          {ai.state !== 'blocked' && letter.aiBody && (
+                            <button type="button" onClick={changeLength} disabled={writing} className={ghostPillClass}>
+                              {letter.length === 'short' ? 'Make it longer' : 'Make it shorter'}
                             </button>
                           )}
                           {letter.bodyEdited && (

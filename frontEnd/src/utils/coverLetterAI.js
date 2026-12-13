@@ -167,6 +167,7 @@ export async function generateCoverLetterBody({
   tone = 'formal',
   requirements = [],
   duties = [],
+  length = 'full',
   fresh = false,
   signal,
 } = {}) {
@@ -183,6 +184,7 @@ export async function generateCoverLetterBody({
       job_title: String(jobTitle || '').trim().slice(0, 120),
       company: String(company || '').trim().slice(0, 120),
       tone,
+      length: length === 'short' ? 'short' : 'full',
       years_experience: brief.yearsExperience,
       fresh: Boolean(fresh),
       requirements: clipList(requirements, MAX_REQUIREMENT_ITEMS),

@@ -615,6 +615,9 @@ export const defaultLetter = () => ({
   bodyEdited: false, // false: the text is the AI letter (or the starter draft); true: the person has written their own
   aiBody: '', // the letter the AI wrote from the resume ('' = none yet)
   aiFor: '', // aiSignature() of what aiBody was written from
+  length: 'full', // how long the AI writes it: 'full' | 'short' (the "Make it shorter" button)
+  altBody: '', // the AI letter in the other length, so switching back costs nothing
+  altFor: '', // aiSignature() of what altBody was written from
   imported: null, // { key, jobTitle, company, companyAddress, requirements, duties }: what was taken from the resume's job target
   signature: null, // { dataUrl, aspect, source }: the person's drawn or uploaded signature (utils/letterSignature.js), or null
 });
@@ -654,6 +657,9 @@ export const normalizeLetter = (saved) => {
     bodyEdited: edited,
     aiBody: typeof saved.aiBody === 'string' ? text(saved.aiBody, MAX_BODY) : '',
     aiFor: typeof saved.aiBody === 'string' && saved.aiBody ? text(saved.aiFor, 600) : '',
+    length: saved.length === 'short' ? 'short' : 'full',
+    altBody: typeof saved.altBody === 'string' ? text(saved.altBody, MAX_BODY) : '',
+    altFor: typeof saved.altBody === 'string' && saved.altBody ? text(saved.altFor, 600) : '',
     imported: normalizeImported(saved.imported),
     signature: normalizeSignature(saved.signature),
   };
