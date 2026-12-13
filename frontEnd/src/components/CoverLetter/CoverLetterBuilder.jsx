@@ -25,6 +25,7 @@ import {
 } from '../../utils/coverLetter';
 import { generateCoverLetterBody, readJobPosting } from '../../utils/coverLetterAI';
 import { SignatureError, SIGNATURE_ERRORS, signatureFromFile } from '../../utils/letterSignature';
+import { iconPath } from '../../utils/letterIcons';
 import SignatureDialog from './SignatureDialog';
 import { dropUnlistedQualificationSentences, unlistedQualifications } from '../../utils/letterClaims';
 import {
@@ -402,13 +403,17 @@ const VIEW_CSS = `
 }
 `;
 
-// The lines of one page (text, rules, signature picture) at their real size, shrunk by `scale`. The big preview and the
+// The lines of one page (text, rules, icons, signature picture) at their real size, shrunk by `scale`. The big preview and the
 // design thumbnails both draw a page this way, so a thumbnail is the same page as the preview, only smaller.
 const PageItems = ({ page, scale }) => (
   <div style={{ position: 'absolute', left: 0, top: 0, width: PAGE_W, height: PAGE_H, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
     {page.items.map((item, i) =>
       item.type === 'rect' ? (
         <div key={i} style={{ position: 'absolute', left: item.x, top: item.top, width: item.width, height: item.height, background: colorOf(item.color) }} />
+      ) : item.type === 'icon' ? (
+        <svg key={i} viewBox="0 0 24 24" width={item.size} height={item.size} aria-hidden="true" style={{ position: 'absolute', left: item.x, top: item.top }}>
+          <path d={iconPath(item.name)} fill={colorOf(item.color)} />
+        </svg>
       ) : item.type === 'image' ? (
         <img key={i} src={item.dataUrl} alt="" draggable={false} style={{ position: 'absolute', left: item.x, top: item.top, width: item.width, height: item.height }} />
       ) : (

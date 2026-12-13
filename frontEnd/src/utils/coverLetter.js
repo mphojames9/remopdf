@@ -119,16 +119,39 @@ export const article = (word) => {
   return /^[aeiou]/i.test(w) ? 'an' : 'a';
 };
 
-// A company address as the lines of a letter's address block. "12 Rivonia Road, Sandton, Gauteng, 2196, South Africa"
-// becomes "12 Rivonia Road" and "Sandton, Gauteng, 2196, South Africa"; an address typed on several lines (or split
-// with ";" or " | ") keeps its own lines; a short one such as "Cape Town" stays one line.
+// Countries that close an address on a line of their own.
+const COUNTRY = /^(south africa|republic of south africa|namibia|botswana|zimbabwe|mozambique|lesotho|eswatini|swaziland|zambia|malawi|kenya|nigeria|ghana|tanzania|uganda|united kingdom|england|scotland|wales|ireland|united states|united states of america|usa|canada|australia|new zealand|germany|france|netherlands|united arab emirates|uae|india)$/i;
+const POSTAL_CODE = /^\d{4,5}$/;
+
+// An address as the lines of a letter's address block, short enough to sit in a column.
+//   "490 Theuns van Niekerk Street, Rooihuiskraal North, Centurion, Pretoria, Gauteng, South Africa" becomes
+//     490 Theuns van Niekerk Street
+//     Rooihuiskraal North, Centurion
+//     Pretoria, Gauteng
+//     South Africa
+// The street (a first part with a number) and the country each get a line; the places between them are set two to a
+// line, counted from the end so the last of those lines reads "town, province"; a postal code stays with the place
+// before it. An address typed on several lines (or split with ";" or " | ") keeps its own lines, and a short one such
+// as "Cape Town" stays one line.
 export const addressLines = (address) => {
   const raw = String(address ?? '');
   const rows = raw.split(/\r?\n|\s*;\s*|\s+\|\s+/).map(clean).filter(Boolean);
   if (rows.length > 1) return rows;
   const parts = clean(raw).split(/\s*,\s*/).filter(Boolean);
-  if (parts.length >= 3 && /\d/.test(parts[0])) return [parts[0], parts.slice(1).join(', ')];
-  return parts.length > 0 ? [parts.join(', ')] : [];
+  if (parts.length === 0) return [];
+  if (parts.length < 3) return parts.length === 2 && /\d/.test(parts[0]) && !POSTAL_CODE.test(parts[1]) ? parts : [parts.join(', ')];
+
+  const rest = [...parts];
+  const street = /\d/.test(rest[0]) ? rest.shift() : '';
+  const country = rest.length > 1 && COUNTRY.test(rest[rest.length - 1]) ? rest.pop() : '';
+  const places = [];
+  rest.forEach((part) => {
+    if (POSTAL_CODE.test(part) && places.length > 0) places[places.length - 1] += `, ${part}`;
+    else places.push(part);
+  });
+  const grouped = [];
+  for (let end = places.length; end > 0; end -= 2) grouped.unshift(places.slice(Math.max(0, end - 2), end).join(', '));
+  return [street, ...grouped, country].filter(Boolean);
 };
 
 // What a list in a saved letter must look like: short plain strings, no empties, no more than `max`.
@@ -404,37 +427,51 @@ export const formatLetterDate = (iso) => {
 // What the person typed as the manager's name, ready for "Dear ...": "Dear Ms Dlamini," -> "Ms Dlamini"
 const managerName = (value) => clean(value).replace(/^dear\s+/i, '').replace(/[,;:]+$/, '').trim();
 
+// Which icon a website gets: LinkedIn and GitHub have their own, every other address a globe.
+const siteIcon = (url) => (/(^|[./])linkedin\./i.test(url) ? 'linkedin' : /(^|[./])github\./i.test(url) ? 'github' : 'web');
+
 /**
  * Everything the letter shows, as plain strings and blocks. The preview and the PDF both draw from this, so
  * they can never disagree.
- *   { name, profession, contacts[], contactsOnly[], address[], dateText, recipient[], salutation, blocks[], closing, signName, signature }
- *   contacts      email, phone, town and province, websites (the Banner design shows all of these in its banner)
- *   contactsOnly  the same without the town and province (the Classic design shows these under the name)
- *   address[]     the applicant's own address as lines (street; town, province, postal code): the Classic design sets
- *                 it on the right of the page with the date under it, and the employer on the left below the date
+ *   { name, profession, contactItems[], address[], dateText, recipient[], salutation, title, blocks[], closing, signName, signature }
+ *   contactItems  [{ icon, text }]: email, phone and websites, each with the name of its icon (email, phone, linkedin,
+ *                 github or web). Every design shows these in its header, with the icon in front of each detail
+ *   address[]     the applicant's own address as lines (street; town, province, postal code). Every design sets it
+ *                 on the right of the page with the date under it, and the employer's block on the left below the date
+ *   title         the letter's subject line, "Application for <position>" (or "Application to <company>"; empty with neither)
  */
 export function buildLetterModel(resumeData, letter, body) {
   const personal = resumeData?.personal || {};
   const name = fullNameOf(personal);
   const manager = managerName(letter?.hiringManager);
 
-  const location = [clean(personal.city), clean(personal.province)].filter(Boolean).join(', ');
   const websites = (Array.isArray(personal.websites) ? personal.websites : [])
     .map((w) => clean(w?.url).replace(/^https?:\/\//i, '').replace(/\/$/, ''))
     .filter(Boolean);
-  const contacts = [clean(personal.email), clean(personal.phone), location, ...websites].filter(Boolean);
-  const contactsOnly = [clean(personal.email), clean(personal.phone), ...websites].filter(Boolean);
-  const address = [clean(personal.streetAddress), [clean(personal.city), clean(personal.province), clean(personal.postalCode)].filter(Boolean).join(', ')].filter(Boolean);
+  // Email, phone and websites, each with its icon. The town and province are not here: they are part of the address.
+  const contactItems = [
+    clean(personal.email) && { icon: 'email', text: clean(personal.email) },
+    clean(personal.phone) && { icon: 'phone', text: clean(personal.phone) },
+    ...websites.map((text) => ({ icon: siteIcon(text), text })),
+  ].filter(Boolean);
+  const cityLine = [clean(personal.city), clean(personal.province), clean(personal.postalCode)].filter(Boolean).join(', ');
+  const address = [...addressLines(personal.streetAddress), cityLine].filter(Boolean);
+
+  // "Application for Junior Developer": the letter's subject line. A position that already starts with "Application" is used as typed.
+  // With a company but no position it is "Application to <company>"; with neither there is no subject line.
+  const position = clean(letter?.jobTitle);
+  const employer = clean(letter?.company);
+  const title = position ? (/^application\b/i.test(position) ? position : `Application for ${position}`) : employer ? `Application to ${employer}` : '';
 
   return {
     name,
     profession: clean(personal.profession),
-    contacts,
-    contactsOnly,
+    contactItems,
     address,
     dateText: formatLetterDate(letter?.dateOverride || todayISO()),
     recipient: [manager, clean(letter?.company), ...addressLines(letter?.companyAddress)].filter(Boolean),
     salutation: manager ? `Dear ${manager},` : 'Dear Hiring Manager,',
+    title,
     blocks: parseBody(body),
     closing: 'Yours sincerely,',
     signName: name,

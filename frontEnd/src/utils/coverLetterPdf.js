@@ -9,10 +9,13 @@
   readable by applicant-tracking systems), not a picture.
   All units are PDF points, measured from the top-left corner of the page.
 
-  Two designs (options.template): 'banner' (the default: a tinted banner that touches the page edges, with the name
-  set large in a serif, a thin divider and the contact details beside it, then an airy letter) and 'classic' (the plain letterhead with a thin
-  line, then the applicant's own address, with the date under it, on the right and the employer's address on the left,
-  starting below the date, like a traditional business letter). By default the tint, divider and signature take their colour from the resume's colour. The person can also pick a
+  Ten designs (options.template, see TEMPLATES in utils/coverLetter.js). Every design has the same three things, so a
+  letter never loses information when the person changes its look:
+    - the contact details in the header, each with its icon (email, phone, LinkedIn, GitHub, other websites);
+    - under the header, the applicant's own address and the date on the right (each with a small icon), and the
+      employer's address below them on the left, like a traditional business letter;
+    - after the salutation, the subject line "Application for <position>".
+  By default the tint, divider and signature take their colour from the resume's colour. The person can also pick a
   light colour for the letter (options.pastel): the banner becomes a soft tint of that colour and the name, divider
   and signature a deep shade of it.
 
@@ -23,6 +26,7 @@
 
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { normalizeSignature, signatureSize } from './letterSignature';
+import { iconPath } from './letterIcons';
 
 export const PAGE_W = 595.28;
 export const PAGE_H = 841.89;
@@ -147,12 +151,12 @@ export function sanitizeModel(model, fonts) {
   const safe = {
     name: fix(model.name),
     profession: fix(model.profession),
-    contacts: model.contacts.map(fix).filter(Boolean),
-    contactsOnly: (model.contactsOnly || model.contacts).map(fix).filter(Boolean),
+    contactItems: (model.contactItems || []).map((c) => ({ icon: c.icon, text: fix(c.text) })).filter((c) => c.text),
     address: (model.address || []).map(fix).filter(Boolean),
     dateText: fix(model.dateText),
     recipient: model.recipient.map(fix).filter(Boolean),
     salutation: fix(model.salutation),
+    title: fix(model.title),
     blocks: model.blocks
       .map((block) =>
         block.type === 'bullets'
@@ -211,22 +215,34 @@ function wrapText(text, font, size, maxWidth) {
   return lines;
 }
 
-// "a@x.com · 071 000 0000 · Pretoria" broken into lines at the separators, never in the middle of an item.
-function wrapContacts(parts, font, size, maxWidth) {
-  const separator = '  \u00b7  ';
-  const lines = [];
-  let line = '';
-  parts.forEach((part) => {
-    const candidate = line ? `${line}${separator}${part}` : part;
-    if (!line || font.widthOfTextAtSize(candidate, size) <= maxWidth) {
-      line = candidate;
+// Contact details are set as a small icon followed by the text. Both are measured here, so a detail is never split
+// across two rows and a row never runs past the margin.
+const ICON_GAP = 4.5; // between an icon and its text
+const ITEM_GAP = 16; // between two details on one row
+const iconSizeFor = (size) => size * 1.2; // an icon is a little taller than the letters beside it
+
+// [{ icon, text }] packed into rows no wider than maxWidth: [{ items: [{ icon, text, w }], width }]
+function contactRows(items, font, size, maxWidth) {
+  const rows = [];
+  let row = null;
+  items.forEach((item) => {
+    const w = iconSizeFor(size) + ICON_GAP + font.widthOfTextAtSize(item.text, size);
+    if (row && row.width + ITEM_GAP + w <= maxWidth) {
+      row.items.push({ ...item, w });
+      row.width += ITEM_GAP + w;
     } else {
-      lines.push(line);
-      line = part;
+      row = { items: [{ ...item, w }], width: w };
+      rows.push(row);
     }
   });
-  if (line) lines.push(line);
-  return lines;
+  return rows;
+}
+
+// [{ icon, text }] as a column, one detail under the other: [{ icon, lines: [text] }]. A detail too wide for `width`
+// wraps inside the column; the icon stays beside its first line.
+function contactColumn(items, font, size, width) {
+  const textWidth = width - iconSizeFor(size) - ICON_GAP;
+  return items.map((item) => ({ icon: item.icon, lines: wrapText(item.text, font, size, textWidth) }));
 }
 
 /* ------------------------------------------------------------------ layout */
@@ -262,6 +278,7 @@ export const creamTint = (hex) => mix(BANNER_BASE, hexToRgb(hex), 0.07);
  *   { type: 'text', x, baseline, text, size, bold, serif?, color: [r,g,b] }   baseline = distance from the top of the page
  *   { type: 'rect', x, top, width, height, color: [r,g,b] }
  *   { type: 'image', x, top, width, height, dataUrl }   the signature (a transparent PNG)
+ *   { type: 'icon', x, top, size, name, color: [r,g,b] }   a square icon of utils/letterIcons.js, `size` points wide
  */
 export function layoutLetter(model, fonts, { accent, pastel = false, watermark = null, template = DEFAULT_TEMPLATE } = {}) {
   const design = STYLES[template] ? template : DEFAULT_TEMPLATE;
@@ -316,6 +333,28 @@ export function layoutLetter(model, fonts, { accent, pastel = false, watermark =
     y += leading;
   };
 
+  // The colours of the icons and of the subject line.
+  const deepColor = mix(accentRgb, [0, 0, 0], 0.55);
+  const iconColor = mix(accentRgb, [0, 0, 0], pastel ? 0.3 : 0.08); // a picked light colour is deepened so the icon can be seen
+
+  // An icon whose middle sits on the middle of a line of text of `size` with the given baseline.
+  const iconAt = (name, x, baseline, size, color = iconColor) => {
+    const box = iconSizeFor(size);
+    page.items.push({ type: 'icon', name, x, top: baseline - size * 0.32 - box / 2, size: box, color });
+  };
+
+  // One row of contact details (icon, then text, for each), at the left, right or centre of [x0, x0 + width].
+  const contactRow = (row, { size = 9, leading = 15, color = MUTED, tint = iconColor, align = 'left', x0 = MX, width = contentW } = {}) => {
+    let x = align === 'right' ? x0 + width - row.width : align === 'center' ? x0 + (width - row.width) / 2 : x0;
+    const baseline = baselineFor(y, size, leading);
+    row.items.forEach((item) => {
+      iconAt(item.icon, x, baseline, size, tint);
+      page.items.push({ type: 'text', x: x + iconSizeFor(size) + ICON_GAP, baseline, text: item.text, size, bold: false, color });
+      x += item.w + ITEM_GAP;
+    });
+    y += leading;
+  };
+
   // Puts a paragraph's lines on the page, moving to the next page when needed. A paragraph is never split so that
   // a single line is left alone at the bottom of one page or the top of the next.
   const flow = (lines, draw) => {
@@ -342,13 +381,14 @@ export function layoutLetter(model, fonts, { accent, pastel = false, watermark =
   /* Letterhead. */
   const hasName = Boolean(model.name);
   const hasProfession = Boolean(model.profession);
-  const hasContacts = model.contacts.length > 0;
+  const hasContacts = model.contactItems.length > 0;
   const hasHeader = hasName || hasProfession || hasContacts;
 
   if (design === 'classic') {
-    /* Classic letterhead: a serif name and title, a double rule, then the contact details closed by a hairline. The
-       applicant's address is set on the right of the page, above the employer's block (see "Date and recipient"). */
-    const headContacts = wrapContacts(model.contactsOnly, fonts.regular, 9, contentW);
+    /* Classic letterhead: a serif name and title, a double rule, then the contact details (with icons) closed by a
+       hairline. The applicant's address and the date are set on the right, level with the employer (see "Date,
+       address and recipient"). */
+    const headContacts = contactRows(model.contactItems, fonts.regular, 9, contentW);
     const deep = mix(accentRgb, [0, 0, 0], 0.55);
     const professionColor = pastel ? mix(accentRgb, [0, 0, 0], 0.3) : accentRgb; // a picked light colour is deepened for reading
     const rule = (height, color) => {
@@ -365,14 +405,16 @@ export function layoutLetter(model, fonts, { accent, pastel = false, watermark =
       rule(0.6, deep);
       if (headContacts.length > 0) {
         y += 7;
-        headContacts.forEach((t) => line(t, { size: 9, leading: 14, color: MUTED }));
+        headContacts.forEach((row) => contactRow(row));
         y += 7;
         rule(0.6, mix(WHITE, accentRgb, 0.35));
       }
       y += 28;
     }
   } else if (['edge', 'split', 'ribbon', 'minimal'].includes(design)) {
-    /* Four more headers. Only Edge shows the contact details; the address and date follow below as in Classic. */
+    /* Four more headers, each with the contact details (and their icons) in its own place; the address and date
+       follow below as in Classic. */
+    const contactList = contactRows(model.contactItems, fonts.regular, 9, contentW);
     const deep = mix(accentRgb, [0, 0, 0], 0.55);
     const wrap = (t, font, size, width) => (t ? wrapText(t, font, size, width) : []);
     const put = (rows, opts) => rows.forEach((t) => line(t, opts));
@@ -385,12 +427,12 @@ export function layoutLetter(model, fonts, { accent, pastel = false, watermark =
       right(wrap(model.name, fonts.bold, 30, contentW), fonts.bold, { size: 30, leading: 35, bold: true, color: deep });
       right(wrap(model.profession, fonts.regular, 11.5, contentW), fonts.regular, { size: 11.5, leading: 18, color: mix(accentRgb, [0, 0, 0], 0.3) });
       y += 8;
-      right(wrapContacts(model.contactsOnly, fonts.regular, 9, contentW), fonts.regular, { size: 9, leading: 14, color: MUTED });
+      contactList.forEach((row) => contactRow(row, { align: 'right' }));
       rect(PAGE_W - 14, 0, 14, y + 18, accentRgb);
       rect(MX, y + 18, contentW, 0.8, mix(WHITE, accentRgb, 0.4));
       y += 46;
     } else if (hasHeader && design === 'split') {
-      // Two panels edge to edge: the name on deep colour, beside a slim pale panel. No contact details.
+      // Two panels edge to edge: the name on deep colour, beside a slim pale panel. The contact details sit under them.
       const cut = PAGE_W * 0.82;
       const name = wrap(model.name, fonts.bold, 28, cut - MX - 20);
       const role = wrap(model.profession, fonts.regular, 11, cut - MX - 20);
@@ -403,27 +445,39 @@ export function layoutLetter(model, fonts, { accent, pastel = false, watermark =
       put(name, { size: 28, leading: 33, bold: true, color: WHITE });
       y += 6;
       put(role, { size: 11, leading: 16, color: mix(accentRgb, WHITE, 0.7) });
-      y = h + 33;
+      if (contactList.length > 0) {
+        y = h + 3 + 17;
+        contactList.forEach((row) => contactRow(row));
+        y += 20;
+      } else {
+        y = h + 33;
+      }
     } else if (hasHeader && design === 'ribbon') {
-      // A slim strip across the head of the page, then a large serif name with an accent under it. No contact details.
+      // A slim strip across the head of the page, then a large serif name with an accent under it, then the contact details.
       rect(0, 0, PAGE_W, 12, deep);
       y = 48;
       put(wrap(model.name, fonts.serif, 36, contentW), { size: 36, leading: 41, serif: true, color: deep });
       put(wrap(model.profession, fonts.regular, 11.5, contentW), { size: 11.5, leading: 18, color: MUTED });
       rect(MX, y + 10, 64, 4, accentRgb);
-      y += 42;
+      y += 30;
+      contactList.forEach((row) => contactRow(row));
+      y += contactList.length > 0 ? 18 : 12;
     } else if (hasHeader) {
-      // Minimal: a small square of colour, a light name and a hairline. No contact details.
+      // Minimal: a small square of colour, a light name, the contact details and a hairline.
       rect(MX, 44, 18, 18, accentRgb);
       y = 76;
       put(wrap(model.name, fonts.regular, 30, contentW), { size: 30, leading: 35 });
       put(wrap(model.profession, fonts.regular, 11, contentW), { size: 11, leading: 17, color: mix(accentRgb, [0, 0, 0], 0.35) });
+      if (contactList.length > 0) {
+        y += 8;
+        contactList.forEach((row) => contactRow(row));
+      }
       y += 14;
       rect(MX, y, contentW, 0.7, mix(WHITE, accentRgb, 0.35));
       y += 28;
     }
   } else if (design === 'monogram') {
-    /* Monogram: a pale header holding a framed initials tile, the name, a short rule and the title. No contact details. */
+    /* Monogram: a pale header holding a framed initials tile, the name, a short rule, the title and the contact details. */
     if (hasName || hasProfession) {
       const TILE = 78;
       const PAD = 40;
@@ -434,7 +488,8 @@ export function layoutLetter(model, fonts, { accent, pastel = false, watermark =
       const textW = MX + contentW - textX;
       const nameLines = hasName ? wrapText(model.name, fonts.bold, 27, textW) : [];
       const roleLines = hasProfession ? wrapText(model.profession, fonts.regular, 11, textW) : [];
-      const textH = nameLines.length * 32 + (roleLines.length > 0 ? 18 + roleLines.length * 15 : 0);
+      const contactList = contactRows(model.contactItems, fonts.regular, 9, textW);
+      const textH = nameLines.length * 32 + (roleLines.length > 0 ? 18 + roleLines.length * 15 : 0) + (contactList.length > 0 ? 12 + contactList.length * 15 : 0);
       const headH = Math.max(TILE, textH) + PAD * 2;
       page.items.push({ type: 'rect', x: 0, top: 0, width: PAGE_W, height: headH, color: mix(WHITE, accentRgb, 0.08) });
       page.items.push({ type: 'rect', x: 0, top: headH, width: PAGE_W, height: 1, color: mix(WHITE, accentRgb, 0.35) });
@@ -459,10 +514,14 @@ export function layoutLetter(model, fonts, { accent, pastel = false, watermark =
         y += 18;
         roleLines.forEach((t) => line(t, { size: 11, leading: 15, color: MUTED, x: textX }));
       }
+      if (contactList.length > 0) {
+        y += 12;
+        contactList.forEach((row) => contactRow(row, { x0: textX, width: textW }));
+      }
       y = headH + 30;
     }
   } else if (design === 'elegant') {
-    /* Elegant: a fine page frame, a centred serif name and a divider with a small mark at its centre. No contact details. */
+    /* Elegant: a fine page frame, a centred serif name, a divider with a small mark at its centre and, under it, the contact details. */
     if (hasName || hasProfession) {
       const centred = (t, font, opts) => line(t, { ...opts, x: (PAGE_W - font.widthOfTextAtSize(t, opts.size)) / 2 });
       y = 54;
@@ -478,16 +537,19 @@ export function layoutLetter(model, fonts, { accent, pastel = false, watermark =
         { type: 'rect', x: mid + 12, top: y, width: 118, height: 0.8, color: accentRgb },
         { type: 'rect', x: mid - 3, top: y - 2.6, width: 6, height: 6, color: accentRgb },
       );
-      y += 32;
+      const contactList = contactRows(model.contactItems, fonts.regular, 9, contentW);
+      y += 18;
+      contactList.forEach((row) => contactRow(row, { align: 'center' }));
+      y += contactList.length > 0 ? 24 : 14;
     }
   } else if (design === 'executive') {
     /* Executive: a deep band with the name in a serif, a short rule and the title, then a pale strip of contact details. */
     if (hasHeader) {
       const nameLines = hasName ? wrapText(model.name, fonts.serif, 34, contentW) : [];
       const roleLines = hasProfession ? wrapText(model.profession, fonts.regular, 11, contentW) : [];
-      const contactLines = wrapContacts(model.contactsOnly, fonts.regular, 9, contentW);
+      const contactLines = contactRows(model.contactItems, fonts.regular, 9, contentW);
       const bandH = 60 + nameLines.length * 39 + (roleLines.length > 0 ? 20 + roleLines.length * 16 : 0);
-      const stripH = contactLines.length > 0 ? contactLines.length * 14 + 18 : 0;
+      const stripH = contactLines.length > 0 ? contactLines.length * 15 + 18 : 0;
       const centred = (t, font, opts) => line(t, { ...opts, x: (PAGE_W - font.widthOfTextAtSize(t, opts.size)) / 2 });
       page.items.push({ type: 'rect', x: 0, top: 0, width: PAGE_W, height: bandH, color: mix(accentRgb, [0, 0, 0], 0.62) });
       y = 30;
@@ -500,22 +562,25 @@ export function layoutLetter(model, fonts, { accent, pastel = false, watermark =
       if (stripH > 0) {
         page.items.push({ type: 'rect', x: 0, top: bandH, width: PAGE_W, height: stripH, color: mix(WHITE, accentRgb, 0.09) });
         y = bandH + 9;
-        contactLines.forEach((t) => centred(t, fonts.regular, { size: 9, leading: 14, color: mix(accentRgb, [0, 0, 0], 0.6) }));
+        contactLines.forEach((row) => contactRow(row, { align: 'center', x0: 0, width: PAGE_W, color: mix(accentRgb, [0, 0, 0], 0.6) }));
       }
       page.items.push({ type: 'rect', x: 0, top: bandH + stripH, width: PAGE_W, height: 1.5, color: accentRgb });
       y = bandH + stripH + 30;
     }
   } else if (design === 'modern') {
-    /* Modern: a softly tinted header with a large name and marked contact details, closed by a fine rule. */
+    /* Modern: a softly tinted header with a large name and the contact details, one under the other, each with its
+       icon, closed by a fine rule. */
     if (hasHeader) {
-      const RIGHT_W = 185;
+      const RIGHT_W = 215;
       const rightEdge = MX + contentW;
-      const leftW = model.contactsOnly.length > 0 ? contentW - RIGHT_W - 28 : contentW;
+      const leftW = hasContacts ? contentW - RIGHT_W - 28 : contentW;
       const nameLines = hasName ? wrapText(model.name, fonts.bold, 30, leftW) : [];
       const roleLines = hasProfession ? wrapText(model.profession, fonts.regular, 11, leftW) : [];
-      const contactLines = model.contactsOnly.flatMap((c) => wrapText(c, fonts.regular, 9, RIGHT_W).map((t, i) => ({ t, first: i === 0 })));
+      const contactGroups = contactColumn(model.contactItems, fonts.regular, 9, RIGHT_W);
+      const CONTACT_LEAD = 15;
+      const CONTACT_GAP = 3;
       const leftH = nameLines.length * 34 + (roleLines.length > 0 ? 6 + roleLines.length * 15 : 0);
-      const rightH = contactLines.length * 15;
+      const rightH = contactGroups.reduce((sum, g) => sum + g.lines.length * CONTACT_LEAD, 0) + Math.max(0, contactGroups.length - 1) * CONTACT_GAP;
       const blockH = Math.max(leftH, rightH);
       const headH = blockH + 80;
       page.items.push({ type: 'rect', x: 12, top: 0, width: PAGE_W - 12, height: headH, color: mix(WHITE, accentRgb, 0.07) });
@@ -527,16 +592,21 @@ export function layoutLetter(model, fonts, { accent, pastel = false, watermark =
         y += 6;
         roleLines.forEach((t) => line(t, { size: 11, leading: 15, color: mix(accentRgb, [0, 0, 0], 0.4) }));
       }
+      // The details form one block against the right margin; their icons and texts line up down its left edge.
+      const widest = Math.max(0, ...contactGroups.flatMap((g) => g.lines.map((t) => fonts.regular.widthOfTextAtSize(t, 9))));
+      const iconX = rightEdge - (iconSizeFor(9) + ICON_GAP + widest);
       y = 40 + (blockH - rightH) / 2;
-      contactLines.forEach(({ t, first }) => {
-        if (first) page.items.push({ type: 'rect', x: rightEdge - 4, top: y + 5.5, width: 4, height: 4, color: accentRgb });
-        line(t, { size: 9, leading: 15, color: MUTED, x: rightEdge - 11 - fonts.regular.widthOfTextAtSize(t, 9) });
+      contactGroups.forEach((group) => {
+        iconAt(group.icon, iconX, baselineFor(y, 9, CONTACT_LEAD), 9);
+        group.lines.forEach((t) => line(t, { size: 9, leading: CONTACT_LEAD, color: MUTED, x: iconX + iconSizeFor(9) + ICON_GAP }));
+        y += CONTACT_GAP;
       });
       y = headH + 30;
     }
   } else if (hasHeader) {
     /* Banner: a tinted block that touches the page edges. The name is set large in a serif on the left (surname on
-       its own line, the profession under it), a thin divider, and the contact details one per line on the right. */
+       its own line, the profession under it), a thin divider, and the contact details one per line on the right, each
+     with its icon. */
     const deep = mix(accentRgb, [0, 0, 0], 0.55); // name, divider and signature
     const tint = pastel ? pastelTint(accent) : creamTint(accent); // the banner's colour
     const soft = mix(deep, tint, 0.1); // the profession
@@ -544,7 +614,16 @@ export function layoutLetter(model, fonts, { accent, pastel = false, watermark =
 
     const leftExists = hasName || hasProfession;
     const sideBySide = leftExists && hasContacts;
-    const dividerX = MX + contentW * 0.6;
+    // The divider sits as far right as the name allows, but far enough left that the longest detail (a LinkedIn
+    // address, say) fits on one line beside its icon.
+    // If even the furthest-left divider leaves too little room, the details step down in size (never below 8 points).
+    const wantRightAt = (size) => {
+      const widest = Math.max(0, ...model.contactItems.map((c) => fonts.regular.widthOfTextAtSize(c.text, size)));
+      return widest + iconSizeFor(size) + ICON_GAP + 18 + 22 + 3; // text, icon, margin inside the page, gap after the divider, a little slack
+    };
+    let CONTACT_SIZE = 9.5;
+    while (CONTACT_SIZE > 8 && contentW - wantRightAt(CONTACT_SIZE) < contentW * 0.4) CONTACT_SIZE -= 0.5;
+    const dividerX = MX + Math.min(contentW * 0.6, Math.max(contentW * 0.4, contentW - wantRightAt(CONTACT_SIZE)));
     const leftW = sideBySide ? dividerX - MX - 28 : contentW;
     const rightX = dividerX + 22;
     const rightW = MX + contentW - 18 - rightX;
@@ -562,10 +641,10 @@ export function layoutLetter(model, fonts, { accent, pastel = false, watermark =
 
     // Right block: each contact detail on its own line (long ones wrap inside the column).
     const contactWidth = sideBySide ? rightW : contentW;
-    const contactGroups = model.contacts.map((c) => wrapText(c, fonts.regular, 9.5, contactWidth));
+    const contactGroups = contactColumn(model.contactItems, fonts.regular, CONTACT_SIZE, contactWidth);
     const CONTACT_LEAD = 14.5;
-    const CONTACT_GAP = 4;
-    const rightH = contactGroups.reduce((sum, g) => sum + g.length * CONTACT_LEAD, 0) + Math.max(0, contactGroups.length - 1) * CONTACT_GAP;
+    const CONTACT_GAP = 5;
+    const rightH = contactGroups.reduce((sum, g) => sum + g.lines.length * CONTACT_LEAD, 0) + Math.max(0, contactGroups.length - 1) * CONTACT_GAP;
 
     // Without a name or profession the contact details take the left side on their own.
     const blockH = sideBySide ? Math.max(leftH, rightH) : leftExists ? leftH : rightH;
@@ -593,8 +672,9 @@ export function layoutLetter(model, fonts, { accent, pastel = false, watermark =
       let top = bannerTop + (bannerH - rightH) / 2;
       const x = sideBySide ? rightX : MX;
       contactGroups.forEach((group) => {
-        group.forEach((t) => {
-          page.items.push({ type: 'text', x, baseline: baselineFor(top, 9.5, CONTACT_LEAD), text: t, size: 9.5, bold: false, color: WARM });
+        iconAt(group.icon, x, baselineFor(top, CONTACT_SIZE, CONTACT_LEAD), CONTACT_SIZE, deep);
+        group.lines.forEach((t) => {
+          page.items.push({ type: 'text', x: x + iconSizeFor(CONTACT_SIZE) + ICON_GAP, baseline: baselineFor(top, CONTACT_SIZE, CONTACT_LEAD), text: t, size: CONTACT_SIZE, bold: false, color: WARM });
           top += CONTACT_LEAD;
         });
         top += CONTACT_GAP;
@@ -603,52 +683,48 @@ export function layoutLetter(model, fonts, { accent, pastel = false, watermark =
     y = bannerTop + bannerH + 40;
   }
 
-  /* Date and recipient. */
+  /* Date, address and recipient: the same in every design, like a traditional business letter. The applicant's own
+     address and the date come first, set as one block flush with the right margin (its lines start at the same edge,
+     so the small icons and the text line up). The employer's block starts BELOW the date, on the left. */
   const airy = design === 'banner';
-  if (design !== 'banner' && model.address.length > 0) {
-    /* Classic, Modern and Executive, like a traditional business letter: the applicant's address on the right (each line ending at the right
-       margin) with the date under it, then the employer's block on the left, starting below the date. */
-    const RIGHT_W = Math.min(contentW * 0.4, 200); // the address wraps inside this width, so it stays a narrow block at the margin
-    const right = [];
-    model.address.forEach((t) => wrapText(t, fonts.regular, BODY, RIGHT_W).forEach((l) => right.push(l)));
-    const left = [];
-    model.recipient.forEach((t) => wrapText(t, fonts.regular, BODY, contentW).forEach((l) => left.push(l)));
-    const DATE_GAP = 10; // between the address and the date
-    const BLOCK_GAP = 14; // between the date and the employer's block
-    const rightHeight = right.length * LEADING + (model.dateText ? (right.length > 0 ? DATE_GAP : 0) + LEADING : 0);
-    // Both blocks stay together on one page.
-    need(rightHeight + (left.length > 0 ? BLOCK_GAP + left.length * LEADING : 0));
+  {
+    const indent = iconSizeFor(BODY) + 6; // room for an icon before the text
+    const RIGHT_MAX = Math.min(contentW * 0.5, 240);
+    const DATE_GAP = 8; // between the address and the date
+    const BLOCK_GAP = airy ? 22 : 16; // between the date and the employer's block
 
-    const rightEdge = MX + contentW;
-    const rightLine = (t) => line(t, { x: rightEdge - fonts.regular.widthOfTextAtSize(t, BODY) });
-    right.forEach(rightLine);
-    if (model.dateText) {
-      if (right.length > 0) y += DATE_GAP;
-      rightLine(model.dateText);
-    }
+    const right = [];
+    model.address.forEach((t) => wrapText(t, fonts.regular, BODY, RIGHT_MAX - indent).forEach((l) => right.push({ text: l, icon: right.length === 0 ? 'pin' : null }))); // one pin, on the first line
+    if (model.dateText) right.push({ text: model.dateText, icon: 'calendar', before: right.length > 0 ? DATE_GAP : 0 });
+    const rightW = right.length > 0 ? indent + Math.max(...right.map((r) => fonts.regular.widthOfTextAtSize(r.text, BODY))) : 0;
+
+    const left = [];
+    model.recipient.forEach((t, i) => wrapText(t, fonts.regular, BODY, contentW).forEach((l) => left.push({ text: l, bold: i === 0 })));
+
+    const rightH = right.reduce((sum, r) => sum + LEADING + (r.before || 0), 0);
+    need(rightH + (left.length > 0 ? BLOCK_GAP + left.length * LEADING : 0)); // both blocks stay together on one page
+
+    const rightX = MX + contentW - rightW;
+    right.forEach((r) => {
+      y += r.before || 0;
+      if (r.icon) iconAt(r.icon, rightX, baselineFor(y, BODY, LEADING), BODY);
+      line(r.text, { x: rightX + indent });
+    });
     if (left.length > 0) {
-      y += BLOCK_GAP;
-      left.forEach((t, i) => line(t, { bold: refined && i === 0 }));
+      if (right.length > 0) y += BLOCK_GAP;
+      left.forEach((l) => line(l.text, { bold: l.bold }));
     }
-    y += 14;
-  } else {
-    if (model.dateText) {
-      line(model.dateText);
-      y += airy ? 22 : 14;
-    }
-    if (model.recipient.length > 0) {
-      let first = true;
-      model.recipient.forEach((t) => {
-        wrapText(t, fonts.regular, BODY, contentW).forEach((l) => line(l, { bold: (airy || refined) && first }));
-        first = false;
-      });
-      y += airy ? 22 : 14;
-    }
+    if (left.length > 0 || right.length > 0) y += airy ? 24 : 16;
   }
 
-  /* Salutation. */
+  /* Salutation, then the subject line ("Application for <position>"). */
   line(model.salutation, { bold: airy || refined });
   y += airy ? 12 : GAP;
+  if (model.title) {
+    const TITLE_SIZE = BODY + 1;
+    wrapText(model.title, fonts.bold, TITLE_SIZE, contentW).forEach((t) => line(t, { size: TITLE_SIZE, leading: LEADING + 1, bold: true, color: deepColor }));
+    y += airy ? 12 : GAP;
+  }
 
   /* Body. */
   model.blocks.forEach((block) => {
@@ -761,6 +837,11 @@ export async function buildCoverLetterPdf(model, { accent, pastel = false, water
           height: item.height,
           color: toColor(item.color),
         });
+        continue;
+      }
+      if (item.type === 'icon') {
+        // pdf-lib draws an SVG path with its origin at the top-left corner of the icon, y pointing down, as in SVG.
+        pdfPage.drawSvgPath(iconPath(item.name), { x: item.x, y: PAGE_H - item.top, scale: item.size / 24, color: toColor(item.color) });
         continue;
       }
       if (item.type === 'image') {
