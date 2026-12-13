@@ -3,15 +3,16 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { AUTH_EVENT, getToken } from '../api/auth';
 import useNotifications from '../hooks/useNotifications';
-import NotificationList, { Icon } from './NotificationList';
+import NotificationList, { Icon, NotificationScroll } from './NotificationList';
 
 /*
   The notification bell in the navbar. Only people who are signed in see it.
 
   - The badge number, the messages and every change to them (read, delete, clear all) come from
     hooks/useNotifications.js. The Resume builder shows the same messages inside its account menu.
-  - Opening the bell reads the latest 20 notifications. Clicking one marks it read and, if it has a link, goes there.
-    The × on each message deletes it; "Clear all" deletes every one.
+  - Opening the bell reads the latest 20 notifications. Each is a drop-down row: tapping it opens the full message and
+    marks it read, and a message with a link has an "Open" button inside. The × on each message deletes it; "Clear all"
+    deletes every one.
   - Notifications are sent from the admin panel (/admin) to one person or a group (server/routes/adminNotifications.js).
     The server deletes each one 30 days after it was sent.
 
@@ -171,9 +172,9 @@ export default function NotificationBell() {
               </div>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-              <NotificationList items={items} loading={loading} error={error} onRetry={load} onOpen={openItem} onDismiss={dismiss} />
-            </div>
+            <NotificationScroll className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+              <NotificationList items={items} loading={loading} error={error} onRetry={load} onRead={markRead} onOpen={openItem} onDismiss={dismiss} />
+            </NotificationScroll>
 
             {hasItems && <p className="border-t border-[#0e1726]/10 px-5 py-2.5 text-[11px] text-[#0e1726]/50">Messages are deleted automatically after 30 days.</p>}
           </div>,

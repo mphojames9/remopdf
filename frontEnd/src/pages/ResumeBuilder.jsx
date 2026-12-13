@@ -11,7 +11,7 @@ import AdditionalSections from '../components/Resume/Sections/AdditionalSections
 import AuthModal, { AuthButtons } from '../components/Auth/AuthModal';
 import { useNavigate } from 'react-router-dom';
 import useNotifications from '../hooks/useNotifications';
-import NotificationList, { Icon as NoteIcon } from '../components/NotificationList';
+import NotificationList, { Icon as NoteIcon, NotificationScroll } from '../components/NotificationList';
 import { DEFAULT_LANGUAGE_LEVEL } from '../components/Resume/Sections/LanguageLevelSelect';
 import { PHOTO_DEFAULTS } from '../components/Resume/Sections/ResumePhoto';
 import demoPhoto from '../assets/profile.webp';
@@ -2157,8 +2157,9 @@ const initialsOf = (user) =>
   `${String(user?.firstName || '').trim().charAt(0)}${String(user?.lastName || '').trim().charAt(0)}`.toUpperCase() || '?';
 
 // The signed-in person: one avatar (the name is in the greeting and in the menu, so it is not repeated here).
-// The menu holds the person's notifications as a dropdown: a "Notifications" row that opens the list of messages, each
-// with a × to delete it, plus "Mark all read" and "Clear all". The server deletes every message 30 days after it was sent.
+// The menu holds the person's notifications as a dropdown: a "Notifications" row that opens the list of messages. Each
+// message is itself a drop-down row (title and a one-line preview; tap to read it all) with a × to delete it, plus "Mark
+// all read" and "Clear all" above. The server deletes every message 30 days after it was sent.
 // `notifications` is the object from useNotifications, created once in the page and shared by both copies of this menu.
 const AccountMenu = ({ user, onSignOut, notifications, onNavigate, dark = false, compact = false }) => {
   const [open, setOpen] = useState(false);
@@ -2250,7 +2251,7 @@ const AccountMenu = ({ user, onSignOut, notifications, onNavigate, dark = false,
       {open && (
         <>
           <div className="fixed inset-0 z-10" onClick={closeMenu} />
-          <div
+          <NotificationScroll
             role="menu"
             aria-label="Account"
             className="absolute right-0 top-full z-20 mt-2 max-h-[calc(100dvh-5.5rem)] w-72 overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-2 text-slate-900 shadow-[0_24px_48px_-16px_rgba(15,23,42,0.28)] sm:w-80"
@@ -2313,9 +2314,9 @@ const AccountMenu = ({ user, onSignOut, notifications, onNavigate, dark = false,
                     </button>
                   )}
                 </div>
-                <div className="max-h-[min(18rem,50dvh)] overflow-y-auto overscroll-contain">
-                  <NotificationList dense items={items} loading={loading} error={error} onRetry={load} onOpen={openMessage} onDismiss={dismiss} />
-                </div>
+                <NotificationScroll className="max-h-[min(18rem,50dvh)] overflow-y-auto overscroll-contain">
+                  <NotificationList dense items={items} loading={loading} error={error} onRetry={load} onRead={markRead} onOpen={openMessage} onDismiss={dismiss} />
+                </NotificationScroll>
                 {hasItems && <p className="border-t border-slate-100 px-3 py-2 text-[11px] text-slate-400">Messages are deleted automatically after 30 days.</p>}
               </div>
             )}
@@ -2337,7 +2338,7 @@ const AccountMenu = ({ user, onSignOut, notifications, onNavigate, dark = false,
               </svg>
               Sign out
             </button>
-          </div>
+          </NotificationScroll>
         </>
       )}
     </div>
