@@ -7,6 +7,7 @@ import authRoutes from './routes/auth.js';
 import profileRoutes, { profileMiddleware } from './routes/profile.js';
 import paymentRoutes, { paystackWebhook } from './routes/payments.js';
 import adminRoutes from './routes/admin.js';
+import notificationRoutes from './routes/notifications.js';
 
 const { MONGO_URI, JWT_SECRET, MONGO_DB_NAME } = process.env;
 const PORT = Number(process.env.PORT) || 5000;
@@ -84,6 +85,7 @@ app.get('/api/health', (req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ message: 'Not found.' });

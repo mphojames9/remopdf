@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import logo1 from '../assets/logo1.webp';
+import NotificationBell from './NotificationBell';
 
 const BRAND = 'RemoPDF';
 
@@ -374,6 +375,7 @@ export default function Navbar() {
           </nav>
 
           <div className="flex items-center gap-2">
+            <NotificationBell />
             <Link to="/Workspace" className="nav-cta hidden lg:inline-flex">
               Open editor
               <Icon name="arrow" className="h-4 w-4" />

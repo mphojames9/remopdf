@@ -71,3 +71,23 @@ export const grantPremium = (id, { days, note = '', accessCode }) =>
 /** Ends Premium right now. Needs the access code. Resolves to the updated { user, phone, payments, resumes }. */
 export const removePremium = (id, { note = '', accessCode }) =>
   request('POST', `/users/${encodeURIComponent(id)}/premium/revoke`, { note, accessCode });
+
+/* ------------------------------ notifications ------------------------------ */
+
+/**
+ * Sends a notification to one person or a group. Resolves to { notification: { id, title, recipients } }.
+ *   audience: { type: 'user', userId } | { type: 'group', group: 'all' | 'premium' | 'free' | 'admin' }
+ *   tone: 'info' | 'success' | 'warning'     link (optional): '/Page' on RemoPDF, or an https:// address
+ * A group is worked out at the moment of sending, and suspended accounts are never included.
+ */
+export const sendNotification = ({ audience, title, message, tone = 'info', link = '' }) =>
+  request('POST', '/notifications', { audience, title, message, tone, link });
+
+/** What was sent, newest first: { items: [{ id, title, message, tone, link, audience, recipients, read, sentBy, sentAt }], total, page, pages, limit } */
+export const listSentNotifications = ({ page = 1, limit = 10 } = {}) => request('GET', `/notifications?page=${page}&limit=${limit}`);
+
+/** How many people a group has right now: { group, count }. */
+export const countAudience = (group) => request('GET', `/notifications/audience?group=${encodeURIComponent(group)}`);
+
+/** Recalls a send: it disappears from everyone's list. Resolves to { ok: true, removed }. */
+export const recallNotification = (id) => request('DELETE', `/notifications/${encodeURIComponent(id)}`);

@@ -232,7 +232,7 @@ function PaymentRow({ payment }) {
 
 /* ------------------------------ the panel ------------------------------ */
 
-export default function UserPanel({ id, selfId, premiumReady, maxBankedDays, onClose, onChanged, onDeleted, onAuthLost, notify }) {
+export default function UserPanel({ id, selfId, premiumReady, maxBankedDays, onClose, onChanged, onDeleted, onMessage, onAuthLost, notify }) {
   const [detail, setDetail] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [tab, setTab] = useState('overview');
@@ -536,6 +536,21 @@ export default function UserPanel({ id, selfId, premiumReady, maxBankedDays, onC
                         <button type="button" className={`${buttonDark} mt-4`} disabled={!nameChanged || !first.trim() || saving} onClick={saveName}>
                           {saving ? 'Saving…' : 'Save name'}
                         </button>
+                      </Card>
+                    </section>
+
+                    <section>
+                      <SectionTitle>Message</SectionTitle>
+                      <Card>
+                        <SettingRow
+                          title="Send a notification"
+                          description={user.disabled ? 'This account is suspended, so it cannot read notifications.' : 'It shows in the bell at the top of RemoPDF the next time this person is on the site.'}
+                        >
+                          <button type="button" className={buttonLight} disabled={user.disabled} onClick={() => onMessage(user)}>
+                            <i className="fa-solid fa-bell text-xs" aria-hidden="true"></i>
+                            Write a message
+                          </button>
+                        </SettingRow>
                       </Card>
                     </section>
 

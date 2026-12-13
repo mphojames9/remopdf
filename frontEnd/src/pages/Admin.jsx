@@ -6,11 +6,13 @@ import { getAdminStats } from '../api/admin';
 import Overview from '../components/admin/Overview';
 import UsersView from '../components/admin/UsersView';
 import UserPanel from '../components/admin/UserPanel';
+import NotificationsView from '../components/admin/NotificationsView';
 import { AdminStyles, BrandLogo, FONT, ThemeProvider, ThemeToggle, Toast, buttonDark, fullName, number } from '../components/admin/ui';
 
 /*
-  Admin panel, at /admin. Two screens: Overview (numbers, sign-ups, newest accounts) and Users (search, filter, open an
-  account to rename it, make or remove an admin, suspend it, delete it, or activate, extend or remove its Premium).
+  Admin panel, at /admin. Three screens: Overview (numbers, sign-ups, newest accounts), Users (search, filter, open an
+  account to rename it, make or remove an admin, suspend it, delete it, or activate, extend or remove its Premium) and
+  Notifications (send a message to one person or a group, and see what was sent).
   Premium changes also need the access code (ADMIN_ACCESS_CODE on the server) and every change is confirmed in an
   in-page window. Light and dark theme with a toggle (components/admin/ui.jsx); the RemoPDF logo switches with it:
   logo1.webp (navy and red) on light surfaces, logo.webp (white and red) on dark ones.
@@ -54,12 +56,15 @@ const gateLink = 'mt-6 inline-flex items-center gap-2 text-sm text-neutral-500 u
 const NAV = [
   ['overview', 'Overview', 'fa-chart-simple'],
   ['users', 'Users', 'fa-users'],
+  ['notifications', 'Notifications', 'fa-bell'],
 ];
 
 function Shell({ me, stats, refreshStats, onAuthLost, onSignOut }) {
   const [view, setView] = useState('overview');
   const [usersStart, setUsersStart] = useState({ filter: 'all', sort: 'newest', key: 0 });
   const [openId, setOpenId] = useState(null);
+  // Who the Notifications screen is addressed to when it was opened from an account ("Send a notification"). `key` starts a fresh form.
+  const [composeFor, setComposeFor] = useState({ user: null, key: 0 });
   const [reloadKey, setReloadKey] = useState(0);
   const [toast, setToast] = useState(null); // { message, tone: 'success' | 'error' }
   const toastTimer = useRef(null);
@@ -89,6 +94,14 @@ function Shell({ me, stats, refreshStats, onAuthLost, onSignOut }) {
 
   const closePanel = useCallback(() => setOpenId(null), []);
 
+  // From an account's panel: close it and open the Notifications screen already addressed to that person.
+  const composeTo = useCallback((user) => {
+    setComposeFor((current) => ({ user, key: current.key + 1 }));
+    setOpenId(null);
+    setView('notifications');
+    window.scrollTo?.({ top: 0 });
+  }, []);
+
   // An account changed in the panel: the numbers and the lists read the database again.
   const handleChanged = useCallback(() => {
     refreshStats();
@@ -106,7 +119,7 @@ function Shell({ me, stats, refreshStats, onAuthLost, onSignOut }) {
     setReloadKey((key) => key + 1);
   }, [refreshStats]);
 
-  const counts = { overview: null, users: stats ? stats.users : null };
+  const counts = { overview: null, users: stats ? stats.users : null, notifications: null };
 
   return (
     <div className="adm-page min-h-screen text-neutral-900 antialiased lg:flex" style={FONT}>
@@ -180,6 +193,8 @@ function Shell({ me, stats, refreshStats, onAuthLost, onSignOut }) {
         <main className="mx-auto w-full max-w-6xl px-4 pb-28 pt-6 sm:px-6 lg:px-10 lg:pb-12 lg:pt-10">
           {view === 'overview' ? (
             <Overview me={me} stats={stats} reloadKey={reloadKey} onOpenUsers={openUsers} onOpenUser={setOpenId} onAuthLost={onAuthLost} />
+          ) : view === 'notifications' ? (
+            <NotificationsView prefill={composeFor} onAuthLost={onAuthLost} notify={notify} />
           ) : (
             <UsersView
               key={usersStart.key}
@@ -196,7 +211,7 @@ function Shell({ me, stats, refreshStats, onAuthLost, onSignOut }) {
       </div>
 
       {/* Bottom tabs: phones and tablets */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-2 border-t border-neutral-200 bg-white lg:hidden" style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }} aria-label="Admin sections">
+      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-3 border-t border-neutral-200 bg-white lg:hidden" style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }} aria-label="Admin sections">
         {NAV.map(([value, label, icon]) => {
           const active = view === value;
           return (
@@ -219,6 +234,7 @@ function Shell({ me, stats, refreshStats, onAuthLost, onSignOut }) {
           onClose={closePanel}
           onChanged={handleChanged}
           onDeleted={handleDeleted}
+          onMessage={composeTo}
           onAuthLost={onAuthLost}
           notify={notify}
         />

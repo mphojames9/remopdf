@@ -93,7 +93,8 @@ color-scheme:dark;
 --color-neutral-50:#1a1a1a;--color-neutral-100:#1f1f1f;--color-neutral-200:#2a2a2a;--color-neutral-300:#3a3a3a;--color-neutral-400:#707070;--color-neutral-500:#8c8c8c;
 --color-neutral-600:#a3a3a3;--color-neutral-700:#c4c4c4;--color-neutral-800:#e0e0e0;--color-neutral-900:#f2f2f2;--color-neutral-950:#fafafa;
 --color-orange-50:#2b1a0d;--color-orange-100:#3a2210;--color-orange-200:#5c3615;--color-orange-300:#7a4a1a;--color-orange-600:#fb923c;--color-orange-700:#fdba74;--color-orange-800:#fed7aa;
---color-red-50:#2b1212;--color-red-100:#3b1616;--color-red-200:#5a2121;--color-red-300:#7a2a2a;--color-red-700:#fca5a5}
+--color-red-50:#2b1212;--color-red-100:#3b1616;--color-red-200:#5a2121;--color-red-300:#7a2a2a;--color-red-700:#fca5a5;
+--color-emerald-100:#10261c;--color-emerald-200:#1d4a35;--color-emerald-700:#6ee7b7;--color-amber-100:#2b2008;--color-amber-200:#4d3a10;--color-amber-700:#fcd34d}
 html.adm-dark body{background-color:#0a0a0a}
 html.adm-dark .adm-page{background-color:#0a0a0a}
 html.adm-dark .adm-input{background-color:#0d0d0d}

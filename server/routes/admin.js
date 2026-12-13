@@ -4,6 +4,8 @@ import rateLimit from 'express-rate-limit';
 import User from '../models/User.js';
 import Payment from '../models/Payment.js';
 import Resume from '../models/Resume.js';
+import Notification from '../models/Notification.js';
+import adminNotificationRoutes from './adminNotifications.js';
 import requireAdmin from '../middleware/requireAdmin.js';
 import { accessCodeConfigured, accessCodeMatches, isAdminEmail } from '../lib/admins.js';
 import { DAY_MS, MAX_ACCESS_DAYS, MAX_BANKED_DAYS, accessFromPayments, canAddPlan, getPlans, runningPayments } from '../lib/plans.js';
@@ -21,6 +23,7 @@ import { accessFor } from './payments.js';
  *   DELETE /api/admin/users/:id                                     -> { ok: true }
  *   POST   /api/admin/users/:id/premium         { days, note?, accessCode }  -> same as GET /users/:id   (activate Premium or add days)
  *   POST   /api/admin/users/:id/premium/revoke  { note?, accessCode }        -> same as GET /users/:id   (end Premium now)
+ *   /api/admin/notifications ...                                             -> send notifications to one person or a group (routes/adminNotifications.js)
  *
  * Safety rules, enforced here and not only in the panel:
  *   - an admin cannot change their own role, suspend themselves or delete themselves
@@ -165,6 +168,9 @@ router.use(adminLimiter, ...requireAdmin, (req, res, next) => {
 });
 
 router.param('id', (req, res, next, id) => (ID_RE.test(id) ? next() : res.status(404).json(NOT_FOUND)));
+
+// Sending notifications. Mounted here so it sits behind the same rate limit and admin checks as everything above.
+router.use('/notifications', adminNotificationRoutes);
 
 /* GET /api/admin/stats */
 router.get('/stats', async (req, res, next) => {
@@ -340,6 +346,7 @@ router.delete('/users/:id', async (req, res, next) => {
     // Payment records are kept on purpose. If the same Gmail signs in again it gets a brand-new account, which does not
     // inherit them, so nothing is granted by keeping them.
     await Resume.deleteMany({ user: target._id });
+    await Notification.deleteMany({ user: target._id });
     await User.deleteOne({ _id: target._id });
     return res.json({ ok: true });
   } catch (err) {

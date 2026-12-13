@@ -11,16 +11,27 @@ const stores = () => [window.localStorage, window.sessionStorage];
 
 const saveSession = ({ token, user }, remember = true) => {
   try {
-    clearSession();
+    wipeSession();
     const store = remember ? window.localStorage : window.sessionStorage;
     store.setItem(TOKEN_KEY, token);
     store.setItem(USER_KEY, JSON.stringify(user));
   } catch {
     /* Storage can be blocked (private mode). The account still exists; the person just has to sign in again later. */
   }
+  announce();
 };
 
-const clearSession = () => {
+// Tells the rest of the page that someone signed in or out (the notification bell listens, see components/NotificationBell.jsx).
+export const AUTH_EVENT = 'remopdf:auth';
+const announce = () => {
+  try {
+    window.dispatchEvent(new Event(AUTH_EVENT));
+  } catch {
+    /* no window (tests, server rendering) */
+  }
+};
+
+const wipeSession = () => {
   stores().forEach((store) => {
     try {
       store.removeItem(TOKEN_KEY);
@@ -29,6 +40,11 @@ const clearSession = () => {
       /* ignore */
     }
   });
+};
+
+const clearSession = () => {
+  wipeSession();
+  announce();
 };
 
 async function post(path, body) {
