@@ -493,6 +493,14 @@ export function buildResumeBrief(resumeData, jobTitle = '') {
     .filter(Boolean)
     .slice(0, 6);
 
+  // Resumes often state this under the free-text section rather than in the summary.
+  const availability = (resumeData?.hobbies?.enabled ? stripMarkup(resumeData.hobbies.text) : '')
+    .split(/(?<=[.!?])\s+|\n+/)
+    .filter((line) => /availab|notice period|start date|work type|open to (remote|hybrid|on-?site)/i.test(line))
+    .join(' ')
+    .trim()
+    .slice(0, 300);
+
   const resume = {
     profession: clip(personal.profession, 120),
     summary: stripMarkup(resumeData?.summary).slice(0, 1500),
@@ -502,6 +510,7 @@ export function buildResumeBrief(resumeData, jobTitle = '') {
     languages,
     certificates,
     projects,
+    availability,
   };
 
   return {

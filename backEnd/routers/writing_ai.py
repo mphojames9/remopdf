@@ -63,7 +63,7 @@ from typing import List, Literal, Optional
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from routers import ai_models, coaching, grounding, letter_experience
+from routers import ai_models, coaching, grounding, letter_experience, letter_polish
 from routers.ai_models import DEFAULT_MODEL, extract_json  # noqa: F401  (job_match and the tests import both from here)
 from routers.job_posting import PostingError, clean_posting_fields, read_posting_text, read_posting_url
 from routers.letter_quality import (
@@ -617,6 +617,9 @@ says so.
 - You know nothing about the company except its name and what <job_requirements> states. Do not describe what \
 it does, its products, its mission, its culture or its reputation, and do not claim the applicant admires or has \
 used any of them.
+- You may say what matters in the KIND of work the position, company name or posting points to (for example that \
+healthcare software needs accurate, well-protected data), and link it to something the applicant actually built or \
+did. That is a sentence about the work, never about this company.
 - State a number of years only when "Years of relevant experience" is given, or the resume data states it itself, \\
 and only about the kind of work it is stated for. Never work years out yourself, never add up jobs, and never attach \\
 years from one field to a title in another ("eight years in operations" is not eight years as a developer).
@@ -627,7 +630,7 @@ the work and stop.
 - Write in the first person, in the applicant's voice. Use British / South African spelling.
 - Write ONLY the body: no date, no addresses, no subject line, no salutation (\"Dear ...\"), no closing \
 (\"Yours sincerely\", \"Kind regards\") and no signature or name at the end. The app adds those.
-- 3 or 4 short paragraphs, 220 to 320 words in total, separated by a blank line. Plain text only: no markdown, \
+- Follow the LENGTH instruction at the end of the request. Separate paragraphs with a blank line. Plain text only: no markdown, \
 no headings, no bold, no symbols, no emoji. At most one short list of up to 3 lines starting with \"- \", only if it \
 shows stated achievements well. Write compound words with a plain hyphen (high-gloss), never a special dash.
 - Avoid clichés and filler: \"I am writing to apply\", \"I am writing to express my interest\", \"team player\", \
@@ -658,13 +661,17 @@ organisation\" and describe the kind of work the applicant does. If no company i
 and never invent a name.
 
 HOW TO WRITE IT
-- Paragraph 1: the position (first sentence), then who the applicant is: the profession, the years of relevant \
-experience if given, and the qualification under "Qualifications held" that answers the posting best, if there is one.
-- Paragraph 2: the most relevant job. Name the job title and the employer, then describe two or three of the \
-stated duties or achievements in plain, concrete language. This is where the letter earns its keep.
-- Paragraph 3: earlier relevant work, qualifications, certificates, licences and languages, each only if it \
-supports something the posting asks for.
-- Paragraph 4: a short close that names the position again and invites an interview.
+- Opening: the position (first sentence), then the single strongest proof and who the applicant is: the profession, the \
+years of relevant experience if given, and a listed qualification that answers the posting, if there is one.
+- The main work: name the job title, employer or project, then describe what was built or done in concrete detail: \
+the main features, how they are made reliable and secure, how they are tested, wherever the data states these. This \
+is where the letter earns its keep.
+- Other proof: projects, then earlier jobs and what they bring to this one, then qualifications, certificates, \
+licences and languages that help.
+- The hook: why this kind of work suits what the applicant has shown they care about, following the rule on the \
+kind of work above.
+- Close: when the applicant can start and how they can work (remote, hybrid, on-site), ONLY if the data states it, \
+then the position again and an invitation to interview.
 - Keep the real job titles, employer names and qualification names exactly as the resume gives them. These are what \
 an ATS and a recruiter look for.
 
@@ -676,7 +683,7 @@ listed qualification) that answers the posting's most important requirement. Not
 that work matters for THIS position. Never claim a result the resume does not state.
 - Lead with what the applicant built, ran or fixed. Use the strongest figure the resume states in paragraph 1 or 2.
 - Show how, not only what: where a duty states a method, check or safeguard, include it.
-- Vary the rhythm. At most three sentences in the whole letter begin with "I". Mix short and long sentences. Prefer \
+- Vary the rhythm. Never start more than two sentences in a row with "I". Mix short and long sentences. Prefer \
 concrete nouns (what was scheduled, inspected, handled, built) to adjectives.
 - Use the posting's own words wherever the resume honestly supports them, so the match is visible to a person and to \
 an ATS, and write about the work, not about how keen the applicant is.
@@ -685,12 +692,25 @@ an ATS, and write about the work, not about how keen the applicant is.
 - Test every sentence: if it could appear in any applicant's letter, replace it with one only this applicant could \
 write from the resume data. If the resume holds too little to do that, write fewer words, not filler.
 
+WHAT A STRONG LETTER HOLDS, whenever the data states it
+- A product the applicant built and runs is named and called what it is (a live web application). Never call it \
+"an independent project" or "a personal project".
+- Stated figures (tests, templates, years, team size) stay figures. Never swap one for "comprehensive", \
+"extensive" or "numerous".
+- For a software job, name the main technologies of each product and two pieces of real engineering the data \
+describes (for example how sign-in and payments are verified).
+- A standard or discipline from earlier work (such as ISO 9001 quality management) gets one or two sentences on \
+how it carries into this work, without claiming that work was done in the new field.
+- In the opening and the close, say what kind of software or work the applicant wants to help build or support, \
+taken from the position, company name or posting. The company name alone is not tailoring.
+- Never write a sentence that only says what something "demonstrates" or "shows".
+
 PROJECTS
-- A project is the applicant's own work and is often their strongest proof. Use the one or two that answer the job, call them projects and never employment.
+- A project is the applicant's own work and is often their strongest proof. Use every one that helps with this job, call them projects and never employment.
 
 WHEN <job_requirements> IS GIVEN
-- "Requirements" and "Main duties" are the specific things the employer wants. Choose the two to four the resume \
-answers best and build paragraphs 2 and 3 around them. Name the job, employer, skill or qualification that shows \
+- "Requirements" and "Main duties" are the specific things the employer wants. Take the ones the resume \
+answers best and build the middle paragraphs around them. Name the job, employer, skill or qualification that shows \
 each one, and use the posting's own key terms where the resume honestly supports them.
 - <matching_terms> lists words found in BOTH the posting and the resume. Work as many of them in as read \
 naturally, spelled exactly as listed. Never use a term the resume does not support.
@@ -712,9 +732,32 @@ Return ONLY a JSON object, no markdown fences, no commentary:
   "plan": [ { "requirement": "a requirement or duty from the posting (or, with no posting, a strength of the role)", "resume_fact": "the resume fact that answers it, copied from <resume_data>" } ],
   "body": "the letter body, paragraphs separated by a blank line"
 }
-- Fill "plan" FIRST: 2 to 4 pairs, only where <resume_data> really answers the requirement. Then write the body around \
+- Fill "plan" FIRST: 2 to 6 pairs, each "resume_fact" 12 words at most, only where <resume_data> really answers it. Then write the body around \
 exactly those pairs. The plan is not shown to anyone.
 - The body must satisfy every rule above. The plan never overrides them."""
+
+
+# The app's "Make it shorter" button asks for "short"; everything else gets the full letter.
+LETTER_LENGTHS = {
+    "full": (
+        "LENGTH: full. 5 or 6 paragraphs, 400 to 550 words. Use the resume's facts generously: every strong thing that "
+        "bears on this job. Stop early rather than pad or repeat."
+    ),
+    "short": (
+        "LENGTH: short. 3 paragraphs, 150 to 200 words. Keep the opening, the two strongest proofs, one sentence on why "
+        "this kind of work, and the close."
+    ),
+}
+
+
+def _length_problem(length: str, text: str, source: str) -> List[str]:
+    words = len(text.split())
+    if length == "short" and words > 260:
+        return [f"Too long ({words} words). Write 150 to 200 words, keeping only the strongest facts."]
+    # A thin resume cannot fill a long letter, and asking it to would only invite invention
+    if length == "full" and words < 320 and len(source.split()) >= 300:
+        return [f"Too short ({words} words). Write 400 to 550 words using stated facts not yet used. Add no new facts."]
+    return []
 
 
 MAX_JOB_CHARS = 2500  # a detailed current role runs well past 1200, and a cut-off bullet gets guessed at
@@ -747,6 +790,7 @@ class LetterResume(BaseModel):
     languages: List[str] = Field(default_factory=list, max_length=8)
     certificates: List[str] = Field(default_factory=list, max_length=6)
     projects: List[str] = Field(default_factory=list, max_length=6)
+    availability: str = Field("", max_length=300)  # only what the resume says about start date and work type
 
 
 class CoverLetterRequest(BaseModel):
@@ -755,6 +799,7 @@ class CoverLetterRequest(BaseModel):
     company: str = Field("", max_length=120)
     tone: Literal["formal", "confident", "warm"] = "formal"
     years_experience: int = Field(0, ge=0, le=60)  # no longer used: see _letter_years (older apps still send it)
+    length: Literal["full", "short"] = "full"
     fresh: bool = False  # "Rewrite": skip the reply cache so the person gets a new version
     requirements: List[str] = Field(default_factory=list, max_length=15)  # what the job posting asks for (see /job-posting)
     duties: List[str] = Field(default_factory=list, max_length=8)  # what the role involves
@@ -793,6 +838,7 @@ def _resume_corpus(resume: LetterResume, summary: str, skills: List[str]) -> str
     parts.extend(resume.languages)
     parts.extend(resume.certificates)
     parts.extend(p[:600] for p in resume.projects)
+    parts.append(resume.availability)
     return " ".join(p for p in parts if isinstance(p, str) and p)
 
 
@@ -898,6 +944,9 @@ def build_letter_messages(req: CoverLetterRequest):
         if cleaned:
             lines.append(f"{label}: " + "; ".join(cleaned))
 
+    if _one_line(resume.availability, 300):
+        lines.append(f"Availability: {_one_line(resume.availability, 300)}")
+
     position = _one_line(req.job_title, 120) or "(not given)"
     company = _one_line(req.company, 120) or "(not given)"
 
@@ -941,7 +990,7 @@ def build_letter_messages(req: CoverLetterRequest):
         reminder += (
             "ENTRY-LEVEL POSITION. Do not open with a senior title or a number of years. Open on what the applicant has "
             "built or trained in that answers this job: projects, software or other training, an internship. Experience "
-            "from another field gets at most one sentence, named as that field, for what it carries over (such as "
+            "from another field gets at most two sentences, named as that field, for what it carries over (such as "
             "checking work carefully), never as experience in this one."
         )
 
@@ -951,7 +1000,8 @@ def build_letter_messages(req: CoverLetterRequest):
         f"{posting_block}"
         f"{terms_block}"
         f"<resume_data>\n{_data_block(chr(10).join(lines))}\n</resume_data>\n\n"
-        f"{reminder}"
+        f"{reminder}\n\n"
+        f"{LETTER_LENGTHS[req.length]}"
     ).rstrip()
     return [
         {"role": "system", "content": LETTER_SYSTEM_PROMPT},
@@ -1054,10 +1104,10 @@ def cover_letter(body: CoverLetterRequest, request: Request):
     plan = _plan(access)
     model = plan.cache_id
     messages = build_letter_messages(body)
-    # "letter-v7": letters written before the experience check (inflated years and praise), or by an
+    # "letter-v9": letters written before the experience check (inflated years and praise), or by an
     # earlier prompt, are never served from the cache.
     key = hashlib.sha256(
-        ("letter-v7\x00" + model + "\x00" + json.dumps(messages, ensure_ascii=False, sort_keys=True)).encode("utf-8")
+        ("letter-v9\x00" + model + "\x00" + json.dumps(messages, ensure_ascii=False, sort_keys=True)).encode("utf-8")
     ).hexdigest()
 
     now = time.time()
@@ -1085,6 +1135,8 @@ def cover_letter(body: CoverLetterRequest, request: Request):
             letter_problems(text, title, advert, quals.held, quals.history, quals.ignore)
             + letter_experience.problems(source, text, years, target)
             + grounding.letter_problems(source, text, allowed=allowed)
+            + letter_polish.missing(source, text, body.length == "full")
+            + _length_problem(body.length, text, source)  # last: accuracy comes first
         )[:6]
 
     _spend(access, "letter")  # after the cache: a letter that was already written is free
@@ -1136,6 +1188,9 @@ def cover_letter(body: CoverLetterRequest, request: Request):
     letter = letter_experience.drop_unbacked_years(source, letter, years, target)
     if len(letter) < LETTER_MIN_CHARS:
         raise HTTPException(status_code=502, detail="The AI reply could not be used. Please try again.")
+
+    # A live product is not a "project", stated figures stay figures, filler goes, availability is said.
+    letter = letter_polish.polish(source, letter)
 
     # Whatever the model did, the first paragraph names the position the person is applying for.
     letter = ensure_position(letter, title, company)[:LETTER_MAX_CHARS]

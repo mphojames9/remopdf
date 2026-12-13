@@ -281,6 +281,9 @@ def strip_claims(source: str, body: str, years: int, target: str) -> str:
         # "secure, scalable services" -> "secure services"
         return (article or "") + (" " if match.group("comma") else "")
 
+    # "eight years in senior production and quality roles", when only part of those years were senior
+    if not re.search(r"years\s+(?:in|of|as)\s+senior\b", source, re.I):
+        body = re.sub(r"(\byears\s+(?:in|of)\s+)senior\s+(?=[\w\s-]{0,60}\b(?:and|roles?)\b)", r"\1", body, flags=re.I)
     body = _PUFF_WORD_RE.sub(praise, _WITH_YEARS_RE.sub(years_phrase, body))
     body = _GRADING_SENTENCE_RE.sub("", _GRADING_TAIL_RE.sub("", body))
     return re.sub(r"[ \t]+(?=\n|$)", "", body)

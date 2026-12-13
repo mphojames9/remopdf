@@ -107,5 +107,20 @@ class Route(unittest.TestCase):
         self.assertIn("Express and MongoDB API", body)
 
 
+
+class Length(unittest.TestCase):
+    def request(self, **extra):
+        return w.CoverLetterRequest(resume=w.LetterResume(profession=SOFTWARE, summary=SOURCE, jobs=JOBS), **extra)
+
+    def test_full_by_default_and_short_on_request(self):
+        self.assertIn("LENGTH: full", w.build_letter_messages(self.request())[1]["content"])
+        self.assertIn("LENGTH: short", w.build_letter_messages(self.request(length="short"))[1]["content"])
+
+    def test_the_wrong_length_is_sent_back_but_a_thin_resume_is_not_stretched(self):
+        self.assertTrue(w._length_problem("short", "word " * 400, ""))
+        self.assertTrue(w._length_problem("full", "word " * 150, "fact " * 400))
+        self.assertEqual(w._length_problem("full", "word " * 150, "fact " * 40), [])
+
+
 if __name__ == "__main__":
     unittest.main()
