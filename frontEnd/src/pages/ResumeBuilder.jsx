@@ -34,7 +34,7 @@ import PdfProgressOverlay, { PdfSuccessToast } from '../components/Resume/PdfPro
 import { usePreviewGuard, PreviewShield, PreviewLockScreen } from '../components/Resume/PreviewGuard';
 import { sanitizeJobTarget, hasJobTarget } from '../components/Resume/Sections/jobMatchAI';
 import { buildResumePdf } from '../utils/resumePdf';
-import { buildResumePdfOnServer } from '../utils/resumePdfServer';
+import { buildResumePdfOnServer, warmResumePdfServer } from '../utils/resumePdfServer';
 import { 
   TEMPLATE_COMPONENTS,
   TEMPLATE_IDS,
@@ -398,6 +398,10 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
 
   const [sectionOrderOpen, setSectionOrderOpen] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
+
+  // The preview is opening, so a download is likely next: wake the backend and start its PDF engine now, so
+  // pressing Download does not have to wait for either.
+  useEffect(() => { warmResumePdfServer(); }, []);
   // Template picker: the search box, the active filter ('all', 'recommended' or a group id) and the full-screen view.
   const [tplQuery, setTplQuery] = useState('');
   const [tplFilter, setTplFilter] = useState('all');
@@ -747,13 +751,19 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
     setDownloadStep({ done: 4, limit: 10, label: 'Getting started' });
     setDownloading(true);
     try {
+      // Wake the backend and start its PDF engine now (usually already done when the preview opened): it runs
+      // while the pages are prepared below instead of the download waiting for it.
+      warmResumePdfServer();
       // Premium gets a clean PDF; everyone else gets a small "Created with RemoPDF" label at the bottom of each page.
-      const isPremium = typeof checkPremium === 'function' ? await checkPremium() : false;
+      // The Premium check is a network call, so it runs alongside the page preparation instead of before it: the
+      // label is only needed once the pages are ready.
+      const watermarkPromise = (typeof checkPremium === 'function' ? Promise.resolve(checkPremium()) : Promise.resolve(false))
+        .then((isPremium) => (isPremium ? null : DOWNLOAD_WATERMARK));
+      watermarkPromise.catch(() => {}); // an error is raised where the result is awaited, not as an unhandled rejection
       await nextPaint();
       const pdfOptions = {
         pageWidthPx: PAGE_WIDTH_PX,
         title: baseName,
-        watermark: isPremium ? null : DOWNLOAD_WATERMARK,
       };
       let bytes;
       try {
@@ -761,6 +771,7 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
         // per line, so ATS scanners and the PDF editor read whole lines and sentences.
         bytes = await buildResumePdfOnServer(pageNodes, {
           ...pdfOptions,
+          watermark: watermarkPromise,
           onProgress: (i, n) => (i < n
             ? report(10 + (30 * i) / n, 10 + (30 * (i + 1)) / n, `Preparing page ${i + 1} of ${n}`)
             : report(40, 75, 'Creating your PDF')),
@@ -771,6 +782,7 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
         console.warn('Server PDF export failed, using the in-browser export instead', serverErr);
         bytes = await buildResumePdf(pageNodes, {
           ...pdfOptions,
+          watermark: await watermarkPromise,
           onProgress: (i, n) => report(75 + (20 * i) / n, 75 + (20 * (i + 1)) / n, `Rendering page ${i + 1} of ${n}`),
         });
       }

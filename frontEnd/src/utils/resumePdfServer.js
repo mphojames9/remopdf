@@ -11,8 +11,81 @@
 
 import { API_URL } from '../api/client';
 
-const REQUEST_TIMEOUT_MS = 25000; // Render free plans can be asleep; past this the caller falls back
-const MAX_TRACKING_EM = 0.1;      // wider letter-spacing makes PDF text extraction read "P R O F I L E"
+const REQUEST_TIMEOUT_MS = 25000;      // server known to be awake; past this the caller falls back
+const COLD_REQUEST_TIMEOUT_MS = 40000; // not heard from the server lately: Render may still be waking it up
+const SERVER_AWAKE_MS = 8 * 60 * 1000; // how long "the server answered" counts as awake
+const WARM_PING_EVERY_MS = 20000;      // never ping the warm-up endpoint more often than this
+const MAX_TRACKING_EM = 0.1;           // wider letter-spacing makes PDF text extraction read "P R O F I L E"
+
+let lastServerOkAt = 0;
+let lastWarmPingAt = 0;
+let gzipRefused = false; // set once the server or a proxy in front of it turned a compressed upload away
+
+/**
+ * Wakes the backend and starts its PDF engine (Chromium) in the background. Call it when the person is about to
+ * download (the preview opens, Download is pressed): the engine then starts while the pages are being prepared
+ * here, instead of the Download waiting for it. Never throws and never waits.
+ */
+export function warmResumePdfServer() {
+  const now = Date.now();
+  if (now - lastWarmPingAt < WARM_PING_EVERY_MS) return;
+  lastWarmPingAt = now;
+  try {
+    fetch(`${API_URL}/resume/warm`)
+      .then((res) => { if (res.ok) lastServerOkAt = Date.now(); })
+      .catch(() => { /* offline or asleep: the download itself still tries, then falls back */ });
+  } catch {
+    /* fetch unavailable: nothing to warm */
+  }
+}
+
+// The page HTML is mostly repeated markup and CSS, so gzip makes the upload several times smaller (the upload is
+// what is slow on a phone connection). Returns null where the browser cannot compress; the caller then sends it plain.
+async function gzipText(text) {
+  if (gzipRefused || typeof CompressionStream === 'undefined' || typeof Blob === 'undefined' || !Blob.prototype.stream) return null;
+  try {
+    return await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).blob();
+  } catch {
+    return null;
+  }
+}
+
+// A server that has not been updated to read compressed uploads answers 400 / 415, or 422 with a list of parse
+// errors. A real "the page count did not match" answer is 422 with a plain-text detail and must not be retried.
+async function refusedGzip(res) {
+  if (res.ok) return false;
+  if (res.status === 400 || res.status === 415) return true;
+  if (res.status !== 422) return false;
+  try {
+    const body = await res.clone().json();
+    return typeof body?.detail !== 'string';
+  } catch {
+    return true;
+  }
+}
+
+async function postResumeHtml(json, signal) {
+  const url = `${API_URL}/resume/download`;
+  const plain = () => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: json, signal });
+
+  const packed = await gzipText(json);
+  if (!packed) return plain();
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Content-Encoding': 'gzip' },
+      body: packed,
+      signal,
+    });
+    if (!(await refusedGzip(res))) return res;
+  } catch (err) {
+    if (signal.aborted) throw err;
+  }
+  // The compressed upload was turned away (or could not be sent): send it plain, and stop compressing if that works.
+  const res = await plain();
+  if (res.ok) gzipRefused = true;
+  return res;
+}
 
 const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -39,16 +112,24 @@ const blobToDataUrl = (blob) => new Promise((resolve, reject) => {
 });
 
 // The server cannot see blob: or same-origin image URLs, so every <img> is embedded in the HTML itself.
-async function inlineImages(root) {
-  for (const img of Array.from(root.querySelectorAll('img'))) {
+// Images are fetched side by side, and one that appears on several pages (a logo, a photo) is fetched once.
+async function inlineImages(root, cache) {
+  const images = Array.from(root.querySelectorAll('img')).filter((img) => {
     const src = img.getAttribute('src') || '';
-    if (!src || src.startsWith('data:')) continue;
-    const res = await fetch(img.src);
-    if (!res.ok) throw new Error('Could not embed an image for the PDF');
-    img.src = await blobToDataUrl(await res.blob());
+    return src && !src.startsWith('data:');
+  });
+  await Promise.all(images.map(async (img) => {
+    const url = img.src;
+    if (!cache.has(url)) {
+      cache.set(url, fetch(url).then(async (res) => {
+        if (!res.ok) throw new Error('Could not embed an image for the PDF');
+        return blobToDataUrl(await res.blob());
+      }));
+    }
+    img.src = await cache.get(url);
     img.removeAttribute('srcset');
     img.removeAttribute('loading');
-  }
+  }));
 }
 
 // Very wide letter-spacing (tracking-[0.2em], letterSpacing: '0.3em') is exported as separately placed
@@ -104,7 +185,9 @@ function applyWatermark(pageEl, mark) {
 
 /**
  * @param {HTMLElement[]} pageNodes  the `.a4-page` elements of the preview, in order
- * @param {{ pageWidthPx: number, title?: string, watermark?: string | null }} options
+ * @param {{ pageWidthPx: number, title?: string, watermark?: string | null | Promise<string | null> }} options
+ *   watermark may be a promise: the Premium check can still be running while the pages are prepared, and is only
+ *   needed at the end, when the label is added to each page.
  * @returns {Promise<Uint8Array>} the PDF bytes (same contract as buildResumePdf)
  */
 export async function buildResumePdfOnServer(pageNodes, { pageWidthPx, title = 'Resume', watermark = null, onProgress = () => {} }) {
@@ -114,18 +197,25 @@ export async function buildResumePdfOnServer(pageNodes, { pageWidthPx, title = '
   }
 
   const pageHeightPx = Math.floor((pageWidthPx * 297) / 210); // A4; rounded down so no blank extra page appears
-  const mark = watermark ? await watermarkImage(watermark) : null;
+  const markPromise = Promise.resolve(watermark).then((text) => (text ? watermarkImage(text) : null));
+  markPromise.catch(() => {}); // reported where it is awaited below, not as an unhandled rejection meanwhile
 
-  const pagesHtml = [];
+  const clones = [];
+  const imageCache = new Map();
   for (const node of pageNodes) {
-    await onProgress(pagesHtml.length, pageNodes.length);
+    await onProgress(clones.length, pageNodes.length);
     const clone = node.cloneNode(true);
     capLetterSpacing(node, clone);                      // before anything is removed: needs matching structure
-    clone.querySelectorAll('.edit-ui').forEach((el) => el.remove()); // edit-mode controls (bin icons)
-    applyWatermark(clone, mark);
-    await inlineImages(clone);
-    pagesHtml.push(clone.outerHTML);
+    clone.querySelectorAll('.edit-ui, [data-watermark]').forEach((el) => el.remove()); // edit-mode controls (bin icons), preview's own label
+    await inlineImages(clone, imageCache);
+    clones.push(clone);
   }
+
+  const mark = await markPromise;
+  const pagesHtml = clones.map((clone) => {
+    applyWatermark(clone, mark);
+    return clone.outerHTML;
+  });
 
   await onProgress(pageNodes.length, pageNodes.length); // pages ready, the server takes over
   const { css, links } = collectCss();
@@ -146,19 +236,16 @@ export async function buildResumePdfOnServer(pageNodes, { pageWidthPx, title = '
     + links.map((href) => `<link rel="stylesheet" href="${escapeHtml(href)}">`).join('')
     + `<style>${css}</style><style>${pageCss}</style></head><body>${pagesHtml.join('')}</body></html>`;
 
+  const awake = Date.now() - lastServerOkAt < SERVER_AWAKE_MS;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), awake ? REQUEST_TIMEOUT_MS : COLD_REQUEST_TIMEOUT_MS);
   try {
-    const res = await fetch(`${API_URL}/resume/download`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ html_content: html, expected_pages: pageNodes.length }),
-      signal: controller.signal,
-    });
+    const res = await postResumeHtml(JSON.stringify({ html_content: html, expected_pages: pageNodes.length }), controller.signal);
     if (!res.ok) throw new Error(`PDF server answered ${res.status}`);
     const bytes = new Uint8Array(await res.arrayBuffer());
     const magic = String.fromCharCode(...bytes.slice(0, 4));
     if (magic !== '%PDF') throw new Error('PDF server did not return a PDF');
+    lastServerOkAt = Date.now();
     return bytes;
   } finally {
     clearTimeout(timer);
