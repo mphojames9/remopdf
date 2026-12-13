@@ -49,5 +49,8 @@ export const markNotificationRead = (id) => request('POST', `/${encodeURICompone
 /** Marks everything as read. Resolves to { ok, unread: 0 }. */
 export const markAllNotificationsRead = () => request('POST', '/read-all');
 
-/** Removes one from the person's list. Resolves to { ok, unread }. */
+/** Deletes one from the person's list. Resolves to { ok, unread }. */
 export const dismissNotification = (id) => request('DELETE', `/${encodeURIComponent(id)}`);
+
+/** Deletes every notification in the person's list. Resolves to { ok, removed, unread: 0 }. */
+export const clearNotifications = () => request('DELETE', '');

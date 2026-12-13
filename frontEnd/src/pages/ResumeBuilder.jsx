@@ -9,6 +9,9 @@ import ResumeUpload from '../components/Resume/Sections/ResumeUpload';
 import BuilderSidebar from '../components/Resume/Sections/BuilderSidebar';
 import AdditionalSections from '../components/Resume/Sections/AdditionalSections';
 import AuthModal, { AuthButtons } from '../components/Auth/AuthModal';
+import { useNavigate } from 'react-router-dom';
+import useNotifications from '../hooks/useNotifications';
+import NotificationList, { Icon as NoteIcon } from '../components/NotificationList';
 import { DEFAULT_LANGUAGE_LEVEL } from '../components/Resume/Sections/LanguageLevelSelect';
 import { PHOTO_DEFAULTS } from '../components/Resume/Sections/ResumePhoto';
 import demoPhoto from '../assets/profile.webp';
@@ -2154,39 +2157,81 @@ const initialsOf = (user) =>
   `${String(user?.firstName || '').trim().charAt(0)}${String(user?.lastName || '').trim().charAt(0)}`.toUpperCase() || '?';
 
 // The signed-in person: one avatar (the name is in the greeting and in the menu, so it is not repeated here).
-const AccountMenu = ({ user, onSignOut, dark = false, compact = false }) => {
+// The menu holds the person's notifications as a dropdown: a "Notifications" row that opens the list of messages, each
+// with a × to delete it, plus "Mark all read" and "Clear all". The server deletes every message 30 days after it was sent.
+// `notifications` is the object from useNotifications, created once in the page and shared by both copies of this menu.
+const AccountMenu = ({ user, onSignOut, notifications, onNavigate, dark = false, compact = false }) => {
   const [open, setOpen] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const { unread, items, loading, error, load, markRead, dismiss, readAll, clearAll } = notifications;
   const fullName = [user.firstName, user.lastName].filter(Boolean).join(' ').trim() || user.email || 'Account';
+  const hasItems = Boolean(items && items.length > 0);
+  const unreadText = unread > 99 ? '99+' : String(unread);
+
+  const closeMenu = useCallback(() => {
+    setOpen(false);
+    setNotesOpen(false);
+    setConfirmClear(false);
+  }, []);
 
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (event) => {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key === 'Escape') closeMenu();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [open]);
+  }, [open, closeMenu]);
+
+  // The messages are read each time the dropdown opens, so the list is always current.
+  useEffect(() => {
+    if (open && notesOpen) load();
+  }, [open, notesOpen, load]);
+
+  const openMessage = (item) => {
+    markRead(item);
+    if (!item.link) return;
+    closeMenu();
+    if (item.link.startsWith('/')) onNavigate(item.link);
+    else window.open(item.link, '_blank', 'noopener,noreferrer');
+  };
+
+  const noteAction =
+    'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d9856b]/60 disabled:pointer-events-none disabled:opacity-40';
 
   return (
     <div className="relative">
       <button
         type="button"
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => (open ? closeMenu() : setOpen(true))}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`Account menu for ${fullName}`}
+        aria-label={`Account menu for ${fullName}${unread > 0 ? `, ${unread} unread ${unread === 1 ? 'notification' : 'notifications'}` : ''}`}
         title={fullName}
         className={`flex h-10 items-center gap-1 rounded-full ${compact ? 'px-1' : 'pl-1 pr-2'} transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d9856b]/60 ${
           dark ? 'hover:bg-white/10' : 'hover:bg-slate-100'
         }`}
       >
-        <span
-          aria-hidden="true"
-          className={`flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-[#e7a38b] to-[#d9856b] text-[12px] font-semibold text-white shadow-sm ring-2 ${
-            dark ? 'ring-white/20' : 'ring-white'
-          }`}
-        >
-          {initialsOf(user)}
+        <span className="relative">
+          <span
+            aria-hidden="true"
+            className={`flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-[#e7a38b] to-[#d9856b] text-[12px] font-semibold text-white shadow-sm ring-2 ${
+              dark ? 'ring-white/20' : 'ring-white'
+            }`}
+          >
+            {initialsOf(user)}
+          </span>
+          {unread > 0 && (
+            <span
+              aria-hidden="true"
+              className={`absolute -right-1.5 -top-1.5 grid h-[1.125rem] min-w-[1.125rem] place-items-center rounded-full bg-amber-300 px-1 text-[10px] font-bold leading-none text-slate-900 ring-2 ${
+                dark ? 'ring-slate-900' : 'ring-white'
+              }`}
+            >
+              {unreadText}
+            </span>
+          )}
         </span>
         <svg
           className={`h-3.5 w-3.5 transition-transform ${compact ? 'hidden' : ''} ${open ? 'rotate-180' : ''} ${dark ? 'text-slate-300' : 'text-slate-400'}`}
@@ -2204,8 +2249,12 @@ const AccountMenu = ({ user, onSignOut, dark = false, compact = false }) => {
 
       {open && (
         <>
-          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div role="menu" className="absolute right-0 top-full z-20 mt-2 w-72 rounded-2xl border border-slate-200 bg-white p-2 text-slate-900 shadow-[0_24px_48px_-16px_rgba(15,23,42,0.28)]">
+          <div className="fixed inset-0 z-10" onClick={closeMenu} />
+          <div
+            role="menu"
+            aria-label="Account"
+            className="absolute right-0 top-full z-20 mt-2 max-h-[calc(100dvh-5.5rem)] w-72 overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-2 text-slate-900 shadow-[0_24px_48px_-16px_rgba(15,23,42,0.28)] sm:w-80"
+          >
             <div className="flex items-center gap-3 px-3 py-3">
               <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#e7a38b] to-[#d9856b] text-[13px] font-semibold text-white">
                 {initialsOf(user)}
@@ -2216,11 +2265,67 @@ const AccountMenu = ({ user, onSignOut, dark = false, compact = false }) => {
               </div>
             </div>
             <div className="my-1 border-t border-slate-100" />
+
+            <button
+              type="button"
+              role="menuitem"
+              aria-expanded={notesOpen}
+              aria-controls="account-notifications"
+              onClick={() => {
+                setNotesOpen((value) => !value);
+                setConfirmClear(false);
+              }}
+              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:bg-slate-50"
+            >
+              <NoteIcon name="bell" className="h-4 w-4 text-slate-400" />
+              Notifications
+              {unread > 0 && <span className="rounded-full bg-[#d9856b] px-2 py-0.5 text-[11px] font-semibold leading-none text-slate-900">{unreadText} new</span>}
+              <NoteIcon name="chevron" className={`ml-auto h-3.5 w-3.5 text-slate-400 transition-transform ${notesOpen ? 'rotate-180' : ''}`} />
+            </button>
+
+            {notesOpen && (
+              <div id="account-notifications" role="region" aria-label="Notifications" className="mx-1 mb-1 mt-0.5 overflow-hidden rounded-xl border border-slate-200 bg-white">
+                <div className="flex items-center justify-between gap-1 border-b border-slate-100 px-2 py-1.5">
+                  <button type="button" onClick={readAll} disabled={unread === 0} className={noteAction}>
+                    <NoteIcon name="check" className="h-3.5 w-3.5" />
+                    Mark all read
+                  </button>
+                  {confirmClear ? (
+                    <span className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          clearAll();
+                          setConfirmClear(false);
+                        }}
+                        className="rounded-full bg-slate-900 px-2.5 py-1 text-xs font-medium text-white transition-colors hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d9856b]/60"
+                      >
+                        Delete all
+                      </button>
+                      <button type="button" onClick={() => setConfirmClear(false)} className={noteAction}>
+                        Cancel
+                      </button>
+                    </span>
+                  ) : (
+                    <button type="button" onClick={() => setConfirmClear(true)} disabled={!hasItems} className={noteAction}>
+                      <NoteIcon name="trash" className="h-3.5 w-3.5" />
+                      Clear all
+                    </button>
+                  )}
+                </div>
+                <div className="max-h-[min(18rem,50dvh)] overflow-y-auto overscroll-contain">
+                  <NotificationList dense items={items} loading={loading} error={error} onRetry={load} onOpen={openMessage} onDismiss={dismiss} />
+                </div>
+                {hasItems && <p className="border-t border-slate-100 px-3 py-2 text-[11px] text-slate-400">Messages are deleted automatically after 30 days.</p>}
+              </div>
+            )}
+
+            <div className="my-1 border-t border-slate-100" />
             <button
               type="button"
               role="menuitem"
               onClick={() => {
-                setOpen(false);
+                closeMenu();
                 if (onSignOut) onSignOut();
               }}
               className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:bg-slate-50"
@@ -2446,6 +2551,10 @@ export default function ResumeBuilder({ onBuildCoverLetter }) {
   });
 
   const showResumeSwitcher = Boolean(profile.user && profile.activeId);
+  // The person's notifications, shown in the account menu. One copy here, because the page draws that menu twice (phone bar and
+  // top bar), so they share one badge and one list.
+  const navigate = useNavigate();
+  const notifications = useNotifications(Boolean(profile.user));
   // One cover letter is kept per resume (on this device), under the open resume's id.
   const coverLetterKey = String(profile.activeId || 'device');
   const activeResume = profile.resumes.find((r) => r.id === profile.activeId);
@@ -3046,7 +3155,7 @@ export default function ResumeBuilder({ onBuildCoverLetter }) {
         <div className="flex shrink-0 items-center gap-1.5">
           {profile.user && !premium && <PremiumButton premium={premium} onClick={openUpgrade} dark compact />}
           {profile.user ? (
-            <AccountMenu user={profile.user} onSignOut={() => setSignOutOpen(true)} dark compact />
+            <AccountMenu user={profile.user} onSignOut={() => setSignOutOpen(true)} notifications={notifications} onNavigate={navigate} dark compact />
           ) : (
             <AuthButtons onOpen={setAuthMode} variant="dark" />
           )}
@@ -3131,7 +3240,7 @@ export default function ResumeBuilder({ onBuildCoverLetter }) {
             {profile.user ? (
               <>
                 <span className="h-6 w-px bg-slate-200" aria-hidden="true" />
-                <AccountMenu user={profile.user} onSignOut={() => setSignOutOpen(true)} />
+                <AccountMenu user={profile.user} onSignOut={() => setSignOutOpen(true)} notifications={notifications} onNavigate={navigate} />
               </>
             ) : (
               <AuthButtons onOpen={setAuthMode} />

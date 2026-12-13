@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { countAudience, listSentNotifications, listUsers, recallNotification, sendNotification } from '../../api/admin';
+import { countAudience, deleteNotification, listSentNotifications, listUsers, sendNotification } from '../../api/admin';
 import { Alert, Avatar, Badge, ConfirmDialog, EmptyState, Skeleton, ago, authLost, buttonDark, buttonDanger, buttonLight, fieldLabel, fmtDateTime, fullName, inputClass, number } from './ui';
 
 /*
   The Notifications screen: write a notification, choose who gets it (one person, or a group), check the preview, send.
-  Below it is everything that was sent, with how many people have read it, and a button to recall a send.
+  Below it is everything that was sent, with how many people have read it, and a button to delete a send.
 
   Sending goes to POST /api/admin/notifications (server/routes/adminNotifications.js). A group is worked out at the
-  moment of sending, and suspended accounts are never included. People see the notification in the bell in the navbar.
+  moment of sending, and suspended accounts are never included. People see the notification in the bell in the navbar and
+  in the account menu on the Resume builder. Every notification is deleted automatically 30 days after it was sent.
 
   `prefill` ({ user, key }) opens the composer already addressed to one person: the Users panel's "Send a notification".
 */
@@ -333,7 +334,7 @@ function Composer({ prefillUser, onSent, onAuthLost, notify }) {
           <h2 className="text-sm font-medium text-neutral-900">Preview</h2>
           <Preview tone={tone} title={cleanTitle} message={cleanMessage} link={linkOk ? cleanLinkText : ''} />
           <p className="text-xs leading-relaxed text-neutral-500">
-            Shows in the bell at the top of RemoPDF for people who are signed in. Suspended accounts never get it. It is removed automatically after 90 days.
+            Shows in the bell at the top of RemoPDF and under Account on the Resume builder, for people who are signed in. Suspended accounts never get it. It is deleted automatically after 30 days, and you or the person can delete it sooner.
           </p>
           <button type="button" className={`${buttonDark} w-full py-3`} disabled={!ready} onClick={openConfirm}>
             <i className="fa-solid fa-paper-plane text-xs" aria-hidden="true"></i>
@@ -364,7 +365,7 @@ function Composer({ prefillUser, onSent, onAuthLost, notify }) {
             )}
           </p>
           <Preview tone={tone} title={cleanTitle} message={cleanMessage} link={cleanLinkText} />
-          {mode === 'group' && <p className="text-xs text-neutral-500">You can recall it afterwards from the list below, but anyone who already read it has read it.</p>}
+          {mode === 'group' && <p className="text-xs text-neutral-500">You can delete it afterwards from the list below, but anyone who already read it has read it.</p>}
         </ConfirmDialog>
       )}
     </Card>
@@ -378,7 +379,7 @@ function audienceLabel(audience) {
   return audience.user ? audience.user.name : 'Deleted account';
 }
 
-function SentRow({ item, onRecall }) {
+function SentRow({ item, onDelete }) {
   return (
     <li className="flex gap-3 p-4">
       <span className={`mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full border text-sm ${TONE_STYLE[item.tone] || TONE_STYLE.info}`}>
@@ -401,8 +402,8 @@ function SentRow({ item, onRecall }) {
           )}
         </p>
       </div>
-      <button type="button" onClick={() => onRecall(item)} className="h-fit shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-medium text-neutral-500 transition-colors hover:bg-red-50 hover:text-red-600" title="Remove it from everyone’s list">
-        Recall
+      <button type="button" onClick={() => onDelete(item)} className="h-fit shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-medium text-neutral-500 transition-colors hover:bg-red-50 hover:text-red-600" title="Delete it from everyone’s list" aria-label={`Delete "${item.title}"`}>
+        <i className="fa-solid fa-trash-can mr-1.5 text-[11px]" aria-hidden="true"></i>Delete
       </button>
     </li>
   );
@@ -413,7 +414,7 @@ function SentList({ reloadKey, onAuthLost, notify }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [recalling, setRecalling] = useState(null);
+  const [deleting, setDeleting] = useState(null);
   const requestId = useRef(0);
 
   const load = useCallback(async () => {
@@ -443,15 +444,15 @@ function SentList({ reloadKey, onAuthLost, notify }) {
     load();
   }, [load, reloadKey]);
 
-  const recall = async () => {
+  const remove = async () => {
     try {
-      const r = await recallNotification(recalling.id);
-      setRecalling(null);
-      notify(`Recalled. Removed from ${people(r.removed)}.`);
+      const r = await deleteNotification(deleting.id);
+      setDeleting(null);
+      notify(`Deleted. Removed from ${people(r.removed)}.`);
       load();
     } catch (err) {
       if (authLost(err)) {
-        setRecalling(null);
+        setDeleting(null);
         onAuthLost(err.status);
         return;
       }
@@ -464,7 +465,10 @@ function SentList({ reloadKey, onAuthLost, notify }) {
   return (
     <section className="space-y-3">
       <div className="flex items-end justify-between gap-3">
-        <h2 className="text-sm font-medium text-neutral-900">Sent{data ? ` (${number(data.total)})` : ''}</h2>
+        <div>
+          <h2 className="text-sm font-medium text-neutral-900">Sent{data ? ` (${number(data.total)})` : ''}</h2>
+          <p className="text-xs text-neutral-500">Sent messages are deleted automatically after 30 days.</p>
+        </div>
         <button type="button" onClick={load} aria-label="Refresh" className="grid h-9 w-9 place-items-center rounded-xl border border-neutral-300 bg-white text-neutral-700 transition-colors hover:border-neutral-900">
           <i className={`fa-solid fa-rotate-right text-sm ${loading ? 'animate-spin' : ''}`} aria-hidden="true"></i>
         </button>
@@ -487,7 +491,7 @@ function SentList({ reloadKey, onAuthLost, notify }) {
         {items.length > 0 && (
           <ul className="divide-y divide-neutral-200">
             {items.map((item) => (
-              <SentRow key={item.id} item={item} onRecall={setRecalling} />
+              <SentRow key={item.id} item={item} onDelete={setDeleting} />
             ))}
           </ul>
         )}
@@ -503,10 +507,10 @@ function SentList({ reloadKey, onAuthLost, notify }) {
         </div>
       )}
 
-      {recalling && (
-        <ConfirmDialog title="Recall this notification?" icon="fa-rotate-left" iconTone="red" confirmLabel="Recall" busyLabel="Recalling…" confirmClass={buttonDanger} onConfirm={recall} onCancel={() => setRecalling(null)}>
+      {deleting && (
+        <ConfirmDialog title="Delete this notification?" icon="fa-trash-can" iconTone="red" confirmLabel="Delete" busyLabel="Deleting…" confirmClass={buttonDanger} onConfirm={remove} onCancel={() => setDeleting(null)}>
           <p>
-            “<span className="font-medium text-neutral-900">{recalling.title}</span>” will disappear from the list of everyone it was sent to ({audienceLabel(recalling.audience)}), whether they have read it or not.
+            “<span className="font-medium text-neutral-900">{deleting.title}</span>” will disappear from the list of everyone it was sent to ({audienceLabel(deleting.audience)}), whether they have read it or not.
           </p>
         </ConfirmDialog>
       )}
@@ -523,7 +527,7 @@ export default function NotificationsView({ prefill, onAuthLost, notify }) {
     <div className="space-y-6">
       <div className="adm-rise">
         <h1 className="text-3xl font-light tracking-tight text-neutral-900 sm:text-4xl">Notifications</h1>
-        <p className="mt-1 text-sm text-neutral-500">Send a message to one person, or to a whole group. It shows in the bell at the top of RemoPDF.</p>
+        <p className="mt-1 text-sm text-neutral-500">Send a message to one person, or to a whole group. It shows in the bell at the top of RemoPDF and under Account on the Resume builder.</p>
       </div>
 
       <div className="adm-rise" style={{ animationDelay: '60ms' }}>

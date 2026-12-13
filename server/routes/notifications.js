@@ -2,7 +2,7 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import Notification from '../models/Notification.js';
 import requireAuth from '../middleware/requireAuth.js';
-import { isId } from '../lib/notifications.js';
+import { expiryCutoff, isId } from '../lib/notifications.js';
 
 /*
  * A signed-in person's own notifications. Mounted at /api/notifications. Every query is filtered by req.userId, so
@@ -12,7 +12,11 @@ import { isId } from '../lib/notifications.js';
  *   GET    /api/notifications/unread-count   -> { unread }                                      small and cheap, polled by the bell
  *   POST   /api/notifications/read-all       -> { ok: true, unread: 0 }
  *   POST   /api/notifications/:id/read       -> { ok: true, unread }
- *   DELETE /api/notifications/:id            -> { ok: true, unread }                            dismiss
+ *   DELETE /api/notifications/:id            -> { ok: true, unread }                            delete one
+ *   DELETE /api/notifications                -> { ok: true, removed, unread: 0 }                delete all of mine
+ *
+ * Notifications are deleted 30 days after they were sent (KEEP_DAYS). The database does that by itself; on top of it,
+ * every list and count here ignores anything that old, so a notification never shows after its time.
  */
 
 const router = Router();
@@ -37,7 +41,9 @@ router.use((req, res, next) => {
   next();
 });
 
-const unreadFor = (userId) => Notification.countDocuments({ user: userId, readAt: { $exists: false } });
+// One person's notifications that have not run out yet.
+const mine = (userId) => ({ user: userId, createdAt: { $gt: expiryCutoff() } });
+const unreadFor = (userId) => Notification.countDocuments({ ...mine(userId), readAt: { $exists: false } });
 
 router.get('/unread-count', async (req, res, next) => {
   try {
@@ -52,9 +58,10 @@ router.get('/', async (req, res, next) => {
     const page = Math.min(1000, Math.max(1, parseInt(req.query.page, 10) || 1));
     const limit = Math.min(MAX_LIMIT, Math.max(1, parseInt(req.query.limit, 10) || DEFAULT_LIMIT));
 
+    const filter = mine(req.userId);
     const [rows, total, unread] = await Promise.all([
-      Notification.find({ user: req.userId }).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit),
-      Notification.countDocuments({ user: req.userId }),
+      Notification.find(filter).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit),
+      Notification.countDocuments(filter),
       unreadFor(req.userId),
     ]);
 
@@ -82,6 +89,16 @@ router.post('/:id/read', async (req, res, next) => {
       return res.status(404).json({ message: 'Notification not found.' });
     }
     return res.json({ ok: true, unread: await unreadFor(req.userId) });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Clear everything in my list. Only ever my own rows (filtered by req.userId, never by anything the client sends).
+router.delete('/', async (req, res, next) => {
+  try {
+    const { deletedCount } = await Notification.deleteMany({ user: req.userId });
+    return res.json({ ok: true, removed: deletedCount, unread: 0 });
   } catch (err) {
     return next(err);
   }

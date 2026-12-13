@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { KEEP_SECONDS } from '../lib/notifications.js';
 
 // One document per send: what an admin wrote and who it went to. It is the admin panel's "Sent" history, and what lets a
 // mistaken send be recalled. The copy each person sees lives in the Notification collection.
@@ -20,6 +21,8 @@ const batchSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-batchSchema.index({ createdAt: -1 });
+// The admin's "Sent" list is newest first (this index serves that too, read backwards). A send is removed with the
+// notifications it created, so the history never keeps a message longer than the people who got it.
+batchSchema.index({ createdAt: 1 }, { expireAfterSeconds: KEEP_SECONDS });
 
 export default mongoose.model('NotificationBatch', batchSchema);

@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { KEEP_DAYS } from '../lib/notifications.js';
+import { KEEP_SECONDS } from '../lib/notifications.js';
 
 // One document per person per send, so each person has their own read / dismissed state.
 const notificationSchema = new mongoose.Schema(
@@ -21,8 +21,9 @@ notificationSchema.index({ user: 1, createdAt: -1 });
 notificationSchema.index({ user: 1, readAt: 1 });
 // Recalling or counting a send looks it up by batch.
 notificationSchema.index({ batch: 1 });
-// The database removes old notifications by itself, so the collection never grows without end.
-notificationSchema.index({ createdAt: 1 }, { expireAfterSeconds: KEEP_DAYS * 24 * 60 * 60 });
+// The database removes old notifications by itself (30 days, see KEEP_DAYS), so the collection never grows without end.
+// An older database may still hold this index with a longer time; lib/retention.js brings it in line at start-up.
+notificationSchema.index({ createdAt: 1 }, { expireAfterSeconds: KEEP_SECONDS });
 
 notificationSchema.set('toJSON', {
   transform: (doc, ret) => ({

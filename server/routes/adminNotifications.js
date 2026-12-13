@@ -15,9 +15,10 @@ import { countGroup, groupMemberIds } from '../lib/audience.js';
  *   POST   /api/admin/notifications                      -> { notification }                       send one
  *            { audience: { type: 'user', userId } | { type: 'group', group: 'all' | 'premium' | 'free' | 'admin' },
  *              title, message, tone?: 'info' | 'success' | 'warning', link?: '/path' | 'https://...' }
- *   DELETE /api/admin/notifications/:id                  -> { ok: true, removed }                  recall a send: it disappears for everyone
+ *   DELETE /api/admin/notifications/:id                  -> { ok: true, removed }                  delete a send: it disappears for everyone
  *
- * A group is worked out at the moment of sending. Suspended accounts are never included.
+ * A group is worked out at the moment of sending. Suspended accounts are never included. Every send, and the copy each
+ * person got, is deleted automatically 30 days after it was sent (lib/notifications.js KEEP_DAYS, lib/retention.js).
  */
 
 const router = Router();
@@ -163,7 +164,7 @@ router.post('/', sendLimiter, async (req, res, next) => {
   }
 });
 
-/* DELETE /api/admin/notifications/:id   (recall) */
+/* DELETE /api/admin/notifications/:id   (delete a send for everyone it went to) */
 router.delete('/:id', async (req, res, next) => {
   try {
     if (!isId(req.params.id)) return res.status(404).json(NOT_FOUND);
@@ -174,7 +175,7 @@ router.delete('/:id', async (req, res, next) => {
     const { deletedCount } = await Notification.deleteMany({ batch: batch._id });
     await NotificationBatch.deleteOne({ _id: batch._id });
 
-    console.info(`[admin] ${req.adminEmail} recalled the notification "${batch.title}" (${deletedCount} removed)`);
+    console.info(`[admin] ${req.adminEmail} deleted the notification "${batch.title}" (${deletedCount} removed)`);
     return res.json({ ok: true, removed: deletedCount });
   } catch (err) {
     return next(err);

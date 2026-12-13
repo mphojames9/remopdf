@@ -8,8 +8,19 @@ export const GROUPS = ['all', 'premium', 'free', 'admin'];
 
 export const LIMITS = { title: 80, message: 1000, link: 300 };
 
-// A notification is deleted by the database this long after it was sent (see models/Notification.js).
-export const KEEP_DAYS = 90;
+// A notification is deleted this long after it was sent. Three things enforce it, so it holds even if one of them fails:
+//   1. a TTL index in the database (models/Notification.js), which MongoDB checks about once a minute,
+//   2. a sweep at start-up and every few hours (lib/retention.js), and
+//   3. the API itself, which never returns anything past this age (routes/notifications.js).
+export const KEEP_DAYS = 30;
+export const KEEP_SECONDS = KEEP_DAYS * 24 * 60 * 60;
+export const KEEP_MS = KEEP_SECONDS * 1000;
+
+/** Anything created at or before this moment is expired. `now` is a timestamp in milliseconds. */
+export const expiryCutoff = (now = Date.now()) => new Date(now - KEEP_MS);
+
+/** True once a notification created at `createdAt` is KEEP_DAYS old. */
+export const isExpired = (createdAt, now = Date.now()) => new Date(createdAt).getTime() <= now - KEEP_MS;
 
 // A single send never goes to more people than this. A safety net against a runaway query, not a product limit.
 export const MAX_RECIPIENTS = 50000;

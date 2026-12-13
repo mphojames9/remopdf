@@ -8,6 +8,7 @@ import profileRoutes, { profileMiddleware } from './routes/profile.js';
 import paymentRoutes, { paystackWebhook } from './routes/payments.js';
 import adminRoutes from './routes/admin.js';
 import notificationRoutes from './routes/notifications.js';
+import { startRetention } from './lib/retention.js';
 
 const { MONGO_URI, JWT_SECRET, MONGO_DB_NAME } = process.env;
 const PORT = Number(process.env.PORT) || 5000;
@@ -110,6 +111,8 @@ mongoose
   .then(() => {
     console.log(`Connected to MongoDB (database "${mongoose.connection.name}")`);
     app.listen(PORT, () => console.log(`RemoPDF server listening on port ${PORT}`));
+    // Notifications are deleted after 30 days. This brings an existing database in line and clears what is already old.
+    startRetention();
   })
   .catch((err) => {
     // Print only the reason, never the connection string.

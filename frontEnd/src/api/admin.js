@@ -89,5 +89,5 @@ export const listSentNotifications = ({ page = 1, limit = 10 } = {}) => request(
 /** How many people a group has right now: { group, count }. */
 export const countAudience = (group) => request('GET', `/notifications/audience?group=${encodeURIComponent(group)}`);
 
-/** Recalls a send: it disappears from everyone's list. Resolves to { ok: true, removed }. */
-export const recallNotification = (id) => request('DELETE', `/notifications/${encodeURIComponent(id)}`);
+/** Deletes a send: it disappears from everyone's list, read or not. Resolves to { ok: true, removed }. */
+export const deleteNotification = (id) => request('DELETE', `/notifications/${encodeURIComponent(id)}`);
