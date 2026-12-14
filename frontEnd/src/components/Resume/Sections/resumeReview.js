@@ -34,7 +34,7 @@
       qualificationCheck.js, and what it finds becomes findings here, so the panel's cards and this review always agree.
 */
 
-import { norm, hasTerm, matchTerm, labelFor, stripMarkup, collectStrings, resumeText, isLicenceTerm } from './atsScore';
+import { norm, hasTerm, matchTerm, labelFor, stripMarkup, collectStrings, resumeText, isLicenceTerm, hasResultFigure, needsFigure, titleMatch } from './atsScore';
 import { scoreMatch } from './scoreMatch';
 import { isQualification } from './skillFilter';
 import { analyseRequirements } from './qualificationCheck';
@@ -77,7 +77,8 @@ const ASKS = [
   [/\b(improv|reduc|increas|streamlin|speed|faster|efficien)/i, 'By how much, or how much time did it save?'],
   [/\b(project|deliver|install|build|construct|produc|manufactur)/i, 'How many, how big, or how long did it take?'],
 ];
-const askFor = (line) => (ASKS.find(([pattern]) => pattern.test(line)) || [null, 'How many, how often, how much or how fast?'])[1];
+// Quoted words are examples inside a line ("How many staff did you supervise?"), not what the person did.
+const askFor = (line) => (ASKS.find(([pattern]) => pattern.test(line.replace(/[“"][^”"]*[”"]/g, ' '))) || [null, 'How many, how often, how much or how fast?'])[1];
 
 const WEAK_OPENER = /^(?:was |were )?(?:responsible for|duties (?:included|include)|helped (?:with|to)|worked on|involved in|tasked with|assisted (?:with|in)|in charge of)\b/i;
 const FIRST_PERSON = /\bI(?:[’']m|[’']ve|[’']ll)?\s+[a-z]|\b(?:my|me)\b/;
@@ -265,18 +266,21 @@ export function reviewResume(target, data, precomputed) {
 
   /* -------------------------------- job title ---------------------------------- */
 
+  // The title to talk about: the closer of the advert's alternatives, without "junior" or "intern".
+  const role = titleMatch(target, d).name || jobTitle;
+  const levelDropped = /\b(junior|jr|intern|trainee|graduate|entry level)\b/i.test(jobTitle);
   if (text(target.title) && titlePart.value < 1) {
     const nothing = titlePart.value === 0;
     add(nothing ? 'missing' : 'improve', nothing ? 78 : 56, {
       id: 'title',
-      title: nothing ? `“${jobTitle}” appears nowhere on your resume` : `Your resume only partly matches “${jobTitle}”`,
+      title: nothing ? `“${role}” appears nowhere on your resume` : `Your resume only partly matches “${role}”`,
       body: `A scan and a recruiter both look for the role’s name in your headline, your summary and your job titles. ${nothing ? 'Yours has neither the title nor any of its words.' : 'Yours has some of its words but not the title as the job writes it.'} That is worth ${titlePart.weight} points and, more to the point, it is the first thing that tells a reader you are aiming at this job.`,
-      fix: `If “${jobTitle}” honestly describes what you do, use it in your headline (Heading step) and open your summary with it. If your real title is different, keep it, and let your summary say how that work matches the role. Never rename yourself.`,
+      fix: `If “${role}” honestly describes what you do, use it in your headline (Heading step) and open your summary with it. If your real title is different, keep it, and let your summary say how that work matches the role. Never rename yourself.${levelDropped ? ' You do not need to call yourself junior or an intern.' : ''}`,
       where: `${STEP.heading}, ${STEP.summary}`,
       points: Math.round(titlePart.weight * (1 - titlePart.value)),
     });
   } else if (text(target.title)) {
-    good.push(`Your resume uses the job’s title, “${jobTitle}”.`);
+    good.push(`Your resume uses the job’s title, “${role}”.`);
   }
   if (!text(personal.profession) && titlePart.value >= 1) {
     add('improve', 36, {
@@ -290,23 +294,26 @@ export function reviewResume(target, data, precomputed) {
 
   /* ------------------------------ measurable results --------------------------- */
 
-  if (lines.length > 0) {
-    const withNumber = lines.filter((line) => /\d/.test(line));
-    const without = lines.filter((line) => !/\d/.test(line));
-    const ratio = withNumber.length / lines.length;
+  // Lines that describe technical design are not asked for a figure (needsFigure, atsScore.js).
+  const counted = perJob.flatMap((entry) => entry.lines.filter((line) => hasResultFigure(line) || needsFigure(line, entry.job.title)));
+  const leftOut = lines.length - counted.length;
+  if (counted.length > 0) {
+    const withNumber = counted.filter(hasResultFigure);
+    const without = counted.filter((line) => !hasResultFigure(line));
+    const ratio = withNumber.length / counted.length;
     if (ratio < 0.5) {
       const nothing = withNumber.length === 0;
       add(nothing ? 'missing' : 'improve', nothing ? 80 : 57, {
         id: 'results',
-        title: nothing ? 'None of your achievements contain a number' : `Only ${withNumber.length} of ${lines.length} achievements contain a number`,
-        body: `Numbers are what make a line believable: team sizes, volumes, targets, rand amounts, time saved. ${nothing ? `Across your ${plural(lines.length, 'line')} there are none, so every one reads as a duty, not a result.` : 'Most of your lines still read as duties, not results.'} A figure in half of your lines earns the full ${resultsPart.weight} points.`,
+        title: nothing ? 'None of your achievements contain a number' : `Only ${withNumber.length} of ${counted.length} achievements contain a number`,
+        body: `Numbers are what make a line believable: team sizes, volumes, targets, rand amounts, time saved. ${nothing ? `Across your ${plural(counted.length, 'line')} there are none, so every one reads as a duty, not a result.` : 'Most of your lines still read as duties, not results.'} A figure in half of these lines earns the full ${resultsPart.weight} points.${leftOut ? ` ${plural(leftOut, 'line')} about technical design ${leftOut === 1 ? 'is' : 'are'} not counted.` : ''}`,
         fix: 'For each line quoted above, answer the question under it and put the real figure into the line. If you do not know the figure, leave the line as it is: a rounded or guessed number is worse than none.',
         where: STEP.work,
         points: Math.round(resultsPart.weight * (1 - resultsPart.value)),
         examples: without.slice(0, 3).map((line) => ({ line: clip(line, 140), note: askFor(line) })),
       });
     } else {
-      good.push(`${withNumber.length} of your ${lines.length} achievements carry a real figure.`);
+      good.push(`${withNumber.length} of your ${counted.length} achievements carry a real figure.`);
     }
   }
 
@@ -457,7 +464,7 @@ export function reviewResume(target, data, precomputed) {
       add('improve', 48, {
         id: 'quals',
         title: 'Qualifications the job lists are not on your resume',
-        body: `The job asks for ${quoted(qualKeywords)}. ${qualKeywords.length === 1 ? 'It is' : 'They are'} not found anywhere on your resume, and ${qualKeywords.length === 1 ? 'it counts' : 'they count'} only if you hold ${qualKeywords.length === 1 ? 'it' : 'them'}.`,
+        body: `The job asks for ${quoted(qualKeywords)}. Nothing under Education or Certificates reads as ${qualKeywords.length === 1 ? 'it' : 'them'}, and ${qualKeywords.length === 1 ? 'it counts' : 'they count'} only if you hold ${qualKeywords.length === 1 ? 'it' : 'them'}.`,
         fix: 'If you do hold one, add it with the year: a degree, diploma or school certificate under Education, a trade licence or short course under Certificates. If you do not, leave it out and let your experience make the case.',
         where: STEP.education,
       });

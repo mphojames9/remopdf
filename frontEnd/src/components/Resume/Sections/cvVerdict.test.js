@@ -65,7 +65,7 @@ test('the sample CV: the review finds what a careful reader found', () => {
 
 test('timeline: both gaps are named with the CV’s own dates, and the study that falls inside one is linked', () => {
   const f = byId(review(sampleCv()), 'timeline');
-  assert.equal(f.impact, 'high');
+  assert.equal(f.impact, 'medium'); // study falls in one gap and the projects are undated: worth checking, not "fix first"
   assert.equal(f.where, 'Work history step');
   assert.match(f.body, /Beekman Super Canopies ends in Jun 2023 and Sandtech starts in Oct 2024, about 15 months with nothing listed/);
   assert.match(f.body, /Sandtech ends in Nov 2024 and RemoPDF starts in Dec 2025, about 12 months/);
@@ -163,8 +163,8 @@ test('the findings come in order of impact, and the clean-ups are only the small
   const order = { high: 0, medium: 1 };
   const impacts = r.fixes.map((f) => order[f.impact]);
   assert.deepEqual(impacts, [...impacts].sort((a, b) => a - b));
-  assert.equal(r.fixes[0].id, 'timeline'); // the first thing to fix
-  assert.equal(r.fixes[1].id, 'weak-evidence');
+  assert.equal(r.fixes[0].id, 'weak-evidence'); // the first thing to fix: the timeline is only something to check here
+  assert.equal(r.fixes[1].id, 'timeline');
   assert.ok(r.cleanups.every((f) => f.impact === 'low'));
   assert.ok(r.fixes.every((f) => f.impact !== 'low'));
 });

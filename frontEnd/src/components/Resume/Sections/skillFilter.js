@@ -12,7 +12,7 @@
 */
 
 const QUALIFICATION_RE =
-  /\b(bachelor['’]?s?|b\.?\s?sc|b\.?\s?com|b\.?\s?tech|btech|honou?rs|master['’]s|masters|mba|ph\.?d|doctorate|degree|diploma|higher certificate|national certificate|senior certificate|n[1-6]|nqf(?:\s*level)?(?:\s*\d+)?|matric|grade\s*1[0-2]|certificate|certification|certified|accredited|accreditation|licen[cs]e|licen[cs]ed|qualification|qualified|registration|registered|\d+\+?\s*(?:years?|yrs?)|years?['’]?\s+(?:of\s+)?experience)\b/i;
+  /\b(bachelor['’]?s?|b\.?\s?sc|b\.?\s?com|b\.?\s?tech|btech|honou?rs|master['’]s|masters|mba|ph\.?d|doctorate|degree|diploma|higher certificate|national certificate|senior certificate|n[1-6]|nqf(?:\s*level)?(?:\s*\d+)?|matric|grade\s*1[0-2]|degrees|diplomas|certificates?|certifications?|qualifications|certified|accredited|accreditation|licen[cs]e|licen[cs]ed|qualification|qualified|registration|registered|\d+\+?\s*(?:years?|yrs?)|years?['’]?\s+(?:of\s+)?experience)\b/i;
 
 export const isQualification = (text) => QUALIFICATION_RE.test(String(text || ''));
 

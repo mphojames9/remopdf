@@ -48,7 +48,7 @@
     - where something is a matter of taste (age on a CV, voice in a summary) it says so.
 */
 
-import { norm, stripMarkup, hasResultFigure, scoreLabel, labelFor } from './atsScore.js';
+import { norm, stripMarkup, hasResultFigure, needsFigure, scoreLabel, labelFor } from './atsScore.js';
 import { normLine, sameThing } from './similarLines.js';
 
 const asList = (v) => (Array.isArray(v) ? v : []);
@@ -133,7 +133,8 @@ const ASKS = [
 const GENERIC_ASK = 'How many, how often, how much or how fast?';
 // The first question that fits the line and has not been asked of another line yet, so three lines do not get the same question.
 const askFor = (line, used = new Set()) => {
-  const fits = ASKS.filter(([pattern]) => pattern.test(line)).map(([, ask]) => ask);
+  const own = line.replace(/[“"][^”"]*[”"]/g, ' '); // quoted words are an example, not what the person did
+  const fits = ASKS.filter(([pattern]) => pattern.test(own)).map(([, ask]) => ask);
   const ask = fits.find((a) => !used.has(a)) || (used.has(GENERIC_ASK) ? fits[0] || GENERIC_ASK : GENERIC_ASK);
   used.add(ask);
   return ask;
@@ -156,6 +157,9 @@ const jobsOf = (data, nowIndex) =>
         employer: text(j.employer),
         start: span.start,
         end: span.end,
+        // false when only the year was typed: the month is then an assumption and is never shown.
+        startExact: Boolean(monthOf(j.startMonth)),
+        endExact: Boolean(j.current) || Boolean(monthOf(j.endMonth)),
         months: span.start !== null && span.end !== null && span.end >= span.start ? span.end - span.start + 1 : 0,
         current: Boolean(j.current),
         lines,
@@ -329,8 +333,34 @@ const IMPACT_ORDER = { high: 0, medium: 1, low: 2 };
 
 const finding = (id, impact, rank, step, title, body, fix, extra = {}) => ({ id, impact, rank, step, where: WHERE[step], title, body, fix, ...extra });
 
-// 1. Gaps in the timeline, with the study entry that falls inside one, if there is one.
-function timelineFinding(jobs, education, nowIndex) {
+// 1. Gaps in the timeline, with whatever study, certificate or project is dated inside each one.
+
+// Everything outside Work history that carries a date and could account for a gap.
+function datedExtras(data, education, projects) {
+  const certificates = isObj(data.certificates) && data.certificates.enabled !== false ? asList(data.certificates.items).filter(isObj) : [];
+  return [
+    ...education.filter((e) => e.year).map((e) => ({ kind: 'Education', name: e.name, year: e.year, month: 0 })),
+    ...certificates
+      .filter((c) => text(c.name) && yearOf(c.date))
+      .map((c) => ({ kind: 'Certificates', name: text(c.name), year: yearOf(c.date), month: monthOf(text(c.date).split(/\s+/)[0]) })),
+    ...projects.flatMap((p) =>
+      (p.text.match(/\b(?:19|20)\d{2}\b/g) || []).map((y) => ({ kind: 'Projects', name: p.name, year: Number(y), month: 0 }))
+    ),
+  ];
+}
+
+// Is this dated entry inside the months with no job? With only a year, at least three of its months must be.
+const inside = (item, gap) => {
+  const first = gap.from + 1;
+  const last = gap.to - 1;
+  if (item.month) {
+    const at = item.year * 12 + item.month - 1;
+    return at >= first && at <= last;
+  }
+  return Math.min(last, item.year * 12 + 11) - Math.max(first, item.year * 12) + 1 >= 3;
+};
+
+function timelineFinding(data, jobs, education, projects, nowIndex) {
   const dated = jobs.filter((j) => j.start !== null && j.end !== null && j.end >= j.start).sort((a, b) => a.start - b.start);
   if (dated.length === 0) return null;
 
@@ -349,15 +379,23 @@ function timelineFinding(jobs, education, nowIndex) {
   const real = gaps.filter((g) => g.months >= 6);
   if (real.length === 0) return null;
 
+  const extras = datedExtras(data, education, projects);
+  real.forEach((g) => {
+    g.cover = extras.find((item) => inside(item, g));
+  });
+
   const shown = real.slice(0, 3);
   const sentences = shown.map((g) => {
+    const from = g.before.endExact ? label(g.from) : String(Math.floor(g.from / 12));
+    const to = g.after && !g.after.startExact ? String(Math.floor(g.to / 12)) : label(g.to);
+    const length = `${g.before.endExact && (!g.after || g.after.startExact) ? 'about' : 'at least'} ${lengthOf(g.months)}`;
     const first = g.after
-      ? `${g.before.name} ends in ${label(g.from)} and ${g.after.name} starts in ${label(g.to)}, about ${lengthOf(g.months)} with nothing listed.`
-      : `${g.before.name} ended in ${label(g.from)} and nothing is listed since, about ${lengthOf(g.months)}.`;
-    const fromYear = Math.floor(g.from / 12);
-    const toYear = Math.floor(g.to / 12);
-    const study = education.find((e) => e.year && e.year >= fromYear && e.year <= toYear);
-    return study ? `${first} Your ${quote(clip(study.name, 60))} (${study.year}) falls in that period, but it sits under Education with nothing linking it to the gap.` : first;
+      ? `${g.before.name} ends in ${from} and ${g.after.name} starts in ${to}, ${length} with nothing listed.`
+      : `${g.before.name} ended in ${from} and nothing is listed since, ${length}.`;
+    const c = g.cover;
+    if (!c) return first;
+    if (c.kind === 'Projects') return `${first} Your project ${quote(clip(c.name, 60))} is dated ${c.year}, inside that period.`;
+    return `${first} Your ${quote(clip(c.name, 60))} (${c.year}) falls in that period, but it sits under ${c.kind} with nothing linking it to the gap.`;
   });
   const more = real.length > shown.length ? ` There ${real.length - shown.length === 1 ? 'is 1 more gap' : `are ${real.length - shown.length} more gaps`}.` : '';
 
@@ -365,14 +403,22 @@ function timelineFinding(jobs, education, nowIndex) {
   const y1 = Math.floor(g.from / 12);
   const y2 = Math.floor(g.to / 12);
   const example = y1 === y2 ? `${y1}` : `${y1}–${y2}`;
-  const impact = real.some((x) => x.months >= 12) || real.length >= 2 ? 'high' : 'medium';
+
+  // This is a rough reading of dates, so it is only urgent when nothing on the CV could account for the time.
+  const covered = real.every((x) => x.cover);
+  const undatedWork = projects.some((p) => !p.dated);
+  const mayBeCovered = undatedWork || real.some((x) => x.cover);
+  const long = real.some((x) => x.months >= 12) || real.length >= 2;
+  const impact = covered ? 'low' : mayBeCovered || !long ? 'medium' : 'high';
+  const unsure = !covered && undatedWork ? ' Your projects have no dates, so this review cannot tell whether they fill the time.' : '';
+
   return finding(
     'timeline',
     impact,
     10,
     STEP.work,
     real.length === 1 ? 'The timeline has a gap' : 'The timeline has gaps',
-    `${sentences.join(' ')}${more} Recruiters check the timeline first, and a gap with no explanation is filled in with guesses.`,
+    `${sentences.join(' ')}${more}${unsure} This is worked out from dates alone, so treat it as something to check: a recruiter does the same sum and guesses at what is not explained.`,
     `If you were studying or building projects, say so in one line (for example ${quote(`Independent study and projects, ${example}`)}) and put the same years on your projects. If it was something else, a short honest line works better than a silent gap.`
   );
 }
@@ -380,23 +426,25 @@ function timelineFinding(jobs, education, nowIndex) {
 // 2. The long, senior part of the career with no figures in it, next to a part that has them.
 function evidenceFinding(jobs, projects) {
   const figures = (e) => e.lines.filter(hasResultFigure).length;
+  // The lines where a figure is a fair thing to ask for (technical design lines are not).
+  const open = (j) => j.lines.filter((l) => needsFigure(l, j.title));
   const strong = [...jobs, ...projects].filter((e) => e.lines.length > 0 && figures(e) > 0);
   // A stint of under six months (an internship, a contract) is not asked for figures; an undated job is (months is 0).
-  const weak = jobs.filter((j) => j.lines.length >= 2 && figures(j) === 0 && (j.months === 0 || j.months >= 6)).sort((a, b) => b.months - a.months);
+  const weak = jobs.filter((j) => open(j).length >= 2 && figures(j) === 0 && (j.months === 0 || j.months >= 6)).sort((a, b) => b.months - a.months);
   if (weak.length === 0) return null;
   if (strong.length === 0 && jobs.filter((j) => j.lines.length >= 2).length < 1) return null;
 
   const main = weak[0];
   const longest = jobs.reduce((m, j) => (j.months > m ? j.months : m), 0);
   const impact = main.months >= 36 || main.months === longest || weak.length >= 2 ? 'high' : 'medium';
-  const lineCount = weak.reduce((n, j) => n + j.lines.length, 0);
+  const lineCount = weak.reduce((n, j) => n + open(j).length, 0);
 
   let title;
   let body;
   if (strong.length > 0) {
     const better = strong.sort((a, b) => figures(b) / b.lines.length - figures(a) / a.lines.length)[0];
     title = `${main.name} is much weaker than ${better.name}`;
-    body = `${weak.length === 1 ? `${quote(main.name)} has ${plural(main.lines.length, 'line')} and none of them contains a number` : `${join(weak.slice(0, 3).map((j) => quote(j.name)))} have ${plural(lineCount, 'line')} between them and none contains a number`}, while ${quote(better.name)} states real figures. It reads as busy but unproven${main.months >= 36 ? `, and it is ${main.months === longest ? 'the longest part of your career' : 'a large part of your career'}` : ''}.`;
+    body = `${weak.length === 1 ? `${quote(main.name)} has ${plural(open(main).length, 'line')} and none of them contains a number` : `${join(weak.slice(0, 3).map((j) => quote(j.name)))} have ${plural(lineCount, 'line')} between them and none contains a number`}, while ${quote(better.name)} states real figures. It reads as busy but unproven${main.months >= 36 ? `, and it is ${main.months === longest ? 'the longest part of your career' : 'a large part of your career'}` : ''}.`;
   } else {
     title = 'Nothing on your CV is measured';
     body = `None of the ${plural(lineCount, 'line')} under Work history contains a number: a team size, a volume, a target, a result. A CV that only lists duties is easy to skip.`;
@@ -408,7 +456,7 @@ function evidenceFinding(jobs, projects) {
       : '';
 
   const asked = new Set();
-  const examples = main.lines
+  const examples = open(main)
     .filter((l) => !hasResultFigure(l))
     .slice(0, 3)
     .map((line) => ({ line: clip(line, 140), ask: askFor(line, asked) }));
@@ -870,7 +918,7 @@ export function reviewCv(resumeData, options = {}) {
   }
 
   const found = [];
-  const timeline = timelineFinding(jobs, education, nowIndex);
+  const timeline = timelineFinding(data, jobs, education, projects, nowIndex);
   const duplicate = duplicateFinding(jobs, projects);
   const evidence = evidenceFinding(jobs, projects);
   const traction = tractionFinding(jobs, projects);

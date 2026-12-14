@@ -212,13 +212,45 @@ export const resumeText = (data) => {
 
 const LEVEL_WORDS = /\b(senior|junior|jr|sr|lead|principal|staff|intern|trainee|graduate|entry level|ii|iii|iv)\b\.?/gi;
 
-// "Senior Backend Engineer (Node.js) - Johannesburg" -> "backend engineer"
-const coreTitle = (title) => {
+// "Junior Software Developer / Full-Stack Developer Intern - Johannesburg" -> ["Software Developer", "Full-Stack Developer"].
+// An advert that names two titles is met by either, and nobody has to call themselves "junior" or "intern" to match.
+export const titleOptions = (title) => {
   const base = String(title || '')
     .replace(/\([^)]*\)|\[[^\]]*\]/g, ' ')
-    .split(/\s[-\u2013|@/]\s|,/)[0]
-    .replace(LEVEL_WORDS, ' ');
-  return norm(base);
+    .split(/\s[-\u2013|@]\s|,/)[0];
+  const parts = base
+    .split(/\s+\/\s+|\s+or\s+/i)
+    .map((p) => p.replace(LEVEL_WORDS, ' ').replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+  // "UI / UX Designer" is one title, not two: only split when the halves are the same kind of thing.
+  const single = parts.map((p) => p.split(' ').length === 1);
+  return single.every(Boolean) || !single.some(Boolean) ? parts : parts.slice(0, 1);
+};
+
+// "Software Engineer" and "Software Developer" are the same job on a resume.
+const roleWords = (value) => norm(value).replace(/\bsoftware engineer\b/g, 'software developer');
+
+/** How well the advert's title is on the resume: { value: 0..1, name: the title to show the person }. */
+export const titleMatch = (target, data) => {
+  const d = data || {};
+  const space = [d.personal?.profession, d.summary, ...(Array.isArray(d.experiences) ? d.experiences.map((j) => j && j.title) : [])]
+    .map((v) => roleWords(v || ''))
+    .join(' | ');
+  const spaceWords = space.split(' ');
+  let best = null;
+  titleOptions(target && target.title).forEach((name) => {
+    const wanted = roleWords(name);
+    if (!wanted) return;
+    let value = 0;
+    if (` ${space} `.includes(` ${wanted} `)) value = 1;
+    else {
+      const words = wanted.split(' ').filter((w) => w.length >= 3);
+      const found = words.filter((w) => spaceWords.includes(w)).length;
+      value = words.length ? (found / words.length) * 0.6 : 0;
+    }
+    if (!best || value > best.value) best = { value, name };
+  });
+  return best || { value: 0, name: String((target && target.title) || '') };
 };
 
 const bulletsOf = (text) =>
@@ -237,7 +269,25 @@ const NOT_A_RESULT = [
   /\b24\s*\/\s*7\b|\b\d\s*sigma\b|\b\d+\s*s\b(?=\s+(?:method|audit|principles?|system))/gi, // 24/7, 6 Sigma, 5S
   /\b\d{6,}\b/g, // reference and phone numbers
 ];
-export const hasResultFigure = (bullet) => /\d/.test(NOT_A_RESULT.reduce((out, re) => out.replace(re, ' '), String(bullet || '')));
+// "Led three Assistant Managers" states a figure too. Not "one", and not "two-factor" or "three-tier".
+const SPELLED_FIGURE = /\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|dozens?|hundreds?|thousands?)\b(?!-(?:factor|way|tier|step|phase|sided)\b)/i;
+export const hasResultFigure = (bullet) => {
+  const line = String(bullet || '');
+  return SPELLED_FIGURE.test(line) || /\d/.test(NOT_A_RESULT.reduce((out, re) => out.replace(re, ' '), line));
+};
+
+/*
+  Should this line be expected to carry a number? Not when it describes how software was designed or secured
+  ("Built responsive interfaces using HTML and CSS"): pushing for a figure there only invites an invented one.
+  Only for software jobs, and never when the line claims an outcome ("reduced", "increased"), which a number backs up.
+*/
+const SOFTWARE_ROLE = /\b(developer|programmer|software|full[- ]?stack|front[- ]?end|back[- ]?end|web|devops)\b/i;
+const TECHNICAL_DESIGN = /\b(apis?|endpoints?|server(?:-side|-only)?|backend|front[- ]?end|database|mongodb|sql|react|node(?:\.js)?|express|fastapi|django|html|css|javascript|typescript|docker\w*|authentication|sign-?in|jwt|oauth|encrypt\w*|hash(?:ed|ing)|ssrf|csrf|xss|dns|webhooks?|cach(?:e|es|ed|ing)|rate[- ]limit\w*|validat\w*|components?|responsive|accessib\w*|interfaces?|architecture|schema|json|security|grounding|llm|ai (?:output|feature|service|model)s?)\b/i;
+const OUTCOME = /\b(reduced|increased|decreased|cut|grew|saved|boosted|scaled|sped up|doubled|served|onboarded)\b/i;
+export const needsFigure = (bullet, jobTitle) => {
+  const line = String(bullet || '');
+  return !(SOFTWARE_ROLE.test(String(jobTitle || '')) && TECHNICAL_DESIGN.test(line) && !OUTCOME.test(line));
+};
 
 export const hasJobTarget = (target) =>
   Boolean(target && !target.skipped && Array.isArray(target.keywords) && target.keywords.length > 0);
@@ -274,24 +324,15 @@ export function scoreResume(target, data, outcomes) {
   const keywordValue = total ? have / total : 0;
 
   // 2. Job title
-  const wanted = coreTitle(target.title);
-  const titleSpace = norm(
-    [d.personal?.profession, d.summary, ...(Array.isArray(d.experiences) ? d.experiences.map((j) => j && j.title) : [])].join('\n')
-  );
-  let titleValue = 0;
-  if (wanted) {
-    if (` ${titleSpace} `.includes(` ${wanted} `)) titleValue = 1;
-    else {
-      const words = wanted.split(' ').filter((w) => w.length >= 3);
-      const found = words.filter((w) => titleSpace.split(' ').includes(w)).length;
-      titleValue = words.length ? (found / words.length) * 0.6 : 0;
-    }
-  }
+  const { value: titleValue, name: titleName } = titleMatch(target, d);
 
-  // 3. Results (bullets with a number)
-  const bullets = (Array.isArray(d.experiences) ? d.experiences : []).flatMap((j) => bulletsOf(j && j.achievements));
-  const withNumber = bullets.filter(hasResultFigure).length;
-  const resultsValue = bullets.length ? clamp01(withNumber / bullets.length / 0.5) : 0;
+  // 3. Results (bullets with a number, out of those where a number makes sense)
+  const bullets = (Array.isArray(d.experiences) ? d.experiences : []).flatMap((j) =>
+    bulletsOf(j && j.achievements).map((line) => ({ line, title: j.title }))
+  );
+  const withNumber = bullets.filter((b) => hasResultFigure(b.line)).length;
+  const counted = bullets.filter((b) => hasResultFigure(b.line) || needsFigure(b.line, b.title)).length;
+  const resultsValue = counted ? clamp01(withNumber / counted / 0.5) : bullets.length ? 1 : 0;
 
   // 4. Complete sections
   const hasSummary = stripMarkup(d.summary).trim().length >= 40;
@@ -320,7 +361,7 @@ export function scoreResume(target, data, outcomes) {
       label: 'Job title',
       weight: 10,
       value: titleValue,
-      hint: titleValue >= 1 ? 'Your resume uses the job’s title' : `Use “${target.title}” in your headline or summary if it describes you`,
+      hint: titleValue >= 1 ? 'Your resume uses the job’s title' : `Use “${titleName}” in your headline or summary if it describes you`,
     },
     {
       id: 'results',
@@ -328,7 +369,9 @@ export function scoreResume(target, data, outcomes) {
       weight: 10,
       value: resultsValue,
       hint: bullets.length
-        ? `${withNumber} of ${bullets.length} achievements contain a figure`
+        ? counted
+          ? `${withNumber} of ${counted} achievements contain a figure${counted < bullets.length ? ' (technical design lines are not counted)' : ''}`
+          : 'Your lines describe technical design, so no figure is expected'
         : 'Write achievements to start scoring',
     },
     {

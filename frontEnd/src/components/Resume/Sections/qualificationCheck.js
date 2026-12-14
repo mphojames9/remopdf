@@ -535,6 +535,36 @@ const checkEducation = (req, edu) => {
 
 const STATUS_RANK = { met: 2, soft: 1, gap: 0 };
 
+/*
+  "IT qualifications", "software development certificates": the advert asks for a paper in a subject, in words no resume
+  repeats. It is met by an Education or Certificates entry whose own name is in that subject. A named one ("AWS
+  certification") still has to be named. A level (degree, diploma, matric) is judged above, never here.
+*/
+const PAPER_RE = /\b(?:qualifications?|certificates?|certifications?)\b/i;
+const PAPER_FILLER = new Set(['qualification', 'certificate', 'certification', 'relevant', 'related', 'recognised', 'recognized', 'accredited', 'formal', 'valid', 'similar', 'equivalent', 'field', 'a', 'an', 'the', 'in', 'of', 'or', 'and', 'other']);
+const IT_CORE = new Set(['it', 'ict', 'information', 'computer', 'computing', 'software', 'programming', 'coding', 'web', 'developer']);
+const IT_ANY = new Set([...IT_CORE, 'development', 'engineering', 'technology', 'science']);
+const IT_ENTRY = /\b(software|information technology|computer|computing|programming|coding|web develop\w*|full[- ]?stack|front[- ]?end|back[- ]?end|developer)\b/i;
+
+const papersOf = (data) => {
+  const education = asList(data && data.education)
+    .filter(isObj)
+    .map((e) => `${text(e.degree)} ${text(e.field)}`);
+  const certificates = data?.certificates?.enabled === false ? [] : asList(data?.certificates?.items).filter(isObj).map((c) => text(c.name));
+  return [...education, ...certificates].map((v) => v.trim()).filter(Boolean);
+};
+
+const holdsPaper = (term, papers) => {
+  if (!PAPER_RE.test(term)) return false;
+  const subject = (String(term).toLowerCase().match(/[a-z0-9+#]+/g) || []).filter((w) => !PAPER_FILLER.has(w.replace(/s$/, '')) && !PAPER_FILLER.has(w));
+  if (!subject.length) return false;
+  if (subject.every((w) => IT_ANY.has(w)) && subject.some((w) => IT_CORE.has(w))) {
+    // "IT" in capitals only, so the word "it" does not count.
+    return papers.some((paper) => IT_ENTRY.test(paper) || /\b(?:IT|ICT)\b/.test(paper));
+  }
+  return papers.some((paper) => subject.every((w) => hasTerm(norm(paper), w)));
+};
+
 export function analyseRequirements(target, data, now = new Date()) {
   const nowIndex = now.getFullYear() * 12 + now.getMonth();
   const reqs = new Map();
@@ -561,7 +591,16 @@ export function analyseRequirements(target, data, now = new Date()) {
     });
   });
 
-  if (!reqs.size) return { items: [], handled, outcomes: new Map() };
+  // Subject qualifications with no level or years in them ("software development certificates").
+  const papers = papersOf(data);
+  const held = new Map();
+  collectLines(target).forEach(({ raw, kw }) => {
+    if (!kw || handled.has(norm(kw.term)) || !holdsPaper(raw, papers)) return;
+    held.set(norm(kw.term), true);
+  });
+  held.forEach((value, key) => handled.add(key));
+
+  if (!reqs.size) return { items: [], handled, outcomes: held };
 
   const work = workOf(data, nowIndex);
   const edu = educationOf(data);
@@ -573,7 +612,7 @@ export function analyseRequirements(target, data, now = new Date()) {
     .map(({ item }) => item);
 
   // For the score: a keyword that names a requirement is earned only when every requirement it names is met.
-  const outcomes = new Map();
+  const outcomes = new Map(held);
   idsByKeyword.forEach((ids, key) => {
     outcomes.set(key, ids.every((id) => (items.find((item) => item.id === id) || {}).status === 'met'));
   });

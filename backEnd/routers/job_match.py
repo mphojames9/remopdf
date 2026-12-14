@@ -150,7 +150,7 @@ _QUALIFICATION_RE = re.compile(
     r"bachelor['\u2019]?s?|b\.?\s?sc|b\.?\s?com|b\.?\s?tech|btech|honou?rs|master['\u2019]s|masters|mba|ph\.?d|doctorate|"
     r"degree|diploma|higher certificate|national certificate|senior certificate|n[1-6]|nqf(?:\s*level)?(?:\s*\d+)?|"
     r"matric|grade\s*1[0-2]|"
-    r"certificate|certification|certified|accredited|accreditation|"
+    r"degrees|diplomas|certificates?|certifications?|qualifications|certified|accredited|accreditation|"
     r"licen[cs]e|licen[cs]ed|qualification|qualified|registration|registered|"
     r"\d+\+?\s*(?:years?|yrs?)|years?['\u2019]?\s+(?:of\s+)?experience"
     r")\b",
