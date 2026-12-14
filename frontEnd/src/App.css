@@ -1,5 +1,60 @@
 @import "tailwindcss";
 
+/* ==========================================================================
+   Design tokens
+   One place for the product's colours. Use these utilities (bg-ink, text-brand-700,
+   bg-success-100 ...) instead of hex values, so a change here reaches every screen.
+
+   Roles
+     ink      the brand navy: headings, primary buttons, the active state
+     brand    terracotta: "do this next" (next move, must-have markers, fix steps)
+     success / warning / danger
+              a rating or a result, nothing else (Excellent/Fair/Weak, met/unmet, errors)
+     slate    every neutral: surfaces, borders, secondary text (Tailwind's own slate)
+
+   Type scale (Tailwind's own, never text-[Npx]; nothing below 12px)
+     text-xs   12  captions, badges, tick labels
+     text-sm   14  body copy, chips, tabs, small buttons
+     text-base 16  card titles, buttons, key figures
+     text-xl   20  panel and section titles
+     text-2xl  24  page titles
+     text-5xl  48  the one big number on a screen
+
+   Contrast: text pairs below are 4.5:1 or better on their background
+   (ink/white, brand-800 on brand-50, success-800 on success-100 ...).
+   ========================================================================== */
+@theme {
+  --color-ink: #0e1726;
+  --color-ink-hover: #1b2a42;
+
+  --color-brand-50: #fff6f2;
+  --color-brand-100: #fdece5;
+  --color-brand-200: #f3dbd1;
+  --color-brand-300: #e6b8a7;
+  --color-brand-500: #d9856b;
+  --color-brand-600: #b5563a;
+  --color-brand-700: #8c3d27;
+  --color-brand-800: #7a3320;
+
+  --color-success-50: #f0fdf4;
+  --color-success-100: #dcfce7;
+  --color-success-600: #16a34a;
+  --color-success-700: #15803d;
+  --color-success-800: #166534;
+
+  --color-warning-50: #fffbeb;
+  --color-warning-100: #fef3c7;
+  --color-warning-600: #d97706;
+  --color-warning-700: #b45309;
+  --color-warning-800: #92400e;
+
+  --color-danger-50: #fef2f2;
+  --color-danger-100: #fee2e2;
+  --color-danger-600: #dc2626;
+  --color-danger-700: #b91c1c;
+  --color-danger-800: #991b1b;
+}
+
 /* Resume pages: the same web fonts in the preview, the in-browser export and the server PDF.
    System fonts (Segoe UI, Roboto, SF) are not on the server, so lines would wrap differently there.
    Delete this block to go back to system fonts (the server PDF may then wrap differently). */

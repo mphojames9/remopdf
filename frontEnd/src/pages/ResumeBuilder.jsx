@@ -3254,7 +3254,7 @@ export default function ResumeBuilder({ onBuildCoverLetter }) {
           {/* The review of the whole CV as it is written now: a score, what works, what to fix in order of impact. Open on the last step. */}
           {/* With a target job there is one feedback screen, Job match, so two different scores are never shown side by side. */}
           {atsResult && currentStepIndex === 5 && (
-            <button type="button" onClick={() => setScoreSheetOpen(true)} className="mb-4 w-full rounded-lg bg-[#e6f3fd] py-3 text-[15px] font-semibold text-[#0f6cbd]">
+            <button type="button" onClick={() => setScoreSheetOpen(true)} className="mb-4 w-full rounded-lg border border-slate-300 bg-white py-3 text-base font-semibold text-ink transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2">
               See what to fix for this job
             </button>
           )}

@@ -45,24 +45,23 @@ import { analyseRequirements, formatMonths } from './qualificationCheck';
   quiet: hairline lists, plain chips, one tinted "next move" block.
 */
 
-const ACCENT = '#d9856b';
-const ACCENT_SOFT = '#f6c3b2';
 const FONT = "'Outfit', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif";
-const FOCUS = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1d8ff0]/60 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent';
-const DARK = 'linear-gradient(160deg,#0b1220,#1c2742)';
+const FOCUS = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-white';
+const FOCUS_ON_DARK = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-300 focus-visible:ring-offset-2 focus-visible:ring-offset-ink';
 const EASE = 'cubic-bezier(.22,1,.36,1)';
 
-// The look of the Job match sheet: a light page, white cards, one blue accent and four rating words in the colours of a
-// traffic light (Excellent green, Good amber, Fair orange, Weak red). The terracotta ACCENT stays for the score dock.
-const PAGE = '#f1f4f9';
-const BLUE = '#1d8ff0';
-const BLUE_SOFT = '#e6f3fd';
-const TRACK = '#eaeff6';
+/*
+  The look of the Job match sheet: a light slate page, white cards with a hairline border, ink (the brand navy) for headings and the
+  primary button, terracotta only for "do this next", and green / amber / red only for a rating. The colours are the tokens in
+  App.css (@theme) and the sizes are Tailwind's own scale (12 / 14 / 16 / 20 / 24 / 48), so this file holds no hex colour and no
+  text-[Npx]: change a token and every screen follows.
+*/
+const CARD = 'rounded-2xl bg-white ring-1 ring-slate-200';
 const RATINGS = {
-  excellent: { word: 'Excellent', color: '#2f9e5e' },
-  good: { word: 'Good', color: '#c97a14' },
-  fair: { word: 'Fair', color: '#d1622b' },
-  weak: { word: 'Weak', color: '#d03c3c' },
+  excellent: { word: 'Excellent', pill: 'bg-success-100 text-success-800' },
+  good: { word: 'Good', pill: 'bg-success-100 text-success-800' },
+  fair: { word: 'Fair', pill: 'bg-warning-100 text-warning-800' },
+  weak: { word: 'Weak', pill: 'bg-danger-100 text-danger-800' },
 };
 const rateRatio = (ratio) => (ratio >= 0.85 ? RATINGS.excellent : ratio >= 0.6 ? RATINGS.good : ratio >= 0.35 ? RATINGS.fair : RATINGS.weak);
 
@@ -74,8 +73,9 @@ const TIERS = [
   { name: 'Excellent', from: 85, to: 100 },
 ];
 const tierIndex = (score) => (score >= 85 ? 3 : score >= 70 ? 2 : score >= 45 ? 1 : 0);
-// The same bands on a light page: green from Strong up, amber below.
-const tierInk = (index) => (index >= 2 ? RATINGS.excellent.color : RATINGS.good.color);
+// The same bands on a light page: green from Strong up, amber below (the text colour for the word, the fill for the meter).
+const tierText = (index) => (index >= 2 ? 'text-success-700' : 'text-warning-700');
+const tierFill = (index) => (index >= 2 ? 'bg-success-600' : 'bg-warning-600');
 
 const STYLE = `
 @keyframes jm-in-right{from{opacity:0;transform:translateX(28px) scale(.985)}to{opacity:1;transform:none}}
@@ -220,28 +220,21 @@ const TIPS = {
 /*                                    pieces                                  */
 /* -------------------------------------------------------------------------- */
 
-// pct is 0..1. A soft salmon arc on a faint track, drawn in a 100 x 100 box so it scales to any size.
+// pct is 0..1. A solid terracotta arc on a faint track, drawn in a 100 x 100 box so it scales to any size.
 const Ring = ({ pct, size, stroke = 9, animate = true, className = '', children }) => {
-  const id = `jm${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const radius = 50 - stroke / 2 - 1;
   const circumference = 2 * Math.PI * radius;
   const clamped = Math.max(0, Math.min(1, pct));
   return (
     <span className={`relative inline-flex shrink-0 items-center justify-center ${className}`} style={size ? { width: size, height: size } : undefined}>
-      <svg className="absolute inset-0" viewBox="0 0 100 100" aria-hidden="true" style={{ filter: 'drop-shadow(0 0 6px rgba(217,133,107,.45))' }}>
-        <defs>
-          <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor={ACCENT_SOFT} />
-            <stop offset="1" stopColor={ACCENT} />
-          </linearGradient>
-        </defs>
-        <circle cx="50" cy="50" r={radius} fill="none" stroke="rgba(255,255,255,.12)" strokeWidth={stroke} />
+      <svg className="absolute inset-0" viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r={radius} fill="none" className="stroke-white/15" strokeWidth={stroke} />
         <circle
           cx="50"
           cy="50"
           r={radius}
           fill="none"
-          stroke={`url(#${id})`}
+          className="stroke-brand-500"
           strokeWidth={stroke}
           strokeLinecap="round"
           strokeDasharray={circumference}
@@ -291,7 +284,7 @@ const Dock = ({ result, onOpen, className = 'bottom-24' }) => {
   return (
     <div className={`fixed right-4 z-30 sm:right-5 ${className}`} style={{ fontFamily: FONT }}>
       {gain && (
-        <span key={gain.key} className="jm-delta pointer-events-none absolute -top-9 right-1 rounded-full bg-white px-3 py-1 text-[13px] font-semibold text-[#b8573b] shadow-lg ring-1 ring-slate-200">
+        <span key={gain.key} className="jm-delta pointer-events-none absolute -top-9 right-1 rounded-full bg-white px-3 py-1 text-sm font-semibold text-brand-700 shadow-lg ring-1 ring-slate-200">
           +{gain.diff}
         </span>
       )}
@@ -300,15 +293,14 @@ const Dock = ({ result, onOpen, className = 'bottom-24' }) => {
         onClick={onOpen}
         aria-haspopup="dialog"
         aria-label={`Job match ${result.score} out of 100. Open details`}
-        className={`group flex items-center rounded-full p-1 text-white ring-1 ring-white/10 backdrop-blur transition-[padding,transform] duration-300 hover:-translate-y-0.5 hover:pr-5 focus-visible:pr-5 motion-reduce:transition-none sm:p-1.5 ${FOCUS}`}
-        style={{ background: 'linear-gradient(160deg,rgba(11,18,32,.96),rgba(28,39,66,.96))', boxShadow: '0 16px 36px -10px rgba(11,18,32,.55), inset 0 1px 0 rgba(255,255,255,.08)' }}
+        className={`group flex items-center rounded-full bg-ink p-1 text-white shadow-xl shadow-ink/40 ring-1 ring-white/10 transition-[padding,transform] duration-300 hover:-translate-y-0.5 hover:pr-5 focus-visible:pr-5 motion-reduce:transition-none sm:p-1.5 ${FOCUS_ON_DARK}`}
       >
         <Ring pct={result.score / 100} stroke={10} className="h-10 w-10 sm:h-[50px] sm:w-[50px]">
-          <span className="text-[13px] font-semibold tabular-nums sm:text-[15px]">{shown}</span>
+          <span className="text-sm font-semibold tabular-nums sm:text-base">{shown}</span>
         </Ring>
         <span className="max-w-0 overflow-hidden whitespace-nowrap text-left opacity-0 transition-all duration-300 group-hover:ml-3 group-hover:max-w-[150px] group-hover:opacity-100 group-focus-visible:ml-3 group-focus-visible:max-w-[150px] group-focus-visible:opacity-100 motion-reduce:transition-none">
-          <span className="block text-[14px] font-semibold leading-tight">Job match</span>
-          <span className="block text-xs leading-tight text-white/60">{scoreLabel(result.score)}</span>
+          <span className="block text-sm font-semibold leading-tight">Job match</span>
+          <span className="block text-xs leading-tight text-white/70">{scoreLabel(result.score)}</span>
         </span>
       </button>
     </div>
@@ -323,15 +315,14 @@ const Card = ({ result, target, onOpen }) => {
         type="button"
         onClick={onOpen}
         aria-haspopup="dialog"
-        className={`flex w-full items-center gap-4 rounded-3xl px-4 py-3.5 text-left text-white ring-1 ring-white/10 ${FOCUS}`}
-        style={{ background: DARK, boxShadow: '0 14px 30px -14px rgba(11,18,32,.6)' }}
+        className={`flex w-full items-center gap-4 rounded-3xl bg-ink px-4 py-3.5 text-left text-white shadow-lg ring-1 ring-white/10 ${FOCUS_ON_DARK}`}
       >
         <Ring pct={result.score / 100} size={52} stroke={10}>
-          <span className="text-[15px] font-semibold tabular-nums">{result.score}</span>
+          <span className="text-base font-semibold tabular-nums">{result.score}</span>
         </Ring>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[15px] font-semibold">{target.title || 'Your target job'}</span>
-          <span className="mt-0.5 block truncate text-[13px] text-white/65">
+          <span className="block truncate text-base font-semibold">{target.title || 'Your target job'}</span>
+          <span className="mt-0.5 block truncate text-sm text-white/70">
             {scoreLabel(result.score)}, {left === 0 ? 'every keyword found' : `${left} keyword${left === 1 ? '' : 's'} to go`}
           </span>
         </span>
@@ -343,7 +334,7 @@ const Card = ({ result, target, onOpen }) => {
   );
 };
 
-// The hero's meter: four segments sized like the score bands, filled up to the score. Salmon for the first two
+// The hero's meter: four segments sized like the score bands, filled up to the score. Amber for the first two
 // bands, green once the score reaches Strong. The numbers under it are where each band starts.
 const TierMeter = ({ score, ready }) => (
   <div role="img" aria-label={`Score ${score} out of 100, ${scoreLabel(score)}`}>
@@ -353,17 +344,16 @@ const TierMeter = ({ score, ready }) => (
         const last = i === TIERS.length - 1;
         return (
           <div key={tier.name} className="min-w-0" style={{ flex: `${tier.to - tier.from} 1 0%` }}>
-            <div className="h-2 overflow-hidden rounded-full" style={{ background: TRACK }}>
+            <div className="h-2 overflow-hidden rounded-full bg-slate-200">
               <div
-                className="h-full rounded-full"
+                className={`h-full rounded-full ${tierFill(i)}`}
                 style={{
                   width: ready ? `${fill * 100}%` : '0%',
-                  background: i >= 2 ? 'linear-gradient(90deg,#7fd6a3,#2f9e5e)' : 'linear-gradient(90deg,#f1c27d,#e09a2e)',
                   transition: reducedMotion() ? 'none' : `width .9s ${EASE} ${180 + i * 140}ms`,
                 }}
               />
             </div>
-            <div className="mt-1.5 flex justify-between text-[11px] font-medium tabular-nums text-slate-400">
+            <div className="mt-1.5 flex justify-between text-xs font-medium tabular-nums text-slate-600">
               <span>{tier.from}</span>
               {last && <span>100</span>}
             </div>
@@ -378,7 +368,7 @@ const TierMeter = ({ score, ready }) => (
 // square for a must-have that is missing, a hollow square for a nice-to-have that is missing.
 const Square = ({ hollow, className = '' }) => (
   <span
-    className={`inline-block h-[7px] w-[7px] shrink-0 ${hollow ? 'border border-slate-400' : 'bg-[#d9856b]'} ${className}`}
+    className={`inline-block h-[7px] w-[7px] shrink-0 ${hollow ? 'border border-slate-500' : 'bg-brand-600'} ${className}`}
     aria-hidden="true"
   />
 );
@@ -386,13 +376,13 @@ const Square = ({ hollow, className = '' }) => (
 const Chip = ({ children, tone }) => {
   const look = {
     found: 'border-slate-200 bg-white text-slate-800',
-    must: 'border-[#e6b8a7] bg-[#fff6f2] text-[#7a3320]',
-    missing: 'border-slate-300 bg-white text-slate-600',
-    qual: 'border-slate-200 bg-slate-50 text-slate-600',
+    must: 'border-brand-300 bg-brand-50 text-brand-800',
+    missing: 'border-slate-300 bg-white text-slate-700',
+    qual: 'border-slate-200 bg-slate-50 text-slate-700',
   }[tone];
   return (
-    <span className={`inline-flex items-center gap-2 rounded-[5px] border px-2.5 py-[7px] text-[13px] font-medium leading-none ${look}`}>
-      {tone === 'found' && <Icon d={ICON.check} className="h-3 w-3 shrink-0 text-emerald-600" stroke={2.8} />}
+    <span className={`inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm font-medium leading-5 ${look}`}>
+      {tone === 'found' && <Icon d={ICON.check} className="h-3.5 w-3.5 shrink-0 text-success-600" stroke={2.8} />}
       {tone === 'must' && <Square />}
       {tone === 'missing' && <Square hollow />}
       {children}
@@ -401,9 +391,9 @@ const Chip = ({ children, tone }) => {
 };
 
 const REQ_TONE = {
-  met: { pill: 'bg-emerald-50 text-emerald-800', ring: 'rgba(15,23,42,.09)', bar: 'linear-gradient(90deg,#6ee7b7,#10b981)' },
-  gap: { pill: 'bg-[#fdece5] text-[#8c3d27]', ring: 'rgba(217,133,107,.38)', bar: `linear-gradient(90deg,#f0b6a3,${ACCENT})` },
-  soft: { pill: 'bg-slate-100 text-slate-600', ring: 'rgba(15,23,42,.09)', bar: 'linear-gradient(90deg,#cbd5e1,#94a3b8)' },
+  met: { pill: 'bg-success-100 text-success-800', ring: 'ring-slate-200', bar: 'bg-success-600' },
+  gap: { pill: 'bg-brand-100 text-brand-800', ring: 'ring-brand-300', bar: 'bg-brand-600' },
+  soft: { pill: 'bg-slate-100 text-slate-700', ring: 'ring-slate-200', bar: 'bg-slate-500' },
 };
 
 // One job the years were counted from. The name gets the whole line; what was done with it is said underneath.
@@ -415,10 +405,10 @@ const JobLine = ({ job, field }) => {
       : `${formatMonths(job.months, true)} \u00B7 not counted${field ? `, no mention of ${field}` : ''}`;
   return (
     <li className="flex items-start gap-2.5">
-      <span className={`mt-[7px] inline-block h-[7px] w-[7px] shrink-0 ${job.counted ? 'bg-emerald-600' : 'border border-slate-400'}`} aria-hidden="true" />
+      <span className={`mt-[7px] inline-block h-[7px] w-[7px] shrink-0 ${job.counted ? 'bg-success-600' : 'border border-slate-500'}`} aria-hidden="true" />
       <div className="min-w-0 flex-1">
-        <p className="line-clamp-2 break-words text-[13px] leading-snug text-slate-800">{job.name}</p>
-        <p className="mt-0.5 text-[12px] leading-snug text-slate-500">{why}</p>
+        <p className="line-clamp-2 break-words text-sm leading-snug text-slate-800">{job.name}</p>
+        <p className="mt-0.5 text-xs leading-snug text-slate-600">{why}</p>
       </div>
     </li>
   );
@@ -430,56 +420,56 @@ const RequirementCard = ({ item, ready, index, onFix }) => {
   const tone = REQ_TONE[item.tone] || REQ_TONE.soft;
   const pct = Math.round((item.ratio || 0) * 100);
   return (
-    <li className="rounded-2xl bg-white p-4" style={{ boxShadow: `inset 0 0 0 1px ${tone.ring}` }}>
+    <li className={`rounded-2xl bg-white p-4 ring-1 ring-inset ${tone.ring}`}>
       <div className="flex items-start justify-between gap-3">
-        <p className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+        <p className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs font-semibold uppercase tracking-wide text-slate-600">
           {item.kind === 'experience' ? 'Experience' : 'Education'}
           {item.must && (
-            <span className="flex items-center gap-1.5 normal-case tracking-normal text-[#8c3d27]">
+            <span className="flex items-center gap-1.5 normal-case tracking-normal text-brand-700">
               <Square />
               Must-have
             </span>
           )}
         </p>
-        <span className={`-mt-0.5 shrink-0 whitespace-nowrap rounded-[5px] px-2 py-1 text-xs font-semibold ${tone.pill}`}>{item.pill}</span>
+        <span className={`-mt-0.5 shrink-0 whitespace-nowrap rounded-md px-2 py-1 text-xs font-semibold ${tone.pill}`}>{item.pill}</span>
       </div>
-      <p className="mt-1.5 break-words text-[16px] font-semibold leading-snug text-slate-900">{item.title}</p>
+      <p className="mt-1.5 break-words text-base font-semibold leading-snug text-ink">{item.title}</p>
 
       {item.kind === 'experience' && item.bar ? (
         <div className="mt-3.5">
-          <div className="h-1.5 overflow-hidden rounded-[2px] bg-slate-100" role="img" aria-label={`${pct}% of the time the job asks for`}>
+          <div className="h-1.5 overflow-hidden rounded-full bg-slate-100" role="img" aria-label={`${pct}% of the time the job asks for`}>
             <div
-              className="h-full"
-              style={{ width: ready ? `${pct}%` : '0%', background: item.tone === 'met' ? '#059669' : ACCENT, transition: reducedMotion() ? 'none' : `width .9s ${EASE} ${240 + index * 90}ms` }}
+              className={`h-full rounded-full ${tone.bar}`}
+              style={{ width: ready ? `${pct}%` : '0%', transition: reducedMotion() ? 'none' : `width .9s ${EASE} ${240 + index * 90}ms` }}
             />
           </div>
-          <p className="mt-2 flex items-baseline justify-between gap-3 text-[13px] text-slate-500">
+          <p className="mt-2 flex items-baseline justify-between gap-3 text-sm text-slate-600">
             <span>
-              You have <span className="font-semibold text-slate-900">{item.bar.have}</span>
+              You have <span className="font-semibold text-ink">{item.bar.have}</span>
             </span>
             <span className="text-right">
-              Job needs <span className="font-semibold text-slate-900">{item.bar.need}</span>
+              Job needs <span className="font-semibold text-ink">{item.bar.need}</span>
             </span>
           </p>
         </div>
       ) : (
-        <dl className="mt-3.5 grid grid-cols-2 gap-x-4 border-t border-slate-100 pt-3 text-[13px]">
+        <dl className="mt-3.5 grid grid-cols-2 gap-x-4 border-t border-slate-100 pt-3 text-sm">
           <div className="min-w-0">
-            <dt className="text-slate-500">Job asks for</dt>
-            <dd className="mt-0.5 break-words font-semibold leading-snug text-slate-900">{item.need}</dd>
+            <dt className="text-slate-600">Job asks for</dt>
+            <dd className="mt-0.5 break-words font-semibold leading-snug text-ink">{item.need}</dd>
           </div>
           <div className="min-w-0">
-            <dt className="text-slate-500">Your resume shows</dt>
-            <dd className="mt-0.5 break-words font-semibold leading-snug text-slate-900">{item.have}</dd>
+            <dt className="text-slate-600">Your resume shows</dt>
+            <dd className="mt-0.5 break-words font-semibold leading-snug text-ink">{item.have}</dd>
           </div>
         </dl>
       )}
 
       {item.jobs && item.jobs.length > 0 && item.status !== 'empty' && (
         <details className="group mt-3.5 border-t border-slate-100 pt-1">
-          <summary className={`flex cursor-pointer items-center justify-between gap-2 rounded-md py-2 text-[13px] font-medium text-slate-600 ${FOCUS}`}>
+          <summary className={`flex cursor-pointer items-center justify-between gap-2 rounded-md py-2 text-sm font-medium text-slate-600 ${FOCUS}`}>
             Jobs checked ({item.jobs.length})
-            <Icon d={ICON.chevron} className="h-3.5 w-3.5 text-slate-400 transition-transform duration-200 group-open:rotate-90 motion-reduce:transition-none" stroke={2.2} />
+            <Icon d={ICON.chevron} className="h-3.5 w-3.5 text-slate-500 transition-transform duration-200 group-open:rotate-90 motion-reduce:transition-none" stroke={2.2} />
           </summary>
           <ul className="mt-1 space-y-3 pb-1" aria-label="Jobs checked">
             {item.jobs.map((job, i) => (
@@ -493,8 +483,7 @@ const RequirementCard = ({ item, ready, index, onFix }) => {
         <button
           type="button"
           onClick={onFix}
-          className={`mt-3.5 flex w-full items-center justify-between rounded-[5px] bg-[#fff6f2] px-3.5 py-2.5 text-[13.5px] font-semibold text-[#8c3d27] transition-colors hover:bg-[#fdece5] ${FOCUS}`}
-          style={{ boxShadow: 'inset 0 0 0 1px rgba(217,133,107,.28)' }}
+          className={`mt-3.5 flex w-full items-center justify-between rounded-lg bg-brand-50 px-3.5 py-2.5 text-sm font-semibold text-brand-800 ring-1 ring-inset ring-brand-200 transition-colors hover:bg-brand-100 ${FOCUS}`}
         >
           How to fix this
           <Icon d={ICON.chevron} className="h-4 w-4" stroke={2.4} />
@@ -512,10 +501,10 @@ const RequirementsTab = ({ check, leftovers, ready, onFix }) => {
     <div>
       {check.items.length > 0 && (
         <>
-          <p className="text-[15px] font-semibold text-slate-900">
+          <p className="text-base font-semibold text-ink">
             {met} of {check.items.length} met
           </p>
-          <p className="mt-0.5 text-[13px] leading-snug text-slate-500">Checked against your work history and Education step. They count only if you really hold them.</p>
+          <p className="mt-0.5 text-sm leading-snug text-slate-600">Checked against your work history and Education step. They count only if you really hold them.</p>
           <ul className="mt-4 space-y-3">
             {check.items.map((item, i) => (
               <RequirementCard key={item.id} item={item} ready={ready} index={i} onFix={onFix ? () => onFix(item) : undefined} />
@@ -526,11 +515,11 @@ const RequirementsTab = ({ check, leftovers, ready, onFix }) => {
 
       {leftovers.length > 0 && (
         <div className={check.items.length > 0 ? 'mt-7' : ''}>
-          <h3 className="text-[15px] font-semibold text-slate-900">Also listed</h3>
+          <h3 className="text-base font-semibold text-ink">Also listed</h3>
           {/* A driver's licence is a personal detail; every other qualification goes under Education or Certificates. */}
           {leftovers.some((kw) => !isLicenceTerm(kw.term)) && (
             <>
-              <p className="mt-0.5 text-[13px] leading-snug text-slate-500">If you hold one, add it under Education or Certificates.</p>
+              <p className="mt-0.5 text-sm leading-snug text-slate-600">If you hold one, add it under Education or Certificates.</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {leftovers.filter((kw) => !isLicenceTerm(kw.term)).map((kw) => (
                   <Chip key={kw.term} tone="qual">{kw.term}</Chip>
@@ -540,7 +529,7 @@ const RequirementsTab = ({ check, leftovers, ready, onFix }) => {
           )}
           {leftovers.some((kw) => isLicenceTerm(kw.term)) && (
             <>
-              <p className="mt-3 text-[13px] leading-snug text-slate-500">If you hold a driver’s licence, switch it on under your personal details in the Heading step. It does not go under Education.</p>
+              <p className="mt-3 text-sm leading-snug text-slate-600">If you hold a driver’s licence, switch it on under your personal details in the Heading step. It does not go under Education.</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {leftovers.filter((kw) => isLicenceTerm(kw.term)).map((kw) => (
                   <Chip key={kw.term} tone="qual">{kw.term}</Chip>
@@ -564,28 +553,27 @@ const Breakdown = ({ parts, ready }) => (
       return (
         <li key={part.id} className="py-3.5 first:pt-1 last:pb-0">
           <div className="flex items-baseline justify-between gap-3">
-            <span className="flex items-center gap-1.5 text-[14px] font-medium text-slate-800">
+            <span className="flex items-center gap-1.5 text-sm font-medium text-slate-800">
               {part.label}
-              {done && <Icon d={ICON.check} className="h-3.5 w-3.5 text-emerald-600" stroke={2.6} />}
+              {done && <Icon d={ICON.check} className="h-3.5 w-3.5 text-success-600" stroke={2.6} />}
             </span>
-            <span className="text-[13px] tabular-nums text-slate-500">
-              <span className="text-[15px] font-semibold text-slate-900">{Math.round(part.value * part.weight)}</span>
+            <span className="text-sm tabular-nums text-slate-600">
+              <span className="text-base font-semibold text-ink">{Math.round(part.value * part.weight)}</span>
               <span className="mx-1 text-slate-300">/</span>
               {part.weight}
             </span>
           </div>
           <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-slate-100" role="img" aria-label={`${part.label}: ${pct}%`}>
             <div
-              className="h-full rounded-full"
+              className={`h-full rounded-full ${done ? 'bg-success-600' : 'bg-ink'}`}
               style={{
                 width: ready ? `${pct}%` : '0%',
-                background: done ? 'linear-gradient(90deg,#6ee7b7,#10b981)' : `linear-gradient(90deg,#8cc9f7,${BLUE})`,
                 transition: reducedMotion() ? 'none' : `width .9s ${EASE} ${240 + i * 90}ms`,
               }}
             />
           </div>
-          <p className="mt-2 hidden text-[13px] leading-snug text-slate-500 sm:block">{part.hint}</p>
-          {TIPS[part.id] && part.value < 1 && <p className="mt-0.5 hidden text-[13px] leading-snug text-[#8c3d27]/80 sm:block">{TIPS[part.id]}</p>}
+          <p className="mt-2 hidden text-sm leading-snug text-slate-600 sm:block">{part.hint}</p>
+          {TIPS[part.id] && part.value < 1 && <p className="mt-0.5 hidden text-sm leading-snug text-brand-700 sm:block">{TIPS[part.id]}</p>}
         </li>
       );
     })}
@@ -593,21 +581,21 @@ const Breakdown = ({ parts, ready }) => (
 );
 
 const NextMove = ({ move }) => (
-  <div className="flex gap-3.5 rounded-2xl p-4" style={{ background: '#f3f8fe' }}>
-    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white" style={{ background: BLUE }}>
+  <div className="flex gap-3.5 rounded-2xl bg-brand-50 p-4 ring-1 ring-inset ring-brand-200">
+    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-ink text-white">
       <Icon d={ICON.bulb} className="h-[18px] w-[18px]" />
     </span>
     <div className="min-w-0">
-      <p className="text-[15px] font-semibold leading-snug text-slate-900">
+      <p className="text-base font-semibold leading-snug text-ink">
         {move.title}
         {move.term && (
           <>
             {' '}
-            <span className="rounded-md px-1.5 py-0.5" style={{ background: BLUE_SOFT, color: '#0f6cbd' }}>“{move.term}”</span>
+            <span className="rounded-md bg-white px-1.5 py-0.5 text-brand-700 ring-1 ring-inset ring-brand-200">“{move.term}”</span>
           </>
         )}
       </p>
-      {move.text && <p className="mt-1 text-[13.5px] leading-relaxed text-slate-600">{move.text}</p>}
+      {move.text && <p className="mt-1 text-sm leading-relaxed text-slate-700">{move.text}</p>}
     </div>
   </div>
 );
@@ -623,7 +611,7 @@ const FindingCard = ({ item, number, open, onToggle, register }) => {
   const bodyId = useId();
   const big = item.level === 'missing';
   return (
-    <li ref={register} className="overflow-hidden rounded-2xl bg-white scroll-mt-16" style={{ boxShadow: `inset 0 0 0 1px ${big ? 'rgba(217,133,107,.38)' : 'rgba(15,23,42,.09)'}` }}>
+    <li ref={register} className={`scroll-mt-16 overflow-hidden rounded-2xl bg-white ring-1 ring-inset ${big ? 'ring-brand-300' : 'ring-slate-200'}`}>
       <button
         type="button"
         onClick={onToggle}
@@ -632,26 +620,26 @@ const FindingCard = ({ item, number, open, onToggle, register }) => {
         className={`flex w-full items-start gap-3 px-4 py-3.5 text-left ${FOCUS}`}
       >
         <span
-          className={`mt-px flex h-6 w-6 shrink-0 items-center justify-center rounded-[5px] text-[12px] font-semibold tabular-nums ${big ? 'bg-[#d9856b] text-white' : 'bg-slate-100 text-slate-600'}`}
+          className={`mt-px flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-xs font-semibold tabular-nums ${big ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-700'}`}
           aria-hidden="true"
         >
           {number}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-[14.5px] font-semibold leading-snug text-slate-900">{item.title}</span>
-          <span className="mt-0.5 block text-xs text-slate-500">{item.where}</span>
+          <span className="block text-sm font-semibold leading-snug text-ink">{item.title}</span>
+          <span className="mt-0.5 block text-xs text-slate-600">{item.where}</span>
         </span>
         {item.points > 0 && (
-          <span className="mt-0.5 shrink-0 rounded-[5px] bg-emerald-50 px-2 py-0.5 text-xs font-semibold tabular-nums text-emerald-800" title="Points you can still win">
+          <span className="mt-0.5 shrink-0 rounded-md bg-success-100 px-2 py-0.5 text-xs font-semibold tabular-nums text-success-800" title="Points you can still win">
             +{fmtPoints(item.points)}
           </span>
         )}
-        <Icon d={ICON.chevron} className={`mt-1 h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} stroke={2.2} />
+        <Icon d={ICON.chevron} className={`mt-1 h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} stroke={2.2} />
       </button>
 
       {open && (
         <div id={bodyId} className="border-t border-slate-100 px-4 pb-4 pt-3.5">
-          <p className="text-[13.5px] leading-relaxed text-slate-700">{item.body}</p>
+          <p className="text-sm leading-relaxed text-slate-700">{item.body}</p>
 
           {item.terms && item.terms.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-2">
@@ -664,17 +652,17 @@ const FindingCard = ({ item, number, open, onToggle, register }) => {
           {item.examples && item.examples.length > 0 && (
             <ul className="mt-3 space-y-2">
               {item.examples.map((example) => (
-                <li key={example.line} className="rounded-xl bg-slate-50 px-3 py-2.5 text-[13px] leading-snug">
+                <li key={example.line} className="rounded-xl bg-slate-50 px-3 py-2.5 text-sm leading-snug">
                   <span className="block text-slate-700">“{example.line}”</span>
-                  {example.note && <span className="mt-1 block font-medium text-[#8c3d27]">{example.note}</span>}
+                  {example.note && <span className="mt-1 block font-medium text-brand-700">{example.note}</span>}
                 </li>
               ))}
             </ul>
           )}
 
-          <div className="mt-3.5 rounded-xl px-3.5 py-3" style={{ background: '#fff6f2', boxShadow: 'inset 0 0 0 1px rgba(217,133,107,.2)' }}>
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-[#8c3d27]">How to fix it</p>
-            <p className="mt-1 text-[13.5px] leading-relaxed text-slate-700">{item.fix}</p>
+          <div className="mt-3.5 rounded-xl bg-brand-50 px-3.5 py-3 ring-1 ring-inset ring-brand-200">
+            <p className="text-xs font-semibold uppercase tracking-wide text-brand-700">How to fix it</p>
+            <p className="mt-1 text-sm leading-relaxed text-slate-700">{item.fix}</p>
           </div>
         </div>
       )}
@@ -685,11 +673,11 @@ const FindingCard = ({ item, number, open, onToggle, register }) => {
 const ReviewGroup = ({ title, note, items, offset, openIds, onToggle, register }) =>
   items.length === 0 ? null : (
     <div className="mt-5 first:mt-0">
-      <h4 className="flex items-center gap-2 text-[15px] font-semibold text-slate-900">
+      <h4 className="flex items-center gap-2 text-base font-semibold text-ink">
         {title}
-        <span className="rounded-[5px] bg-slate-100 px-2 py-0.5 text-xs font-medium tabular-nums text-slate-500">{items.length}</span>
+        <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium tabular-nums text-slate-700">{items.length}</span>
       </h4>
-      <p className="mt-1 text-[13px] leading-snug text-slate-500">{note}</p>
+      <p className="mt-1 text-sm leading-snug text-slate-600">{note}</p>
       <ul className="mt-3 space-y-2">
         {items.map((item, i) => (
           <FindingCard key={item.id} item={item} number={offset + i + 1} open={openIds.has(item.id)} onToggle={() => onToggle(item.id)} register={(el) => register(item.id, el)} />
@@ -734,7 +722,7 @@ const FixList = ({ review, focusId, onFocused }) => {
   return (
     <section aria-label="Written review">
       <div className="flex items-center justify-between gap-3">
-        <p className="min-w-0 text-[13.5px] leading-snug text-slate-600">
+        <p className="min-w-0 text-sm leading-snug text-slate-700">
           {review.missing.length ? `${review.missing.length} big gap${review.missing.length === 1 ? '' : 's'} to fix first` : 'No big gaps'}
           {review.improve.length ? `, ${review.improve.length} to improve` : ''}
         </p>
@@ -760,19 +748,19 @@ const FixList = ({ review, focusId, onFocused }) => {
             type="button"
             onClick={() => setShowGood((v) => !v)}
             aria-expanded={showGood}
-            className={`flex w-full items-center justify-between gap-2 rounded-lg py-1 text-left text-[15px] font-semibold text-slate-900 ${FOCUS}`}
+            className={`flex w-full items-center justify-between gap-2 rounded-lg py-1 text-left text-base font-semibold text-ink ${FOCUS}`}
           >
             <span className="flex items-center gap-2">
               Already working
-              <span className="rounded-[5px] bg-emerald-50 px-2 py-0.5 text-xs font-medium tabular-nums text-emerald-800">{review.good.length}</span>
+              <span className="rounded-md bg-success-100 px-2 py-0.5 text-xs font-medium tabular-nums text-success-800">{review.good.length}</span>
             </span>
-            <Icon d={ICON.chevron} className={`h-4 w-4 text-slate-400 transition-transform duration-200 motion-reduce:transition-none ${showGood ? 'rotate-90' : ''}`} stroke={2.2} />
+            <Icon d={ICON.chevron} className={`h-4 w-4 text-slate-500 transition-transform duration-200 motion-reduce:transition-none ${showGood ? 'rotate-90' : ''}`} stroke={2.2} />
           </button>
           {showGood && (
             <ul className="mt-2.5 space-y-2">
               {review.good.map((line) => (
-                <li key={line} className="flex items-start gap-2 text-[13px] leading-snug text-slate-600">
-                  <Icon d={ICON.check} className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" stroke={2.6} />
+                <li key={line} className="flex items-start gap-2 text-sm leading-snug text-slate-600">
+                  <Icon d={ICON.check} className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success-600" stroke={2.6} />
                   {line}
                 </li>
               ))}
@@ -781,7 +769,7 @@ const FixList = ({ review, focusId, onFocused }) => {
         </div>
       )}
 
-      <p className="mt-5 text-[12.5px] leading-relaxed text-slate-500">Everything here is something you can fix in the builder, and none of it needs you to claim anything that is not true.</p>
+      <p className="mt-5 text-xs leading-relaxed text-slate-600">Everything here is something you can fix in the builder, and none of it needs you to claim anything that is not true.</p>
     </section>
   );
 };
@@ -824,15 +812,15 @@ const Tabs = ({ tabs, value, onChange }) => {
   };
   const fade = more ? 'linear-gradient(to right,#000 calc(100% - 28px),transparent)' : undefined;
   return (
-    <div className="rounded-2xl bg-white p-2">
+    <div className={`${CARD} p-2`}>
       <div
         ref={listRef}
         role="tablist"
         aria-label="Job match sections"
         onKeyDown={onKey}
         onScroll={measure}
-        className="jm-tabs flex gap-1 overflow-x-auto rounded-xl p-1"
-        style={{ background: TRACK, WebkitMaskImage: fade, maskImage: fade }}
+        className="jm-tabs flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1"
+        style={{ WebkitMaskImage: fade, maskImage: fade }}
       >
         {tabs.map((tab) => {
           const active = tab.id === value;
@@ -849,13 +837,13 @@ const Tabs = ({ tabs, value, onChange }) => {
               aria-controls="jm-tabpanel"
               tabIndex={active ? 0 : -1}
               onClick={() => onChange(tab.id)}
-              className={`relative flex-1 shrink-0 whitespace-nowrap rounded-lg px-1.5 py-2.5 text-[12.5px] font-semibold transition-[background-color,color,box-shadow] min-[400px]:px-3.5 min-[400px]:text-[14px] ${FOCUS} ${
-                active ? 'bg-white text-slate-900 shadow-[0_1px_4px_rgba(15,23,42,.16)]' : 'text-[#7b8497] hover:text-slate-800'
+              className={`relative flex-1 shrink-0 whitespace-nowrap rounded-lg px-1.5 py-2.5 text-xs font-semibold transition-[background-color,color,box-shadow] min-[400px]:px-3.5 min-[400px]:text-sm ${FOCUS} ${
+                active ? 'bg-white text-ink shadow-sm ring-1 ring-slate-200' : 'text-slate-600 hover:text-ink'
               }`}
             >
               {tab.label}
-              {tab.alert && <span className="absolute right-1 top-1.5 h-[6px] w-[6px] rounded-full bg-[#d1622b]" aria-hidden="true" />}
-              {tab.badge != null && <span className="ml-1.5 hidden rounded-full bg-slate-900/10 px-1.5 text-[11px] tabular-nums @min-[520px]:inline" aria-hidden="true">{tab.badge}</span>}
+              {tab.alert && <span className="absolute right-1 top-1.5 h-[6px] w-[6px] rounded-full bg-brand-600" aria-hidden="true" />}
+              {tab.badge != null && <span className="ml-1.5 hidden rounded-full bg-slate-200 px-1.5 text-xs tabular-nums text-slate-700 @min-[520px]:inline" aria-hidden="true">{tab.badge}</span>}
               {tab.badge != null && <span className="sr-only">, {tab.badge} to look at</span>}
             </button>
           );
@@ -870,7 +858,7 @@ const Fold = ({ title, defaultOpen = true, children }) => {
   const [open, setOpen] = useState(defaultOpen);
   const bodyId = useId();
   return (
-    <section className="rounded-2xl bg-white">
+    <section className={CARD}>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -878,8 +866,8 @@ const Fold = ({ title, defaultOpen = true, children }) => {
         aria-controls={bodyId}
         className={`flex w-full items-center justify-between gap-3 rounded-2xl px-5 py-4 text-left ${FOCUS}`}
       >
-        <span className="text-[17px] font-semibold text-slate-900">{title}</span>
-        <Icon d={ICON.up} className={`h-5 w-5 text-slate-500 transition-transform duration-200 motion-reduce:transition-none ${open ? '' : 'rotate-180'}`} stroke={2} />
+        <span className="text-base font-semibold text-ink">{title}</span>
+        <Icon d={ICON.up} className={`h-5 w-5 text-slate-600 transition-transform duration-200 motion-reduce:transition-none ${open ? '' : 'rotate-180'}`} stroke={2} />
       </button>
       {open && (
         <div id={bodyId} className="px-5 pb-5">
@@ -892,13 +880,13 @@ const Fold = ({ title, defaultOpen = true, children }) => {
 
 // One area of the match: its rating, what it means, exactly what to do, and the way to the full list.
 const AreaCard = ({ area }) => (
-  <section className="flex min-w-0 flex-col rounded-2xl bg-white p-4 sm:p-5 @min-[600px]:[&:last-child:nth-child(odd)]:col-span-2">
+  <section className={`flex min-w-0 flex-col ${CARD} p-4 sm:p-5 @min-[600px]:[&:last-child:nth-child(odd)]:col-span-2`}>
     <div className="flex items-start justify-between gap-3">
-      <h3 className="text-[15px] font-semibold text-slate-900">{area.title}</h3>
-      <span className="shrink-0 rounded-full px-2.5 py-1 text-[12.5px] font-semibold" style={{ color: area.rating.color, background: `${area.rating.color}1a` }}>{area.rating.word}</span>
+      <h3 className="text-base font-semibold text-ink">{area.title}</h3>
+      <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${area.rating.pill}`}>{area.rating.word}</span>
     </div>
-    <p className="mt-1 text-[22px] font-semibold leading-tight text-slate-900">{area.detail}</p>
-    <p className="mt-1.5 text-[13.5px] leading-relaxed text-slate-600">{area.text}</p>
+    <p className="mt-1 text-xl font-semibold leading-tight text-ink">{area.detail}</p>
+    <p className="mt-1.5 text-sm leading-relaxed text-slate-700">{area.text}</p>
     {area.items.length > 0 && (
       <ol className={`mt-3 ${area.id === 'keywords' ? 'flex flex-wrap gap-2' : 'divide-y divide-slate-100'}`}>
         {area.items.map((item, i) => (
@@ -906,9 +894,14 @@ const AreaCard = ({ area }) => (
             <button
               type="button"
               onClick={item.onClick}
-              className={`text-left text-[13.5px] leading-snug transition-colors hover:text-[#0f6cbd] ${FOCUS} ${area.id === 'keywords' ? 'rounded-lg bg-[#fdeeee] px-2.5 py-1.5 font-medium text-[#a82d2d]' : 'flex w-full gap-2.5 py-2 text-slate-700'}`}
+              className={`text-left text-sm leading-snug transition-colors ${FOCUS} ${
+                area.id === 'keywords'
+                  ? `inline-flex items-center gap-2 rounded-md border px-3 py-1.5 font-medium hover:border-ink ${item.must ? 'border-brand-300 bg-brand-50 text-brand-800' : 'border-slate-300 bg-white text-slate-700'}`
+                  : 'flex w-full gap-2.5 py-2 text-slate-700 hover:text-ink'
+              }`}
             >
-              {area.id !== 'keywords' && <span className="w-4 shrink-0 font-semibold tabular-nums text-slate-400">{i + 1}</span>}
+              {area.id === 'keywords' && <Square hollow={!item.must} />}
+              {area.id !== 'keywords' && <span className="w-4 shrink-0 font-semibold tabular-nums text-slate-500">{i + 1}</span>}
               <span className="min-w-0">{item.label}</span>
             </button>
           </li>
@@ -916,7 +909,7 @@ const AreaCard = ({ area }) => (
       </ol>
     )}
     <div className="mt-auto pt-4">
-      <button type="button" onClick={area.onClick} className={`w-full rounded-lg py-2.5 text-[13.5px] font-semibold ${FOCUS}`} style={{ background: BLUE_SOFT, color: '#0f6cbd' }}>
+      <button type="button" onClick={area.onClick} className={`w-full rounded-lg bg-slate-100 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-slate-200 ${FOCUS}`}>
         See all
       </button>
     </div>
@@ -928,16 +921,16 @@ const OverviewTab = ({ result, areas, shown, ready }) => {
   const next = TIERS[index + 1];
   return (
     <div className="space-y-3">
-      <section className="grid items-center gap-5 rounded-2xl bg-white p-4 sm:p-5 @min-[600px]:grid-cols-2" aria-label="Score">
+      <section className={`grid items-center gap-5 ${CARD} p-4 sm:p-5 @min-[600px]:grid-cols-2`} aria-label="Score">
         <div>
           <div className="flex items-end justify-between gap-4">
             <p className="flex items-baseline leading-none" aria-hidden="true">
-              <span className="text-[52px] font-semibold tabular-nums tracking-[-0.03em] text-slate-900">{shown}</span>
-              <span className="ml-1.5 text-base font-medium text-slate-400">/100</span>
+              <span className="text-5xl font-semibold tabular-nums tracking-tight text-ink">{shown}</span>
+              <span className="ml-1.5 text-base font-medium text-slate-500">/100</span>
             </p>
             <div className="pb-1 text-right">
-              <p className="text-[16px] font-semibold" style={{ color: tierInk(index) }}>{scoreLabel(result.score)}</p>
-              <p className="mt-0.5 text-[13px] text-slate-500">
+              <p className={`text-base font-semibold ${tierText(index)}`}>{scoreLabel(result.score)}</p>
+              <p className="mt-0.5 text-sm text-slate-600">
                 {next ? `${next.from - result.score} point${next.from - result.score === 1 ? '' : 's'} to ${next.name}` : 'Top band reached'}
               </p>
             </div>
@@ -970,23 +963,23 @@ const ChipGroup = ({ title, items, tone, aside, note }) => {
   return (
     <section>
       <div className="flex items-center justify-between gap-3">
-        <h3 className="flex items-center gap-2 text-[15px] font-semibold text-slate-900">
+        <h3 className="flex items-center gap-2 text-base font-semibold text-ink">
           {title}
-          <span className="rounded-[5px] bg-slate-100 px-2 py-0.5 text-xs font-medium tabular-nums text-slate-500">{items.length}</span>
+          <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium tabular-nums text-slate-700">{items.length}</span>
         </h3>
         {aside}
       </div>
-      {note && <p className="mt-1 text-[13px] leading-snug text-slate-500">{note}</p>}
+      {note && <p className="mt-1 text-sm leading-snug text-slate-600">{note}</p>}
       <div className="mt-3 flex flex-wrap gap-2">
         {shown.map((kw) => (
           <Chip key={kw.term} tone={tone(kw)}>
             {kw.term}
-            {kw.partial && <span className="font-normal text-slate-400">via Office</span>}
+            {kw.partial && <span className="font-normal text-slate-500">via Office</span>}
           </Chip>
         ))}
       </div>
       {items.length > CHIP_LIMIT && (
-        <button type="button" onClick={() => setAll((v) => !v)} className={`mt-2.5 rounded-md text-[13px] font-semibold text-slate-600 hover:text-slate-900 ${FOCUS}`}>
+        <button type="button" onClick={() => setAll((v) => !v)} className={`mt-2.5 rounded-md text-sm font-semibold text-slate-600 hover:text-ink ${FOCUS}`}>
           {all ? 'Show fewer' : `Show all ${items.length}`}
         </button>
       )}
@@ -999,11 +992,11 @@ const KeywordsTab = ({ covered, missingSkills, hasMust, total }) => {
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-[13.5px] leading-snug text-slate-600">
-          <span className="font-semibold text-slate-900">{covered.length} of {total}</span> keywords from the job are on your resume.
+        <p className="text-sm leading-snug text-slate-700">
+          <span className="font-semibold text-ink">{covered.length} of {total}</span> keywords from the job are on your resume.
         </p>
         <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-slate-100" role="img" aria-label={`${pct}% of the job's keywords found`}>
-          <div className="h-full rounded-full" style={{ width: `${pct}%`, background: `linear-gradient(90deg,#f0b6a3,${ACCENT})` }} />
+          <div className="h-full rounded-full bg-ink" style={{ width: `${pct}%` }} />
         </div>
       </div>
 
@@ -1015,7 +1008,7 @@ const KeywordsTab = ({ covered, missingSkills, hasMust, total }) => {
           note="Work them in only where they’re true for you."
           aside={
             hasMust ? (
-              <span className="flex items-center gap-1.5 text-xs text-slate-500">
+              <span className="flex items-center gap-1.5 text-xs text-slate-600">
                 <Square />
                 Must-have
               </span>
@@ -1141,7 +1134,7 @@ const Panel = ({ result, target, data, onClose, onEdit }) => {
       onClick: () => openTab('keywords'),
       text: (
         <>
-          <strong className="font-semibold text-slate-900">{coveredSkills.length} of {totalKeywords}</strong> keywords from the job are on your resume.
+          <strong className="font-semibold text-ink">{coveredSkills.length} of {totalKeywords}</strong> keywords from the job are on your resume.
           {missingSkills.length > 0 ? ' Add only the ones you really do.' : ' No skill or tool from the job is missing.'}
         </>
       ),
@@ -1178,7 +1171,7 @@ const Panel = ({ result, target, data, onClose, onEdit }) => {
       onClick: () => openTab('requirements'),
       text: (
         <>
-          <strong className="font-semibold text-slate-900">{metCount} of {check.items.length}</strong> requirements from the job are met.
+          <strong className="font-semibold text-ink">{metCount} of {check.items.length}</strong> requirements from the job are met.
         </>
       ),
       items: check.items.filter((item) => item.status !== 'met').slice(0, 3).map((item) => ({ label: item.title, onClick: () => openTab('requirements') })),
@@ -1198,21 +1191,20 @@ const Panel = ({ result, target, data, onClose, onEdit }) => {
   return createPortal(
     <div className="jm-root fixed inset-0 z-[58]" style={{ fontFamily: FONT }}>
       <style>{STYLE}</style>
-      <div className="jm-fade absolute inset-0 bg-slate-950/50 backdrop-blur-[3px]" onClick={onClose} aria-hidden="true" />
+      <div className="jm-fade absolute inset-0 bg-ink/50 backdrop-blur-[3px]" onClick={onClose} aria-hidden="true" />
       <aside
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="jm-panel absolute inset-0 flex h-[100dvh] flex-col overflow-hidden shadow-2xl lg:left-1/2 lg:rounded-l-3xl"
-        style={{ background: PAGE }}
+        className="jm-panel absolute inset-0 flex h-[100dvh] flex-col overflow-hidden bg-slate-100 shadow-2xl lg:left-1/2 lg:rounded-l-3xl"
       >
         <div ref={bodyRef} className="pro-scroll @container min-h-0 flex-1 overflow-y-auto">
           {/* Header: which job this is for. It is the top of the scrolling page; the tabs stay. */}
           <div ref={heroRef} className="mx-auto max-w-[860px] px-3 pb-2 sm:px-5" style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}>
-                        <div className="rounded-2xl bg-white px-4 py-4 sm:px-5">
+                        <div className={`${CARD} px-4 py-4 sm:px-5`}>
               <div className="flex items-center justify-between gap-3">
-                <p className="min-w-0 truncate text-[14px] text-slate-500">
+                <p className="min-w-0 truncate text-sm text-slate-600">
                   Job match for{target.company ? <span> {'\u00B7'} {target.company}</span> : null}
                 </p>
                 <div className="flex shrink-0 items-center gap-2">
@@ -1222,8 +1214,7 @@ const Panel = ({ result, target, data, onClose, onEdit }) => {
                     aria-expanded={helpOpen}
                     aria-controls={helpId}
                     aria-label="How this score works"
-                    className={`flex h-8 w-8 items-center justify-center rounded-full border-2 text-[15px] font-bold leading-none ${FOCUS}`}
-                    style={{ borderColor: BLUE, color: BLUE }}
+                    className={`flex h-9 w-9 items-center justify-center rounded-full border border-slate-300 text-sm font-semibold leading-none text-slate-700 transition-colors hover:bg-slate-100 ${FOCUS}`}
                   >
                     ?
                   </button>
@@ -1232,15 +1223,14 @@ const Panel = ({ result, target, data, onClose, onEdit }) => {
                     type="button"
                     onClick={onClose}
                     aria-label="Close"
-                    className={`flex h-8 w-8 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-200 ${FOCUS}`}
-                    style={{ background: TRACK }}
+                    className={`flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-700 transition-colors hover:bg-slate-200 ${FOCUS}`}
                   >
                     <Icon d={ICON.close} className="h-4 w-4" stroke={2.2} />
                   </button>
                 </div>
               </div>
               <div className="mt-1.5 flex items-start gap-2">
-                <h2 id={titleId} className="line-clamp-2 min-w-0 text-[20px] font-semibold leading-snug sm:text-[22px]" style={{ color: BLUE }}>
+                <h2 id={titleId} className="line-clamp-2 min-w-0 text-xl font-semibold leading-snug text-ink">
                   {tidyTitle(target.title) || 'Your target job'}
                 </h2>
                 <button
@@ -1250,28 +1240,28 @@ const Panel = ({ result, target, data, onClose, onEdit }) => {
                     onEdit();
                   }}
                   aria-label="Edit job"
-                  className={`mt-1 shrink-0 rounded-md p-0.5 text-slate-500 transition-colors hover:text-[#0f6cbd] ${FOCUS}`}
+                  className={`mt-1 shrink-0 rounded-md p-0.5 text-slate-600 transition-colors hover:text-ink ${FOCUS}`}
                 >
                   <Icon d={ICON.pencil} className="h-[18px] w-[18px]" stroke={2} />
                 </button>
               </div>
               {helpOpen && (
-                <p id={helpId} className="mt-3 rounded-xl p-3 text-[13px] leading-relaxed text-slate-600" style={{ background: '#f3f8fe' }}>
-                  <Icon d={ICON.shield} className="mr-1.5 -mt-0.5 inline h-4 w-4 text-slate-400" />
+                <p id={helpId} className="mt-3 rounded-xl bg-slate-100 p-3 text-sm leading-relaxed text-slate-700">
+                  <Icon d={ICON.shield} className="mr-1.5 -mt-0.5 inline h-4 w-4 text-slate-500" />
                   Scored on your device as you type, nothing is sent anywhere. Keywords are worth 70 points, the other three checks 10 each.
                 </p>
               )}
             </div>
           </div>
 
-          <div ref={tabsRef} className="sticky top-0 z-10 px-3 pb-2 pt-1 sm:px-4" style={{ background: PAGE }}>
+          <div ref={tabsRef} className="sticky top-0 z-10 bg-slate-100 px-3 pb-2 pt-1 sm:px-4">
             <div className="mx-auto max-w-[828px]"><Tabs tabs={tabs} value={page} onChange={openTab} /></div>
           </div>
 
           <div role="tabpanel" id="jm-tabpanel" aria-labelledby={`jm-tab-${page}`} className="mx-auto max-w-[860px] px-3 pb-5 pt-1 sm:px-5" style={{ minHeight: panelMin }}>
             {page === 'overview' && <OverviewTab result={result} areas={parts} shown={shown} ready={ready} />}
             {page !== 'overview' && (
-              <div className="rounded-2xl bg-white p-4 sm:p-5">
+              <div className={`${CARD} p-4 sm:p-5`}>
                 {page === 'fix' && review && <FixList review={review} focusId={focusId} onFocused={() => setFocusId(null)} />}
                 {page === 'keywords' && <KeywordsTab covered={coveredSkills} missingSkills={missingSkills} hasMust={hasMust} total={totalKeywords} />}
                 {page === 'requirements' && <RequirementsTab check={check} leftovers={missingQuals} ready={ready} onFix={review ? fixFor : undefined} />}
@@ -1281,15 +1271,14 @@ const Panel = ({ result, target, data, onClose, onEdit }) => {
         </div>
 
         {/* Footer */}
-        <div className="flex shrink-0 items-center justify-center gap-2.5 bg-white px-4 py-3 sm:px-5 [&>button]:max-w-[320px]" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))', boxShadow: '0 -1px 0 rgba(15,23,42,.06)' }}>
+        <div className="flex shrink-0 items-center justify-center gap-2.5 border-t border-slate-200 bg-white px-4 py-3 sm:px-5 [&>button]:max-w-[320px]" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
           <button
             type="button"
             onClick={() => {
               onClose();
               onEdit();
             }}
-            className={`flex flex-1 items-center justify-center gap-2 rounded-lg py-3 text-[15px] font-semibold transition-colors hover:brightness-95 ${FOCUS}`}
-            style={{ background: BLUE_SOFT, color: BLUE }}
+            className={`flex flex-1 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white py-3 text-base font-semibold text-ink transition-colors hover:bg-slate-50 ${FOCUS}`}
           >
             <Icon d={ICON.pencil} className="h-[18px] w-[18px]" stroke={2} />
             Edit job
@@ -1297,8 +1286,7 @@ const Panel = ({ result, target, data, onClose, onEdit }) => {
           <button
             type="button"
             onClick={onClose}
-            className={`flex-1 rounded-lg py-3 text-[15px] font-semibold text-white transition-[filter,transform] hover:brightness-105 active:scale-[.98] motion-reduce:transition-none ${FOCUS}`}
-            style={{ background: BLUE }}
+            className={`flex-1 rounded-lg bg-ink py-3 text-base font-semibold text-white transition-[background-color,transform] hover:bg-ink-hover active:scale-[.98] motion-reduce:transition-none ${FOCUS}`}
           >
             Keep writing
           </button>
