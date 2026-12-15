@@ -23,6 +23,7 @@ export default function SeoLanding({ page }) {
             <p className="mx-auto mt-6 max-w-2xl text-lg font-light leading-relaxed text-slate-600 sm:text-xl">{page.intro}</p>
             <div className="mt-9">
               <Link to={page.cta.to} className={BTN}>{page.cta.label}</Link>
+              {page.cta2 && <Link to={page.cta2.to} className="ml-3 inline-flex items-center justify-center rounded-full border border-[#0e1726]/20 px-7 py-4 text-[1.0625rem] font-medium hover:bg-[#fbf6f2]">{page.cta2.label}</Link>}
             </div>
           </div>
         </section>
@@ -81,6 +82,7 @@ export default function SeoLanding({ page }) {
         <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
           <nav aria-label="More from RemoPDF" className="flex flex-wrap gap-x-6 gap-y-3 text-sm">
             <Link to="/" className="hover:text-white">Home</Link>
+            <Link to="/ats-score-checker" className="hover:text-white">Free ATS resume checker</Link>
             {others.map((p) => (
               <Link key={p.slug} to={'/' + p.slug} className="hover:text-white">{p.nav}</Link>
             ))}

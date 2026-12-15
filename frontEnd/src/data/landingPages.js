@@ -42,9 +42,10 @@ export const LANDING_PAGES = [
     h1: 'ATS-friendly CV templates you can edit and download',
     intro: `Many employers use applicant tracking systems (ATS) to scan CVs before a person reads them. RemoPDF’s ${TEMPLATE_COUNT} templates keep your headings and text easy for those systems to find.`,
     cta: { label: 'Pick a template', to: '/ResumeBuilder' },
+    cta2: { label: 'Free ATS resume checker', to: '/ats-score-checker' },
     steps: [
       { t: 'Pick a layout', d: `Preview any of the ${TEMPLATE_COUNT} templates and switch template or colour at any time.` },
-      { t: 'Paste the job advert', d: 'See the keywords it asks for and which of your skills already match.' },
+      { t: 'Check your score free', d: 'Use the free ATS resume checker, with no login, to score your CV and match it to a job advert.' },
       { t: 'Download as PDF', d: 'Get a clean A4 PDF to email or upload to a job site.' },
     ],
     pointsTitle: 'How to make a CV an ATS can read',
@@ -57,6 +58,7 @@ export const LANDING_PAGES = [
     faq: [
       { q: 'What is an ATS?', a: 'Software that employers use to collect applications and search them. It reads your CV for headings, job titles and keywords before a recruiter looks at it.' },
       { q: 'Does my CV have to look plain to pass?', a: 'No, but keep the structure simple: clear headings, readable text and standard fonts.' },
+      { q: 'How do I check if my CV is ATS friendly?', a: 'Use the free ATS resume checker. Upload your CV or paste the text, add a job advert if you have one, and get a score out of 100 with no login.' },
       { q: 'Can I change the colour of a template?', a: 'Yes. Switch template or colour in the preview before you download.' },
     ],
   },

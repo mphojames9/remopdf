@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { LANDING_PAGES } from '../data/landingPages';
 import { TEMPLATE_COUNT } from '../data/templateCount';
+import { ATS_PAGE, atsJsonLd } from '../data/atsSeo';
 
 // Sets the title, description, canonical link and social tags for the page that is on screen.
 // Google runs the site's JavaScript, so it reads these per-page values. index.html carries the home page's values
@@ -15,7 +16,7 @@ const PAGES = {
   '/': {
     path: '/',
     title: 'RemoPDF: Resume Builder, CV Maker & Online PDF Editor',
-    description: 'Build an ATS-friendly resume or CV with AI help, then edit, sign, split, compress and lock PDFs online. Start free. Made in South Africa.',
+    description: 'Free ATS resume checker with no login, plus a resume and CV builder with AI help and an online PDF editor. Start free. Made in South Africa.',
   },
   '/resumebuilder': {
     path: '/ResumeBuilder',
@@ -33,9 +34,10 @@ const PAGES = {
     description: 'Create a professional PDF invoice. Add your details and line items, preview it, then download it to send to your client.',
   },
   '/ats-score-checker': {
-    path: '/ats-score-checker',
-    title: 'Free ATS Score Checker: See How Your Resume Reads | RemoPDF',
-    description: 'Check your resume for free. Get a score out of 100, see what an applicant tracking system can read, and match it to a job advert. Nothing is uploaded.',
+    path: ATS_PAGE.path,
+    title: ATS_PAGE.title,
+    description: ATS_PAGE.description,
+    jsonLd: atsJsonLd,
   },
   '/ziptool': {
     path: '/ZipTool',
@@ -118,6 +120,17 @@ export default function Seo() {
     meta('name', 'twitter:title', page.title);
     meta('name', 'twitter:description', page.description);
     meta('name', 'twitter:image', OG_IMAGE);
+
+    // Page-specific structured data (FAQ, tool, breadcrumbs). Removed again when the page has none.
+    const old = document.head.querySelector('script[data-seo-jsonld]');
+    if (old) old.remove();
+    if (page.jsonLd) {
+      const sc = document.createElement('script');
+      sc.type = 'application/ld+json';
+      sc.setAttribute('data-seo-jsonld', '1');
+      sc.textContent = JSON.stringify(page.jsonLd());
+      document.head.appendChild(sc);
+    }
 
     if (url) {
       meta('property', 'og:url', url);

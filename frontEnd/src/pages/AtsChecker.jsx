@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import { analyzeResume } from '../utils/atsChecker';
+import { ATS_PAGE, ATS_HOW_TO, ATS_FAQ, ATS_USES, ATS_ALSO } from '../data/atsSeo';
 
 /*
   ATS score checker (/ats-score-checker).
@@ -420,13 +421,7 @@ const WHAT_WE_CHECK = [
   { t: 'Years and education', d: 'With a job advert: whether your dates and qualifications meet what it asks.' },
 ];
 
-const FAQ = [
-  { q: 'What is an ATS score?', a: 'An applicant tracking system (ATS) is software many employers use to collect and sort resumes. An ATS score estimates how easily that software can read your resume and how well it matches the job.' },
-  { q: 'Is my resume uploaded anywhere?', a: 'No. Your file is read in your browser and the score is worked out on your device. Nothing is sent to a server, and you do not need to sign in.' },
-  { q: 'Do I need a job advert?', a: 'No. Without one you get a score for how readable and complete your resume is. With one you also get a keyword match, a check of the years of experience and education it asks for, and a score for that specific job.' },
-  { q: 'Is this the same as the score an employer sees?', a: 'No. Every employer uses a different system and none publish how they score. This checker tests the things most of them have in common, so it shows you what to fix, not a guaranteed result.' },
-  { q: 'Which files can I use?', a: 'PDF, Word (.docx) and plain text files up to 10 MB, or paste the text. A scanned PDF has no text to read, so save a fresh PDF from Word or Google Docs instead.' },
-];
+const FAQ = ATS_FAQ;
 
 export default function AtsChecker() {
   const [mode, setMode] = useState('upload'); // 'upload' | 'paste'
@@ -523,15 +518,16 @@ export default function AtsChecker() {
       <main>
         <section className="bg-[radial-gradient(60%_60%_at_85%_0%,rgba(217,133,107,.16),transparent)]">
           <div className="mx-auto max-w-4xl px-4 pb-10 pt-12 text-center sm:px-6 sm:pb-14 sm:pt-16">
-            <p className="text-sm font-medium uppercase tracking-[0.14em] text-[#b5563a]">Free tool</p>
-            <h1 className="mt-4 text-[2.4rem] font-light leading-[1.08] tracking-[-0.03em] [text-wrap:balance] sm:text-6xl">ATS score checker</h1>
+            <p className="text-sm font-medium uppercase tracking-[0.14em] text-[#b5563a]">{ATS_PAGE.eyebrow}</p>
+            <h1 className="mt-4 text-[2.4rem] font-light leading-[1.08] tracking-[-0.03em] [text-wrap:balance] sm:text-6xl">{ATS_PAGE.h1}</h1>
             <p className="mx-auto mt-6 max-w-2xl text-lg font-light leading-relaxed text-slate-600 sm:text-xl">
-              See how an applicant tracking system reads your resume. Get a score out of 100 and a short list of what to fix first. Add a job advert to check the keywords too.
+              {ATS_PAGE.intro}
             </p>
             <p className="mx-auto mt-5 inline-flex items-center gap-2 rounded-full bg-white/80 px-4 py-2 text-sm text-slate-600 ring-1 ring-[#0e1726]/10">
               <Icon name="lock" className="h-4 w-4 text-[#0f9d6e]" />
-              Your resume is read in your browser and never uploaded.
+              {ATS_PAGE.trust}
             </p>
+            <p className="mt-3 text-sm text-slate-500">No login. No sign-up. No email. Works on phone and desktop.</p>
           </div>
         </section>
 
@@ -657,6 +653,21 @@ export default function AtsChecker() {
           </div>
         </section>
 
+        <section aria-labelledby="how-to" className="border-t border-[#0e1726]/10">
+          <div className="mx-auto max-w-5xl px-4 py-14 sm:px-6 sm:py-20">
+            <h2 id="how-to" className="text-3xl font-light tracking-[-0.02em] sm:text-4xl">How to check your resume for ATS, free</h2>
+            <ol className="mt-8 grid gap-4 sm:grid-cols-3">
+              {ATS_HOW_TO.map((s, i) => (
+                <li key={s.t} className="rounded-2xl border border-[#0e1726]/10 p-6">
+                  <span className="text-sm font-medium text-[#b5563a]">Step {i + 1}</span>
+                  <h3 className="mt-2 text-xl font-light tracking-tight">{s.t}</h3>
+                  <p className="mt-2 text-slate-600">{s.d}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
         <section aria-labelledby="what-we-check" className="bg-[#fbf6f2]">
           <div className="mx-auto max-w-5xl px-4 py-14 sm:px-6 sm:py-20">
             <h2 id="what-we-check" className="text-3xl font-light tracking-[-0.02em] sm:text-4xl">What the checker looks at</h2>
@@ -672,9 +683,29 @@ export default function AtsChecker() {
           </div>
         </section>
 
+        <section aria-labelledby="uses" className="border-t border-[#0e1726]/10">
+          <div className="mx-auto max-w-5xl px-4 py-14 sm:px-6 sm:py-20">
+            <h2 id="uses" className="text-3xl font-light tracking-[-0.02em] sm:text-4xl">One free tool, many ways to use it</h2>
+            <ul className="mt-8 grid gap-x-10 gap-y-7 sm:grid-cols-2">
+              {ATS_USES.map((u) => (
+                <li key={u.t}>
+                  <h3 className="text-xl font-light tracking-tight">{u.t}</h3>
+                  <p className="mt-1.5 text-slate-600">{u.d}</p>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-10 text-sm text-slate-500">Also searched as:</p>
+            <ul className="mt-2 flex flex-wrap gap-2 text-sm text-slate-600">
+              {ATS_ALSO.map((k) => (
+                <li key={k} className="rounded-full bg-[#fbf6f2] px-3 py-1 ring-1 ring-[#0e1726]/10">{k}</li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
         <section aria-labelledby="faq">
           <div className="mx-auto max-w-3xl px-4 py-14 sm:px-6 sm:py-20">
-            <h2 id="faq" className="text-3xl font-light tracking-[-0.02em] sm:text-4xl">Questions</h2>
+            <h2 id="faq" className="text-3xl font-light tracking-[-0.02em] sm:text-4xl">ATS resume checker questions</h2>
             <div className="mt-8 divide-y divide-[#0e1726]/10 border-y border-[#0e1726]/10">
               {FAQ.map((f) => (
                 <details key={f.q} className="group py-5">
@@ -686,6 +717,11 @@ export default function AtsChecker() {
                 </details>
               ))}
             </div>
+            <div className="mt-12 rounded-2xl bg-[#fbf6f2] p-6 text-center">
+              <p className="text-lg font-light">Want a resume that already scans cleanly?</p>
+              <p className="mt-1 text-slate-600">Start from one of our ATS-friendly templates, or read how to <Link to="/ats-cv-template" className="text-[#b5563a] underline underline-offset-4">make a CV an ATS can read</Link>.</p>
+              <Link to="/ResumeBuilder" className={`mt-4 inline-flex items-center justify-center rounded-full bg-[#d9856b] px-6 py-3 font-medium text-[#0e1726] hover:bg-[#e29a83] ${FOCUS}`}>Build my resume</Link>
+            </div>
           </div>
         </section>
       </main>
@@ -696,6 +732,8 @@ export default function AtsChecker() {
           <nav aria-label="Footer" className="flex flex-wrap justify-center gap-x-6 gap-y-2">
             <Link to="/" className="hover:text-[#0e1726]">Home</Link>
             <Link to="/ResumeBuilder" className="hover:text-[#0e1726]">Resume builder</Link>
+            <Link to="/ats-cv-template" className="hover:text-[#0e1726]">ATS-friendly CV templates</Link>
+            <Link to="/cv-maker-south-africa" className="hover:text-[#0e1726]">CV maker for South Africa</Link>
             <Link to="/PrivacyPolicy" className="hover:text-[#0e1726]">Privacy policy</Link>
             <Link to="/terms-of-use" className="hover:text-[#0e1726]">Terms of use</Link>
             <Link to="/Contact" className="hover:text-[#0e1726]">Contact</Link>
