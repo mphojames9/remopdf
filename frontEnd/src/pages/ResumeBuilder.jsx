@@ -1217,24 +1217,14 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
                     <button
                       type="button"
                       role="menuitem"
-                      onClick={() => { setActionsOpen(false); downloadResume(); }}
+                      onClick={() => { setActionsOpen(false); downloadDesigned(); }}
+                      onPointerEnter={warmResumePdfServer}
                       disabled={isEmpty || downloading}
+                      title="Keeps this template's colours and layout."
                       className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left text-[13px] font-semibold text-slate-700 hover:bg-slate-50 active:bg-slate-100 disabled:opacity-40 disabled:hover:bg-transparent transition-colors focus:outline-none"
                     >
                       <IconDownload />
                       {downloading ? 'Preparing PDF…' : 'Download'}
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => { setActionsOpen(false); downloadDesigned(); }}
-                      onPointerEnter={warmResumePdfServer}
-                      disabled={isEmpty || downloading}
-                      title="Keeps this template's colours and layout. Can take longer."
-                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left text-[13px] font-semibold text-slate-500 hover:bg-slate-50 active:bg-slate-100 disabled:opacity-40 disabled:hover:bg-transparent transition-colors focus:outline-none"
-                    >
-                      <IconDownload />
-                      Download with template design
                     </button>
                     <div className="my-1 border-t border-slate-100" />
                     <button
@@ -1628,16 +1618,7 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
             onPointerEnter={warmResumePdfServer}
             onFocus={warmResumePdfServer}
             disabled={isEmpty || downloading}
-            title={isEmpty ? 'Fill in your details first' : "Keeps this template's colours and layout. Can take longer than the ATS download."}
-            className="order-2 sm:order-2 px-5 py-2 rounded-full text-[13px] font-semibold text-slate-500 hover:text-[#1e3a8a] hover:bg-slate-50 disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-slate-500 transition-colors flex items-center justify-center gap-2 focus:outline-none"
-          >
-            With template design
-          </button>
-          <button
-            type="button"
-            onClick={downloadResume}
-            disabled={isEmpty || downloading}
-            title={isEmpty ? 'Fill in your details first' : 'Download an ATS-ready PDF: real text, one column, ready in a moment'}
+            title={isEmpty ? 'Fill in your details first' : "Keeps this template's colours and layout."}
             className="order-1 sm:order-3 px-6 py-2 rounded-full bg-[#1e3a8a] text-white text-[13px] font-semibold border-2 border-[#1e3a8a] hover:bg-blue-900 hover:border-blue-900 disabled:opacity-40 disabled:hover:bg-[#1e3a8a] transition-colors flex items-center justify-center gap-2 focus:outline-none"
           >
             <IconDownload />
