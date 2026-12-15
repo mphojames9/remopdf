@@ -42,6 +42,12 @@ import CorporateLegacyTemplate from './CorporateLegacyTemplate';
 import CyberMatrixTemplate from './CyberMatrixTemplate';
 import BordeauxEliteTemplate from './BordeauxEliteTemplate';
 import LegacyEliteTemplate from './LegacyEliteTemplate';
+import ClassicCenteredTemplate from './ClassicCenteredTemplate';
+import ClassicRuledHeadingsTemplate from './ClassicRuledHeadingsTemplate';
+import RuledSerifTemplate from './RuledSerifTemplate';
+import ShadedBarsTemplate from './ShadedBarsTemplate';
+import RuledCapsIconsTemplate from './RuledCapsIconsTemplate';
+import LedgerColumnsTemplate from './LedgerColumnsTemplate';
 import { TEMPLATE_COUNT } from '../../../data/templateCount';
 
 // One entry per template, keyed by the id that ResumeBuilder saves.
@@ -90,6 +96,12 @@ export const TEMPLATE_COMPONENTS = {
   'cyber-matrix': CyberMatrixTemplate,
   'bordeaux-elite': BordeauxEliteTemplate,
   'legacy-elite': LegacyEliteTemplate,
+  'classic-centered': ClassicCenteredTemplate,
+  'classic-ruled-headings': ClassicRuledHeadingsTemplate,
+  'ruled-serif': RuledSerifTemplate,
+  'shaded-bars': ShadedBarsTemplate,
+  'ruled-caps-icons': RuledCapsIconsTemplate,
+  'ledger-columns': LedgerColumnsTemplate,
 };
 
 export const TEMPLATE_IDS = Object.keys(TEMPLATE_COMPONENTS);
@@ -134,6 +146,12 @@ export { ParchmentTemplate, RegentTemplate, AtelierTemplate, ChronicleTemplate, 
   CyberMatrixTemplate,
   BordeauxEliteTemplate,
   LegacyEliteTemplate,
+  ClassicCenteredTemplate,
+  ClassicRuledHeadingsTemplate,
+  RuledSerifTemplate,
+  ShadedBarsTemplate,
+  RuledCapsIconsTemplate,
+  LedgerColumnsTemplate,
 };
 export { TemplateThumb, TEMPLATE_CARDS, TEMPLATE_GROUPS } from './TemplateThumbs';
 export {

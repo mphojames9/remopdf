@@ -25,20 +25,43 @@ const Admin = React.lazy(() => import('./pages/Admin')); // private: the server 
 
 /* ==========================================================================
    PREMIUM PAGE LOADER
-   Shown while a page's code loads. It also contacts the backend and tells the
-   truth about it: the status line says "loading server data" only while the
-   server has not answered yet, and switches to "ready" the moment it has.
+   Shown while a page's code loads. The status line moves forward while the app
+   gets ready and switches to "ready" the moment the backend has answered.
    ========================================================================== */
 const LOADER_STAGES = [
   { at: 0, text: 'Loading your tools' },
-  { at: 3, text: 'Loading server data' },
+  { at: 3, text: 'Getting things ready' },
   { at: 9, text: 'Still loading, almost there' },
   { at: 22, text: 'Thanks for waiting, nearly ready' },
 ];
 
 const SERVER_URL = 'https://remopdf-backend.onrender.com/';
+const ACCOUNTS_URL = 'https://remopdf-server.onrender.com/';
 const WAKE_RETRY_MS = 4000;
 const WAKE_MAX_TRIES = 12;
+
+// Both services are contacted quietly in the background the moment the app starts loading, so they are
+// ready by the time someone uses them. Nothing here is shown to the person. Resolves true once a service
+// answers (any answer below 500 counts: a gateway error means it is not up yet), false if it never does.
+const pingUntilReady = (url) => new Promise((resolve) => {
+  const attempt = (n) => {
+    axios.get(url, { timeout: 60000 })
+      .then(() => resolve(true))
+      .catch((err) => {
+        if (err?.response && err.response.status < 500) {
+          resolve(true);
+          return;
+        }
+        if (n < WAKE_MAX_TRIES) setTimeout(() => attempt(n + 1), WAKE_RETRY_MS);
+        else resolve(false);
+      });
+  };
+  attempt(1);
+});
+
+// Runs once, when this file is first loaded: before any page or loader has even rendered.
+const BACKEND_READY = typeof window !== 'undefined' ? pingUntilReady(SERVER_URL) : Promise.resolve(false);
+if (typeof window !== 'undefined') pingUntilReady(ACCOUNTS_URL);
 
 const LOADER_CSS = `
   @keyframes pl-appear { from { opacity: 0; } to { opacity: 1; } }
@@ -139,37 +162,22 @@ const PageLoader = () => {
 
   useEffect(() => {
     let alive = true;
-    let retry;
 
-    // Wake the Render backend as early as possible (GET works where HEAD does not). If it does not answer, ask again a few times.
-    const wake = (attempt) => {
-      axios.get(SERVER_URL)
-        .then(() => {
-          if (alive) setServerReady(true);
-        })
-        .catch((err) => {
-          // Any real answer from the app (even a 404) means it is awake; a gateway error while it starts up is not.
-          if (err?.response && err.response.status < 500) {
-            if (alive) setServerReady(true);
-            return;
-          }
-          console.log('Ping failed:', err);
-          if (alive && attempt < WAKE_MAX_TRIES) retry = setTimeout(() => wake(attempt + 1), WAKE_RETRY_MS);
-        });
-    };
-    wake(1);
+    // The backend ping was already started when the app loaded; the loader just waits for its answer.
+    BACKEND_READY.then((ok) => {
+      if (alive && ok) setServerReady(true);
+    });
 
     // Move the status line forward the longer the wait lasts.
     const timers = LOADER_STAGES.slice(1).map((s, i) => setTimeout(() => setStage(i + 1), s.at * 1000));
 
     return () => {
       alive = false;
-      clearTimeout(retry);
       timers.forEach(clearTimeout);
     };
   }, []);
 
-  const statusText = serverReady ? 'Server is ready, opening your tools' : LOADER_STAGES[stage].text;
+  const statusText = serverReady ? 'Ready, opening your tools' : LOADER_STAGES[stage].text;
 
   return (
     <div className="pl-root" aria-busy="true">
@@ -190,14 +198,14 @@ const PageLoader = () => {
         <span key={statusText} className={`pl-status ${serverReady ? 'pl-status-ok' : ''}`}>{statusText}</span>
       </p>
 
-      {/* Appears after ~9s, and only while the server has not answered yet, so a slow first visit is explained instead of looking broken. */}
+      {/* Appears after ~9s, and only until the app is ready, so a slow first visit is explained instead of looking broken. */}
       <div className="pl-notewrap">
         {!serverReady && stage >= 2 && (
           <p className="pl-note">
             <span className="pl-note-icon" aria-hidden="true">
               <i className="fa-solid fa-hourglass-half"></i>
             </span>
-            <span>We're loading your server data. A first visit can take up to a minute; after that, everything is fast.</span>
+            <span>Your first visit can take a little longer. After that, everything is fast.</span>
           </p>
         )}
       </div>
@@ -281,7 +289,7 @@ const NetworkMonitor = () => {
           Connection Lost
         </h2>
         <p className="text-slate-500 text-sm leading-relaxed mb-8 font-medium px-2">
-          An active internet connection is required to connect to the server. Please check your network settings and try again.
+          An active internet connection is required to use RemoPDF. Please check your network settings and try again.
         </p>
 
         {/* Interactive Retry Button */}

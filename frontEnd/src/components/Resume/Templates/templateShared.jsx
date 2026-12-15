@@ -207,6 +207,12 @@ const DEFAULT_ACCENT = {
   'cyber-matrix': '#334155',
   'bordeaux-elite': '#1f2937',
   'legacy-elite': '#475569',
+  'classic-centered': '#2b2b2b',
+  'classic-ruled-headings': '#2b2b2b',
+  'ruled-serif': '#334155',
+  'shaded-bars': '#2b2b2b',
+  'ruled-caps-icons': '#2b2b2b',
+  'ledger-columns': '#1a1a1a',
 };
 
 // Deep, muted tones that read as professional. Each is dark enough to carry white

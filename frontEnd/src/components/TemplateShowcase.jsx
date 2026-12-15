@@ -48,6 +48,12 @@ import CorporateLegacyTemplate from './Resume/Templates/CorporateLegacyTemplate'
 import CyberMatrixTemplate from './Resume/Templates/CyberMatrixTemplate';
 import BordeauxEliteTemplate from './Resume/Templates/BordeauxEliteTemplate';
 import LegacyEliteTemplate from './Resume/Templates/LegacyEliteTemplate';
+import ClassicCenteredTemplate from './Resume/Templates/ClassicCenteredTemplate';
+import ClassicRuledHeadingsTemplate from './Resume/Templates/ClassicRuledHeadingsTemplate';
+import RuledSerifTemplate from './Resume/Templates/RuledSerifTemplate';
+import ShadedBarsTemplate from './Resume/Templates/ShadedBarsTemplate';
+import RuledCapsIconsTemplate from './Resume/Templates/RuledCapsIconsTemplate';
+import LedgerColumnsTemplate from './Resume/Templates/LedgerColumnsTemplate';
 import { DEFAULT_ACCENT } from './Resume/Templates/templateShared';
 
 const STORAGE_KEY_TEMPLATE = 'resumeBuilder:selectedTemplate';
@@ -540,6 +546,12 @@ const TEMPLATE_CARDS = [
   { id: 'cyber-matrix', label: 'Cyber Matrix', note: 'Soft paper page with plum ink and icon badge headings.', Template: CyberMatrixTemplate },
   { id: 'bordeaux-elite', label: 'Bordeaux Elite', note: 'Bordeaux sidebar with gold details and a cream page.', Template: BordeauxEliteTemplate },
   { id: 'legacy-elite', label: 'Legacy Elite', note: 'Classic one column, centred serif name, ruled headings.', Template: LegacyEliteTemplate },
+  { id: 'classic-centered', label: 'Classic Centered', note: 'Centred small-caps name, one column, ruled headings.', Template: ClassicCenteredTemplate },
+  { id: 'classic-ruled-headings', label: 'Classic Ruled Headings', note: 'Centred name, one column, section titles between thin rules.', Template: ClassicRuledHeadingsTemplate },
+  { id: 'ruled-serif', label: 'Ruled Serif', note: 'Centred serif name block, one column, ruled small-caps headings.', Template: RuledSerifTemplate },
+  { id: 'shaded-bars', label: 'Shaded Bars', note: 'Left-aligned, one column, section titles on light grey bars.', Template: ShadedBarsTemplate },
+  { id: 'ruled-caps-icons', label: 'Ruled Caps Icons', note: 'Capital headings over a rule, contact column with small icons.', Template: RuledCapsIconsTemplate },
+  { id: 'ledger-columns', label: 'Ledger Columns', note: 'Ledger-style page: personal details grid, dates in a left column.', Template: LedgerColumnsTemplate },
 ];
 
 const TEMPLATE_IDS = TEMPLATE_CARDS.map((c) => c.id);

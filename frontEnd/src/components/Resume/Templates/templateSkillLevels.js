@@ -32,6 +32,12 @@ export const SKILL_LEVEL_DISPLAY = {
   'corporate-legacy': { name: 'Corporate Legacy', shows: 'words' },
   'cyber-matrix': { name: 'Cyber Matrix', shows: 'words' },
   'bordeaux-elite': { name: 'Bordeaux Elite', shows: 'words' },
+  'classic-centered': { name: 'Classic Centered', shows: 'words' },
+  'classic-ruled-headings': { name: 'Classic Ruled Headings', shows: 'words' },
+  'ruled-serif': { name: 'Ruled Serif', shows: 'words' },
+  'shaded-bars': { name: 'Shaded Bars', shows: 'words' },
+  'ruled-caps-icons': { name: 'Ruled Caps Icons', shows: 'words' },
+  'ledger-columns': { name: 'Ledger Columns', shows: 'words' },
 
   'regent': { name: 'Regent', shows: 'visual' },
   'atelier': { name: 'Atelier', shows: 'visual' },

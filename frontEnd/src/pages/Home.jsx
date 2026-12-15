@@ -1182,6 +1182,29 @@ export default function Home() {
                   Edit a PDF
                 </Link>
               </div>
+              <div className="rise mx-auto mt-4 max-w-xs sm:max-w-none lg:mx-0" style={{ '--d': '.3s' }}>
+                <Link
+                  to="/ats-score-checker"
+                  className="group relative inline-flex w-full items-center gap-4 overflow-hidden rounded-2xl border border-white/70 bg-white/60 p-3 pr-4 text-left shadow-[0_10px_30px_-14px_rgba(14,23,38,.35)] ring-1 ring-[#0e1726]/5 backdrop-blur-xl transition duration-300 hover:-translate-y-0.5 hover:bg-white/85 hover:shadow-[0_18px_36px_-14px_rgba(217,133,107,.6)] sm:w-auto"
+                >
+                  <span aria-hidden="true" className="pointer-events-none absolute -left-8 -top-10 h-24 w-24 rounded-full bg-[#f3b9a5]/40 blur-2xl transition-opacity duration-300 group-hover:opacity-100" />
+                  <span className="relative grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[#0e1726] text-white">
+                    <svg viewBox="0 0 48 48" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden="true">
+                      <circle cx="24" cy="24" r="19" fill="none" stroke="rgba(255,255,255,.14)" strokeWidth="3" />
+                      <circle cx="24" cy="24" r="19" fill="none" stroke="#f4b19c" strokeWidth="3" strokeLinecap="round" strokeDasharray="119.4" strokeDashoffset="21.5" />
+                    </svg>
+                    <Icon name="check" className="relative h-5 w-5" />
+                  </span>
+                  <span className="relative min-w-0 flex-1">
+                    <span className="flex items-center gap-2 text-[0.95rem] font-semibold text-[#0e1726]">
+                      Check my ATS score
+                      <span className="rounded-full bg-[#b5563a]/10 px-2 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wider text-[#b5563a]">Free</span>
+                    </span>
+                    <span className="block text-sm font-light text-slate-600">See how a scanner reads your resume. No sign-in.</span>
+                  </span>
+                  <Icon name="arrowUpRight" className="relative h-5 w-5 shrink-0 text-[#0e1726]/50 transition duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#b5563a]" />
+                </Link>
+              </div>
             </div>
 
             <ResumeStack />
