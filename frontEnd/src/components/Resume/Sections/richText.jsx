@@ -1,4 +1,8 @@
 import React from 'react';
+import { INLINE_SOURCE, parseBlocks } from './richTextParse';
+
+// Kept as a re-export: many templates import parseBlocks from here.
+export { parseBlocks };
 
 /**
  * Tiny formatting language used by the achievements box:
@@ -7,8 +11,6 @@ import React from 'react';
  * Text is stored as a plain string and turned into React elements here, so
  * nothing is ever injected as raw HTML.
  */
-
-const INLINE_SOURCE = String.raw`\*\*\*(.+?)\*\*\*|\*\*(.+?)\*\*|\*([^*\s](?:[^*]*[^*\s])?)\*`;
 
 // Turns one line of text into strings and <strong>/<em> elements.
 export const renderInline = (text, keyPrefix = 'r') => {
@@ -32,20 +34,6 @@ export const renderInline = (text, keyPrefix = 'r') => {
   if (last < text.length) out.push(text.slice(last));
   return out;
 };
-
-const BULLET_LINE = /^\s*[-•*]\s+(.*)$/;
-const EMPTY_BULLET = /^\s*[-•*]\s*$/;
-
-// [{ bullet: boolean, text: string }] with blank lines and empty bullets dropped.
-export const parseBlocks = (text) =>
-  String(text || '')
-    .split(/\r?\n/)
-    .map((line) => line.trimEnd())
-    .filter((line) => line.trim() !== '' && !EMPTY_BULLET.test(line))
-    .map((line) => {
-      const match = BULLET_LINE.exec(line);
-      return match ? { bullet: true, text: match[1] } : { bullet: false, text: line.trim() };
-    });
 
 /**
  * One flat element per bullet / paragraph. Every element is a plain div or p, so

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import PersonalInfo from '../components/Resume/Sections/PersonalInfo';
 import ExperienceField, { createJob } from '../components/Resume/Sections/ExperienceField';
 import EducationField, { createEducation, normalizeEducation } from '../components/Resume/Sections/EducationField';
-import SkillsField, { DEFAULT_SKILL_RATING } from '../components/Resume/Sections/SkillsField';
+import SkillsField, { DEFAULT_SKILL_RATING, getSkillLevelLabel } from '../components/Resume/Sections/SkillsField';
 import Summary from '../components/Resume/Sections/Summary';
 import ResumeUpload from '../components/Resume/Sections/ResumeUpload';
 import BuilderSidebar from '../components/Resume/Sections/BuilderSidebar';
@@ -12,13 +12,13 @@ import AuthModal, { AuthButtons } from '../components/Auth/AuthModal';
 import { useNavigate } from 'react-router-dom';
 import useNotifications from '../hooks/useNotifications';
 import NotificationList, { Icon as NoteIcon, NotificationScroll } from '../components/NotificationList';
-import { DEFAULT_LANGUAGE_LEVEL } from '../components/Resume/Sections/LanguageLevelSelect';
+import { DEFAULT_LANGUAGE_LEVEL, languageLevelInfo } from '../components/Resume/Sections/LanguageLevelSelect';
 import { PHOTO_DEFAULTS } from '../components/Resume/Sections/ResumePhoto';
 import demoPhoto from '../assets/profile.webp';
 import { downloadBlob } from '../api/client';
 import { fetchResume } from '../api/resume';
 import { getPaymentStatus, forgetAiPass } from '../api/payments';
-import { setPremiumAccess, setAccessTier, onUpgradeRequest, usePremiumAccess, setSignedIn, onSignInRequest } from '../hooks/premiumAccess';
+import { setPremiumAccess, setAccessTier, onUpgradeRequest, usePremiumAccess, getPremiumAccess, setSignedIn, onSignInRequest } from '../hooks/premiumAccess';
 import PaymentModal from '../components/Payment/PaymentModal';
 import { planName } from '../components/Payment/planCopy';
 import useResumeProfile, { getSessionUser } from '../hooks/useResumeProfile';
@@ -38,6 +38,8 @@ import { usePreviewGuard, PreviewShield, PreviewLockScreen } from '../components
 import { sanitizeJobTarget, hasJobTarget } from '../components/Resume/Sections/jobMatchAI';
 import { buildResumePdf } from '../utils/resumePdf';
 import { buildResumePdfOnServer, warmResumePdfServer } from '../utils/resumePdfServer';
+import { buildFastAtsPdf, makeWatermarkPng } from '../utils/resumePdfFast';
+import { formatPageNumber } from '../components/Resume/Templates/templateShared';
 import { 
   TEMPLATE_COMPONENTS,
   TEMPLATE_IDS,
@@ -402,9 +404,12 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
   const [sectionOrderOpen, setSectionOrderOpen] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
 
-  // The preview is opening, so a download is likely next: wake the backend and start its PDF engine now, so
-  // pressing Download does not have to wait for either.
-  useEffect(() => { warmResumePdfServer(); }, []);
+  // The preview is opening, so a download is likely next. The default (fast, ATS) download needs no server, so only the
+  // accounts server is woken now (the Premium check at download time asks it, and a sleeping one is slow to answer).
+  // The backend's PDF engine is only started when the template-design download is about to be used.
+  useEffect(() => {
+    if (typeof checkPremium === 'function') Promise.resolve(checkPremium()).catch(() => {});
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Template picker: the search box, the active filter ('all', 'recommended' or a group id) and the full-screen view.
   const [tplQuery, setTplQuery] = useState('');
   const [tplFilter, setTplFilter] = useState('all');
@@ -735,10 +740,26 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
   const premiumAccess = usePremiumAccess();
   const previewWatermark = premiumAccess === true ? '' : DOWNLOAD_WATERMARK;
 
-  // Download = render the resume's A4 pages into a real PDF file and save it with the
-  // app's existing download code (downloadBlob in api/client), so it also works inside
-  // the Android WebView where window.print() does nothing.
-  const runDownload = async () => {
+  // Downloads, two ways. Both save the file with the app's existing download code (downloadBlob in api/client), so they
+  // also work inside the Android WebView where window.print() does nothing.
+  //
+  //   'fast'      (the default) builds an ATS-first PDF straight from the resume data (utils/resumePdfFast.js): real text, one
+  //               column, standard headings. No server, no screenshots: ready in a fraction of a second.
+  //   'designed'  keeps the template's own look (colours, sidebars, photo). It needs the backend's Chromium (or, failing that,
+  //               a screenshot of each page), which can take a while when the server is asleep.
+  //
+  // A resume the fast PDF cannot write (letters outside the standard Latin fonts) uses the designed export instead.
+
+  // Premium decides the small "Created with RemoPDF" label. The check is a network call to the accounts server, which can be
+  // asleep, so it waits at most `ms` and then goes with what is already known (a download is never held up by it for long).
+  const watermarkLabel = async (ms) => {
+    const known = getPremiumAccess();
+    const ask = (typeof checkPremium === 'function' ? Promise.resolve(checkPremium()) : Promise.resolve(false)).catch(() => known);
+    const answer = await Promise.race([ask, new Promise((resolve) => { setTimeout(() => resolve(known), ms); })]);
+    return answer === true ? null : DOWNLOAD_WATERMARK;
+  };
+
+  const runDownload = async (mode = 'fast') => {
     if (downloading) return;
     const source = document.getElementById('resume-preview-content');
     const pageNodes = source ? Array.from(source.querySelectorAll('.a4-page')) : [];
@@ -753,45 +774,73 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
     setDownloadedFile('');
     setDownloadStep({ done: 4, limit: 10, label: 'Getting started' });
     setDownloading(true);
+    let madeFast = false;
     try {
-      // Wake the backend and start its PDF engine now (usually already done when the preview opened): it runs
-      // while the pages are prepared below instead of the download waiting for it.
-      warmResumePdfServer();
       // Premium gets a clean PDF; everyone else gets a small "Created with RemoPDF" label at the bottom of each page.
-      // The Premium check is a network call, so it runs alongside the page preparation instead of before it: the
-      // label is only needed once the pages are ready.
-      const watermarkPromise = (typeof checkPremium === 'function' ? Promise.resolve(checkPremium()) : Promise.resolve(false))
-        .then((isPremium) => (isPremium ? null : DOWNLOAD_WATERMARK));
+      // The check runs alongside the work below and is only needed when the label is added.
+      const watermarkPromise = watermarkLabel(2500);
       watermarkPromise.catch(() => {}); // an error is raised where the result is awaited, not as an unhandled rejection
       await nextPaint();
-      const pdfOptions = {
-        pageWidthPx: PAGE_WIDTH_PX,
-        title: baseName,
+
+      // The ATS-first PDF. Resolves to its bytes, or null when it cannot be made (the caller then uses another way).
+      const tryFast = async () => {
+        try {
+          await report(30, 90, 'Creating your PDF');
+          const label = await watermarkPromise;
+          const mark = label ? await makeWatermarkPng(label) : null;
+          if (label && !mark) throw new Error('Could not draw the free-plan label'); // never hand a free account a clean PDF by accident
+          const bytesFast = await buildFastAtsPdf(templateProps, {
+            title: baseName,
+            accentColor,
+            skillLevelLabel: getSkillLevelLabel,
+            languageLevelLabel: (language) => languageLevelInfo(language).label,
+            pageNumberText: pageNumbers.enabled ? (page, total) => formatPageNumber(pageNumbers.format, page, total) : null,
+            watermark: mark,
+          });
+          madeFast = true;
+          return bytesFast;
+        } catch (fastErr) {
+          console.warn('Fast ATS PDF not available for this resume, using the template-design export', fastErr);
+          return null;
+        }
       };
-      let bytes;
-      try {
-        // First choice: the backend's Chromium print engine. Real vector text with embedded fonts, one text run
-        // per line, so ATS scanners and the PDF editor read whole lines and sentences.
-        bytes = await buildResumePdfOnServer(pageNodes, {
-          ...pdfOptions,
-          watermark: watermarkPromise,
-          onProgress: (i, n) => (i < n
-            ? report(10 + (30 * i) / n, 10 + (30 * (i + 1)) / n, `Preparing page ${i + 1} of ${n}`)
-            : report(40, 75, 'Creating your PDF')),
-        });
-      } catch (serverErr) {
-        // Backend asleep, offline, busy, or the page count did not match: the in-browser export still works
-        // (a page image with an invisible text layer), so the download never fails because of the server.
-        console.warn('Server PDF export failed, using the in-browser export instead', serverErr);
-        bytes = await buildResumePdf(pageNodes, {
-          ...pdfOptions,
-          watermark: await watermarkPromise,
-          onProgress: (i, n) => report(75 + (20 * i) / n, 75 + (20 * (i + 1)) / n, `Rendering page ${i + 1} of ${n}`),
-        });
+
+      let bytes = null;
+      if (mode === 'fast') bytes = await tryFast();
+
+      if (!bytes) {
+        const pdfOptions = {
+          pageWidthPx: PAGE_WIDTH_PX,
+          title: baseName,
+        };
+        try {
+          // The backend's Chromium print engine: real vector text with embedded fonts and the template's own look.
+          warmResumePdfServer();
+          bytes = await buildResumePdfOnServer(pageNodes, {
+            ...pdfOptions,
+            watermark: watermarkPromise,
+            onProgress: (i, n) => (i < n
+              ? report(10 + (30 * i) / n, 10 + (30 * (i + 1)) / n, `Preparing page ${i + 1} of ${n}`)
+              : report(40, 75, 'Creating your PDF')),
+          });
+        } catch (serverErr) {
+          // Backend asleep, offline, busy, or the page count did not match.
+          console.warn('Server PDF export failed', serverErr);
+          // The ATS-first PDF takes a moment and needs nothing from the network, so it is tried before the slow in-browser
+          // screenshot export (which can take minutes on a phone). Skipped when it has already been tried.
+          if (mode !== 'fast') bytes = await tryFast();
+          if (!bytes) {
+            bytes = await buildResumePdf(pageNodes, {
+              ...pdfOptions,
+              watermark: await watermarkPromise,
+              onProgress: (i, n) => report(75 + (20 * i) / n, 75 + (20 * (i + 1)) / n, `Rendering page ${i + 1} of ${n}`),
+            });
+          }
+        }
       }
       downloadBlob(new Blob([bytes], { type: 'application/pdf' }), `${baseName}.pdf`);
       await report(100, 100, 'Saving it to your device');
-      await new Promise((resolve) => setTimeout(resolve, 1400)); // time to see 100% and the tick
+      await new Promise((resolve) => setTimeout(resolve, madeFast ? 450 : 1400)); // time to see 100% and the tick
       setDownloadedFile(`${baseName}.pdf`);
     } catch (err) {
       console.error('Resume PDF export failed', err);
@@ -805,7 +854,12 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
   // watermark when the account is not Premium.
   const downloadResume = () => {
     if (downloading) return;
-    runDownload();
+    runDownload('fast');
+  };
+  // The same resume with the template's own look. Slower: it waits for the backend's PDF engine.
+  const downloadDesigned = () => {
+    if (downloading) return;
+    runDownload('designed');
   };
 
   const templateProps = { fullName, contactList, jobs, educations, namedSkills, personal, summary, hobbies, languages, projects, references, certificates, isEmpty, accentColor, sectionOrder: visibleOrder, edit };
@@ -1169,6 +1223,18 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
                     >
                       <IconDownload />
                       {downloading ? 'Preparing PDF…' : 'Download'}
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => { setActionsOpen(false); downloadDesigned(); }}
+                      onPointerEnter={warmResumePdfServer}
+                      disabled={isEmpty || downloading}
+                      title="Keeps this template's colours and layout. Can take longer."
+                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left text-[13px] font-semibold text-slate-500 hover:bg-slate-50 active:bg-slate-100 disabled:opacity-40 disabled:hover:bg-transparent transition-colors focus:outline-none"
+                    >
+                      <IconDownload />
+                      Download with template design
                     </button>
                     <div className="my-1 border-t border-slate-100" />
                     <button
@@ -1558,9 +1624,20 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
           </button>
           <button
             type="button"
+            onClick={downloadDesigned}
+            onPointerEnter={warmResumePdfServer}
+            onFocus={warmResumePdfServer}
+            disabled={isEmpty || downloading}
+            title={isEmpty ? 'Fill in your details first' : "Keeps this template's colours and layout. Can take longer than the ATS download."}
+            className="order-2 sm:order-2 px-5 py-2 rounded-full text-[13px] font-semibold text-slate-500 hover:text-[#1e3a8a] hover:bg-slate-50 disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-slate-500 transition-colors flex items-center justify-center gap-2 focus:outline-none"
+          >
+            With template design
+          </button>
+          <button
+            type="button"
             onClick={downloadResume}
             disabled={isEmpty || downloading}
-            title={isEmpty ? 'Fill in your details first' : 'Download your resume as a PDF'}
+            title={isEmpty ? 'Fill in your details first' : 'Download an ATS-ready PDF: real text, one column, ready in a moment'}
             className="order-1 sm:order-3 px-6 py-2 rounded-full bg-[#1e3a8a] text-white text-[13px] font-semibold border-2 border-[#1e3a8a] hover:bg-blue-900 hover:border-blue-900 disabled:opacity-40 disabled:hover:bg-[#1e3a8a] transition-colors flex items-center justify-center gap-2 focus:outline-none"
           >
             <IconDownload />
