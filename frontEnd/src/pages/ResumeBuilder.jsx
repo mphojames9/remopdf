@@ -1003,8 +1003,8 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
       )}
       {tplSections.map((group) => (
         <section key={group.id} aria-label={group.title} className="mb-9 last:mb-0">
-          {/* Group header: stays at the top while its templates scroll. Solid behind, so cards never show through. */}
-          <div className={`sticky top-0 z-20 mb-3 bg-[#091122] py-2 ${full ? '' : '-mx-6 px-6'}`}>
+          {/* Group header: on wider screens it stays at the top while its templates scroll, with a solid backing so cards never show through. On phones it scrolls away, so it doesn't cover them. */}
+          <div className={`md:sticky md:top-0 md:z-20 mb-3 bg-[#091122] py-2 ${full ? '' : '-mx-6 px-6'}`}>
             <div className="relative flex items-center gap-3.5 overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-r from-white/[0.09] to-white/[0.02] px-3.5 py-3 shadow-[0_10px_30px_-14px_rgba(0,0,0,0.9)]">
               {group.id === 'ats-safe' && (
                 <span className="pointer-events-none absolute -left-8 -top-10 h-28 w-28 rounded-full bg-[#f6a96b]/20 blur-2xl" aria-hidden="true" />
@@ -1031,7 +1031,7 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
               return (
                 <div
                   key={id}
-                  onClick={() => { setTemplate(id); if (full) setTplFull(false); }}
+                  onClick={() => { setTemplate(id); if (full) setTplFull(false); setPanelOpen(false); }}
                   className={`relative group cursor-pointer overflow-hidden rounded-xl border-2 ring-1 ring-white/10 transition duration-200 hover:z-10 hover:scale-[1.03] active:scale-[0.97] motion-reduce:hover:scale-100 motion-reduce:active:scale-100 ${template === id ? 'border-[#d9856b]' : 'border-transparent'}`}
                 >
                   <LazyThumb
@@ -1356,7 +1356,7 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
             className={`md:hidden fixed inset-0 z-30 bg-slate-900/25 transition-opacity duration-300 ${panelOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
           />
           <div
-            className={`${editor ? 'md:w-[620px] max-h-[85vh]' : 'md:w-[450px] max-h-[70vh]'} w-full flex flex-col bg-white border-slate-200 overflow-hidden min-h-0 fixed inset-x-0 bottom-0 z-40 rounded-t-2xl shadow-[0_-12px_32px_rgba(15,23,42,0.18)] cz-sheet ${panelOpen ? 'is-open' : ''} md:static md:z-auto md:max-h-none md:flex-none md:rounded-none md:border-l md:shadow-[-10px_0_20px_rgba(0,0,0,0.02)]`}
+            className={`${editor ? 'md:w-[620px] max-h-[85vh] rounded-t-2xl' : 'md:w-[450px] h-[100dvh] md:h-auto'} w-full flex flex-col bg-white border-slate-200 overflow-hidden min-h-0 fixed inset-x-0 bottom-0 z-40 shadow-[0_-12px_32px_rgba(15,23,42,0.18)] cz-sheet ${panelOpen ? 'is-open' : ''} md:static md:z-auto md:max-h-none md:flex-none md:rounded-none md:border-l md:shadow-[-10px_0_20px_rgba(0,0,0,0.02)]`}
           >
             {editor ? (
               <div className="flex-1 flex flex-col min-h-0 bg-white">
