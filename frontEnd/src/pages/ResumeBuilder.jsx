@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useLayoutEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useLayoutEffect, useMemo, useCallback, startTransition } from 'react';
 import { createPortal } from 'react-dom';
 import PersonalInfo from '../components/Resume/Sections/PersonalInfo';
 import ExperienceField, { createJob } from '../components/Resume/Sections/ExperienceField';
@@ -366,6 +366,53 @@ const clearRowStyles = (rows) => {
   });
 };
 
+// A template thumbnail is a whole A4 resume, so drawing every one at once made Preview slow to open. Each card is
+// an empty page of the same size until it is about to scroll into view, and keeps its drawing after that.
+// `version` lists what the drawing depends on: unless one of those changes, a card is not drawn again.
+const NO_EDIT = { enabled: false };
+
+const LazyThumb = React.memo(function LazyThumb({ Template, templateProps, accentColor, canDraw }) {
+  const ref = useRef(null);
+  const [shown, setShown] = useState(false);
+
+  useEffect(() => {
+    if (shown || !canDraw) return undefined;
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setShown(true);
+      return undefined;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        // A transition, so scrolling and tapping stay responsive while the page is drawn.
+        if (entries.some((entry) => entry.isIntersecting)) startTransition(() => setShown(true));
+      },
+      { root: el.closest('.pro-scroll'), rootMargin: '250px 0px' },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [shown, canDraw]);
+
+  return (
+    <div ref={ref}>
+      {shown ? (
+        <TemplateThumb>
+          <div className="pointer-events-none select-none" aria-hidden="true">
+            <Template {...templateProps} accentColor={accentColor} edit={NO_EDIT} />
+          </div>
+        </TemplateThumb>
+      ) : (
+        <div className="aspect-[1/1.414] w-full bg-white/90" aria-hidden="true" />
+      )}
+    </div>
+  );
+}, (prev, next) =>
+  prev.Template === next.Template &&
+  prev.accentColor === next.accentColor &&
+  prev.canDraw === next.canDraw &&
+  prev.version.length === next.version.length &&
+  prev.version.every((value, i) => value === next.version[i]));
+
 /* -------------------------------------------------------------------------- */
 /*                            Preview Modal                                   */
 /* -------------------------------------------------------------------------- */
@@ -427,6 +474,12 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, [tplFull]);
+  // Thumbnails start only once the resume itself is on screen.
+  const [thumbsReady, setThumbsReady] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setThumbsReady(true), 200);
+    return () => clearTimeout(timer);
+  }, []);
   // Small screens: the footer actions (Edit / Download / Close) live in a menu instead of a footer bar.
   const [actionsOpen, setActionsOpen] = useState(false);
   // True while the PDF is being rendered, so the Download buttons can't be tapped twice.
@@ -870,6 +923,10 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
   // change this to `const thumbProps = demoProps;`.
   const demoProps = { ...DEMO_TEMPLATE_PROPS, sectionOrder };
   const thumbProps = isEmpty ? demoProps : templateProps;
+  // What the thumbnails depend on. thumbProps is rebuilt on every render, so it can't be compared itself.
+  const thumbVersion = [data, savedSectionOrder, hiddenSections];
+  // On small screens the picker is a closed sheet at first, so nothing is drawn for it until it is opened.
+  const wideScreen = typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches;
 
   // ---- Template picker (inline list and full-screen view share these) ----
   const tplNeedle = tplQuery.trim().toLowerCase();
@@ -977,15 +1034,13 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
                   onClick={() => { setTemplate(id); if (full) setTplFull(false); }}
                   className={`relative group cursor-pointer overflow-hidden rounded-xl border-2 ring-1 ring-white/10 transition duration-200 hover:z-10 hover:scale-[1.03] active:scale-[0.97] motion-reduce:hover:scale-100 motion-reduce:active:scale-100 ${template === id ? 'border-[#d9856b]' : 'border-transparent'}`}
                 >
-                  <TemplateThumb>
-                    <div className="pointer-events-none select-none" aria-hidden="true">
-                      <Template
-                        {...thumbProps}
-                        accentColor={color || DEFAULT_ACCENT[id]}
-                        edit={{ enabled: false }}
-                      />
-                    </div>
-                  </TemplateThumb>
+                  <LazyThumb
+                    Template={Template}
+                    templateProps={thumbProps}
+                    accentColor={color || DEFAULT_ACCENT[id]}
+                    canDraw={thumbsReady && (full || panelOpen || wideScreen)}
+                    version={thumbVersion}
+                  />
                   {recommended && (
                     /* Angled sash across the top-left corner; the box clips both ends of the band. */
                     <div className="pointer-events-none absolute left-0 top-0 z-10 h-[100px] w-[100px] overflow-hidden">
