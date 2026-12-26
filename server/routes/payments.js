@@ -16,7 +16,7 @@ import { DAY_MS, MAX_ACCESS_DAYS, MAX_BANKED_DAYS, accessFromPayments, canAddPla
  *   GET  /api/payments/verify/:reference    -> { status: 'success' | 'failed' | 'pending', ... }
  *   POST /api/payments/webhook              (Paystack -> us; see paystackWebhook, mounted in index.js)
  *
- * Two plans (lib/plans.js): free, and Premium, which is bought once for 7 days (R39), 14 days (R78) or 30 days (R156).
+ * Two plans (lib/plans.js): free, and Premium, which is bought once for 7 days (R45), 14 days (R90) or 30 days (R179).
  * Every length gives the same Premium. Nothing renews on its own: a new payment only happens when the person goes
  * through checkout again. The prices live only on the server (PLAN_7D_AMOUNT / PLAN_14D_AMOUNT / PLAN_30D_AMOUNT and
  * PAYMENT_CURRENCY in server/.env), so the browser only chooses WHICH length, never what it pays. The secret key
@@ -41,7 +41,7 @@ const getChannels = () => {
 
 // Read on every call (not once at import) so a changed .env is picked up after a restart without surprises.
 const secretKey = () => (process.env.PAYSTACK_SECRET_KEY || '').trim();
-// A plan as the browser sees it: { id, name, amount, currency, days }, amount in the smallest unit (3900 = R39.00).
+// A plan as the browser sees it: { id, name, amount, currency, days }, amount in the smallest unit (4500 = R45.00).
 const publicPlans = () => getPlans();
 
 // Errors with `expose` are safe to show to the person; anything else becomes a generic 500.
