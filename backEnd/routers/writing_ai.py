@@ -32,7 +32,7 @@ The Groq key stays on the server. Setup, once:
     (optional)              GROQ_FALLBACK_MODEL = the safety-net model (default: openai/gpt-oss-20b)
     (optional)              AI_DAILY_PREMIUM    = AI actions per Premium person per day (default: 60)
 
-Two plans: Free (R0) has no AI suggestions at all, and Premium (R39 for 7 days, R78 for 14 days, R156 for 30 days; one
+Two plans: Free (R0) has no AI suggestions at all, and Premium (R45 for 7 days, R90 for 14 days, R179 for 30 days; one
 payment, never renews) gets all of it on the strongest model, thinking hardest. The model, how hard it thinks and how
 much a person may use per day follow the plan; the table is in routers/ai_models.py. The request must carry an "AI
 pass" ("Authorization: Bearer <pass>"): a short-lived signed note that the accounts server (the Node app with

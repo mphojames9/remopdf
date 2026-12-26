@@ -14,7 +14,7 @@ The two plans
       free      (none)                -          -             0                 no AI suggestions at all
       premium   openai/gpt-oss-120b   high       x1.3         60                 everything
 
-  Premium is one plan that is bought for 7, 14 or 30 days (R39 / R78 / R156): every length gets the same, best setting,
+  Premium is one plan that is bought for 7, 14 or 30 days (R45 / R90 / R179): every length gets the same, best setting,
   so nobody who pays is served a weaker model than anybody else. The strongest model Groq offers for production use
   is gpt-oss-120b (Groq's newer models are still labelled "preview", which Groq says is not for production), and it
   runs at its "high" thinking setting with 30% more room to think. When Groq promotes a stronger model to production,
