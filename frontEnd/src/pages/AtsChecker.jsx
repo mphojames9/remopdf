@@ -259,6 +259,7 @@ function Results({ result, onReset }) {
             <p className="text-sm uppercase tracking-[0.14em] text-[#b5563a]">{jobMode ? `Your score for ${result.title || 'this job'}` : 'Your ATS score'}</p>
             <h2 id="result-heading" className="mt-2 text-4xl font-light tracking-[-0.03em] sm:text-5xl">{result.label}</h2>
             <p className="mt-3 max-w-xl text-slate-600">{VERDICT[result.label]}</p>
+            {result.capped === 'blanks' && <p className="mt-2 max-w-xl text-[0.95rem] text-[#8a4631]">Held below Strong until the blanks such as [X] are filled in or removed.</p>}
             {result.capped === 'columns' && <p className="mt-2 max-w-xl text-[0.95rem] text-[#8a4631]">Held at Strong until the text is in a single column. That is the layout many ATS read least reliably.</p>}
             <dl className="mt-6 flex flex-wrap justify-center gap-x-8 gap-y-3 sm:justify-start">
               <div>
