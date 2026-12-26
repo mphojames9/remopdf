@@ -881,16 +881,13 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
         } catch (serverErr) {
           // Backend asleep, offline, busy, or the page count did not match.
           console.warn('Server PDF export failed', serverErr);
-          // The ATS-first PDF takes a moment and needs nothing from the network, so it is tried before the slow in-browser
-          // screenshot export (which can take minutes on a phone). Skipped when it has already been tried.
-          if (mode !== 'fast') bytes = await tryFast();
-          if (!bytes) {
-            bytes = await buildResumePdf(pageNodes, {
-              ...pdfOptions,
-              watermark: await watermarkPromise,
-              onProgress: (i, n) => report(75 + (20 * i) / n, 75 + (20 * (i + 1)) / n, `Rendering page ${i + 1} of ${n}`),
-            });
-          }
+          // Draw the selected template in the browser instead. It is slower, but it is what the person chose: the
+          // ATS-first PDF has one layout for everybody, so it is never used in place of a template.
+          bytes = await buildResumePdf(pageNodes, {
+            ...pdfOptions,
+            watermark: await watermarkPromise,
+            onProgress: (i, n) => report(75 + (20 * i) / n, 75 + (20 * (i + 1)) / n, `Rendering page ${i + 1} of ${n}`),
+          });
         }
       }
       downloadBlob(new Blob([bytes], { type: 'application/pdf' }), `${baseName}.pdf`);
