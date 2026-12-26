@@ -59,7 +59,7 @@ const loadPaystack = () => {
   return scriptPromise;
 };
 
-// The amount arrives in the smallest unit (3900 = R39.00). Rands are written the South African way: R39, R156.
+// The amount arrives in the smallest unit (4500 = R45.00). Rands are written the South African way: R45, R179.
 const formatPrice = (amount, currency) => {
   const value = Number(amount) / 100;
   if (currency === 'ZAR') return `R${Number.isInteger(value) ? value : value.toFixed(2)}`;

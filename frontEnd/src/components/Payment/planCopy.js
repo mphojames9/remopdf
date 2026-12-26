@@ -17,9 +17,9 @@ export const PLAN_ORDER = ['free', 'premium'];
 // The lengths Premium is sold in, shortest first. Only used while the server's list has not arrived (a signed-out
 // visitor cannot ask for it): keep it equal to PLAN_DEFS in server/lib/plans.js.
 export const LIST_PLANS = [
-  { id: '7d', days: 7, amount: 3900, currency: 'ZAR' },
-  { id: '14d', days: 14, amount: 7800, currency: 'ZAR' },
-  { id: '30d', days: 30, amount: 15600, currency: 'ZAR' },
+  { id: '7d', days: 7, amount: 4500, currency: 'ZAR' },
+  { id: '14d', days: 14, amount: 9000, currency: 'ZAR' },
+  { id: '30d', days: 30, amount: 17900, currency: 'ZAR' },
 ];
 
 export const AI_PER_DAY = 60;
