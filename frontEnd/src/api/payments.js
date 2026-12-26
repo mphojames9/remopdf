@@ -44,7 +44,7 @@ async function request(method, path, body) {
  *   daysLeft       days of Premium left, counting any that were paid for in advance
  *   maxBankedDays  the most days that can be waiting at once (more cannot be added until some are used)
  *   plans          the three lengths of Premium that can be bought: 7d, 14d and 30d; amount is in the smallest unit
- *                  (3900 = R39.00)
+ *                  (4500 = R45.00)
  */
 export const getPaymentStatus = () => request('GET', '/status');
 
