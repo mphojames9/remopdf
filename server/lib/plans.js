@@ -4,9 +4,9 @@
 //
 //   free      R0     no AI suggestions, 1 saved resume, unlimited downloads (with the small RemoPDF label), no uploads
 //   premium   one plan, three lengths, paid once, never renews on its own:
-//               7 days   R39
-//              14 days   R78    (2 x R39)
-//              30 days   R156   (4 x R39, and you get 30 days instead of 28)
+//               7 days   R45
+//              14 days   R90    (2 x R45)
+//              30 days   R179   (R1 under 4 x R45, and you get 30 days instead of 28)
 //             everyone who pays gets the same, best experience whichever length they pick: the strongest AI model
 //             thinking hardest, the most AI actions a day, AI cover letters and job matching, importing a resume,
 //             clean PDFs without the label, and up to 10 saved resumes.
@@ -29,12 +29,12 @@ export const MAX_ACCESS_DAYS = 30;
 export const MAX_BANKED_DAYS = 90;
 
 // What can be bought, as { id, name, days, amount }. Amounts are in the smallest currency unit (cents), exactly as
-// Paystack uses it: 3900 = R39.00. PLAN_7D_AMOUNT / PLAN_14D_AMOUNT / PLAN_30D_AMOUNT in server/.env change a price
+// Paystack uses it: 4500 = R45.00. PLAN_7D_AMOUNT / PLAN_14D_AMOUNT / PLAN_30D_AMOUNT in server/.env change a price
 // without touching code; the lengths are part of the product and are fixed here.
 const PLAN_DEFS = [
-  { id: '7d', name: 'RemoPDF Premium, 7 days', days: 7, amount: 3900 },
-  { id: '14d', name: 'RemoPDF Premium, 14 days', days: 14, amount: 7800 },
-  { id: '30d', name: 'RemoPDF Premium, 30 days', days: 30, amount: 15600 },
+  { id: '7d', name: 'RemoPDF Premium, 7 days', days: 7, amount: 4500 },
+  { id: '14d', name: 'RemoPDF Premium, 14 days', days: 14, amount: 9000 },
+  { id: '30d', name: 'RemoPDF Premium, 30 days', days: 30, amount: 17900 },
 ];
 
 const wholeNumber = (value, fallback) => {

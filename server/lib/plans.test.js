@@ -16,9 +16,9 @@ const payment = (ago, days, extra = {}) => ({
   ...extra,
 });
 
-test('the plans and their prices: R39 for 7 days, R78 for 14 days, R156 for 30 days', () => {
+test('the plans and their prices: R45 for 7 days, R90 for 14 days, R179 for 30 days', () => {
   const plans = getPlans({});
-  assert.deepEqual(plans.map((p) => [p.id, p.days, p.amount]), [['7d', 7, 3900], ['14d', 14, 7800], ['30d', 30, 15600]]);
+  assert.deepEqual(plans.map((p) => [p.id, p.days, p.amount]), [['7d', 7, 4500], ['14d', 14, 9000], ['30d', 30, 17900]]);
   assert.ok(plans.every((p) => p.currency === 'ZAR'));
   assert.ok(plans.every((p) => p.name.startsWith('RemoPDF Premium')));
 });
@@ -26,18 +26,18 @@ test('the plans and their prices: R39 for 7 days, R78 for 14 days, R156 for 30 d
 test('14 days costs twice the 7-day price and 30 days four times it', () => {
   const [week, fortnight, month] = getPlans({});
   assert.equal(fortnight.amount, week.amount * 2);
-  assert.equal(month.amount, week.amount * 4);
+  assert.equal(month.amount, week.amount * 4 - 100);
 });
 
 test('a price or the currency can be changed in the environment, a bad price falls back, the lengths never change', () => {
   const plans = getPlans({ PLAN_7D_AMOUNT: '4900', PLAN_14D_AMOUNT: 'abc', PLAN_30D_AMOUNT: '-5', PAYMENT_CURRENCY: ' usd ', PAYMENT_ACCESS_DAYS: '365' });
-  assert.deepEqual(plans.map((p) => p.amount), [4900, 7800, 15600]);
+  assert.deepEqual(plans.map((p) => p.amount), [4900, 9000, 17900]);
   assert.deepEqual(plans.map((p) => p.days), [7, 14, 30]);
   assert.ok(plans.every((p) => p.currency === 'USD'));
 });
 
 test('only the three Premium lengths can be found; free and the old Plus, Pro and Max are not for sale', () => {
-  assert.equal(findPlan('30d', {}).amount, 15600);
+  assert.equal(findPlan('30d', {}).amount, 17900);
   assert.equal(findPlan('7d', {}).days, 7);
   for (const id of ['free', 'premium', 'plus', 'pro', 'max', '', 'platinum', undefined, null, 30]) assert.equal(findPlan(id, {}), null, String(id));
 });
