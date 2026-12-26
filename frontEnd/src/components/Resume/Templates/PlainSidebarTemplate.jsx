@@ -249,9 +249,10 @@ const BordeauxEliteTemplate = (props) => {
   }, []);
 
   const mainMap = {
-    summary: summary ? padLast(
-      richText(summary, 'summary', { size: 14, line: 1.65, color: BODY_DARK, style: { textAlign: 'justify' } }),
-      'mb-6',
+    summary: summary ? padLast([
+      mainHeading('summary', 'Profile', 'cap'),
+      ...richText(summary, 'summary', { size: 14, line: 1.65, color: BODY_DARK, style: { textAlign: 'justify' } }),
+    ], 'mb-6',
     ) : [],
     experience: jobs.length > 0 ? [
       mainHeading('experience', 'Professional Experience', 'briefcase'),
@@ -385,7 +386,7 @@ const BordeauxEliteTemplate = (props) => {
     ...contactLines.map((line, i) => (
       <div key={`contact-${i}`} className="flex items-center gap-3 mb-4 text-[13px]">
         <span style={{ color: GOLD }}><Icon name={contactIcons[i]} size={16} /></span>
-        <span className="min-w-0 break-words font-light tracking-wide" style={{ color: SIDE_TEXT }}>{withBreaks(line.replace(/^https?:\/\//i, ''))}</span>
+        <span className={`min-w-0 break-words font-light ${contactIcons[i] === 'mail' ? '' : 'tracking-wide'}`} style={{ color: SIDE_TEXT, fontSize: contactIcons[i] === 'mail' && line.length > 22 ? 11.5 : undefined }}>{withBreaks(line.replace(/^https?:\/\//i, ''))}</span>
       </div>
     )),
   ] : [];
