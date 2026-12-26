@@ -3059,7 +3059,13 @@ export default function ResumeBuilder({ onBuildCoverLetter }) {
 
   // `experiences` / `educations` (lists) come from the resume parser. The single `experience` /
   // `education` objects are the old format and still work.
-  const handleImport = (parsed) => {
+  const handleImport = async (parsed) => {
+    // An upload never adds to a resume that already has something in it: it goes into a new one, and the old one
+    // stays as it was. An empty resume is filled directly, so no blank copy is left behind.
+    if (hasResumeContent(payload)) {
+      const created = await handleNewResume();
+      if (!created.ok) return created;
+    }
     // cleanResume does only the fixes that lose nothing; anything that needs a decision is left for the Resume check to show.
     setResumeData((prev) => cleanResume({
       ...prev,
@@ -3085,6 +3091,7 @@ export default function ResumeBuilder({ onBuildCoverLetter }) {
         ? { ...prev.references, enabled: true, availableUponRequest: true }
         : prev.references,
     }));
+    return { ok: true };
   };
 
   useEffect(() => {
