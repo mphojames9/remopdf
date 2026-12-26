@@ -277,7 +277,7 @@ const Ul = ({ children }) => <ul className="list-disc space-y-2 pl-5 marker:text
 const GLANCE = [
   { term: 'Your files', detail: 'They are processed to do the job you asked for, then removed. We keep no backups and we do not look through them.' },
   { term: 'Accounts', detail: 'Optional. You sign in with a Gmail account to save resumes and to buy Premium. There is no password to remember.' },
-  { term: 'Cost', detail: 'Many tools are free. Premium is a one-off payment: R39 for 7 days, R78 for 14 days or R156 for 30 days, shown at checkout before you pay. It never renews by itself.' },
+  { term: 'Cost', detail: 'Many tools are free. Premium is a one-off payment: R45 for 7 days, R90 for 14 days or R179 for 30 days, shown at checkout before you pay. It never renews by itself.' },
   { term: 'Payments', detail: 'We accept payment only through Paystack, and by no other method.' },
   { term: 'Refunds', detail: 'Premium starts straight away, so it is not refundable for a change of mind. We refund when we got it wrong, such as a double charge or Premium that never switched on. Your legal rights are not affected.' },
   { term: 'AI and ATS', detail: 'AI suggestions can be wrong, and no resume can be guaranteed to pass an employer’s system. Check everything before you send it.' },
@@ -625,9 +625,9 @@ export default function Terms() {
               <Sub>Prices and lengths</Sub>
               <p>Premium is sold in three lengths. Every length gives you exactly the same Premium: only the number of days and the price are different.</p>
               <Ul>
-                <li><strong>7 days:</strong> R39</li>
-                <li><strong>14 days:</strong> R78</li>
-                <li><strong>30 days:</strong> R156</li>
+                <li><strong>7 days:</strong> R45</li>
+                <li><strong>14 days:</strong> R90</li>
+                <li><strong>30 days:</strong> R179</li>
               </Ul>
               <p>
                 Prices are in South African rand (ZAR). The length, price and currency are shown at checkout before you pay, and what you see there is what you pay.
