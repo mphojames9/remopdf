@@ -39,13 +39,15 @@
 */
 
 import { norm, matchTerm, hasResultFigure, stripMarkup, scoreLabel } from '../components/Resume/Sections/atsScore.js';
+import { blocksToText } from './resumeTextParser.js';
+import { PLACEHOLDER_RE } from './placeholders.js';
 
 const clamp01 = (n) => Math.max(0, Math.min(1, n));
 const pct = (n) => Math.round(n * 100);
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many || `${one}s`}`;
 
 const wordsOf = (s) => String(s || '').match(/[\p{L}\p{N}][\p{L}\p{N}'’+#./-]*/gu) || [];
-const BULLET_LEAD = /^\s*(?:[-•●▪■◦○·‣⁃*–—]|\d{1,2}[.)])\s+/;
+const BULLET_LEAD = /^\s*(?:[-•●▪■◦○·‣⁃*–—♦◆◇►▸➤✓✔]|\d{1,2}[.)])\s+/;
 const compact = (s) => String(s || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z]/g, '');
 
 /* -------------------------------------------------------------------------- */
@@ -55,13 +57,15 @@ const compact = (s) => String(s || '').toLowerCase().replace(/&/g, ' and ').repl
 const HEADINGS = {
   summary: ['summary', 'professional summary', 'career summary', 'executive summary', 'profile', 'professional profile', 'personal profile', 'personal statement', 'career objective', 'objective', 'about me', 'about'],
   experience: ['experience', 'work experience', 'professional experience', 'employment', 'employment history', 'work history', 'career history', 'relevant experience', 'internships', 'internship experience'],
-  education: ['education', 'education and training', 'education and qualifications', 'academic background', 'academic qualifications', 'academic history', 'educational background', 'qualifications'],
+  education: ['education', 'education and training', 'education and qualifications', 'academic background', 'academic profile', 'academic qualifications', 'academic history', 'educational background', 'qualifications'],
   skills: ['skills', 'technical skills', 'key skills', 'core skills', 'core competencies', 'competencies', 'skills and tools', 'skills and abilities', 'professional skills', 'areas of expertise', 'expertise', 'technical proficiencies', 'technologies'],
   projects: ['projects', 'personal projects', 'selected projects', 'key projects', 'academic projects', 'portfolio'],
   certificates: ['certifications', 'certificates', 'certifications and training', 'certificates and training', 'training and certification', 'training and certifications', 'licenses and certifications', 'licences and certifications', 'courses', 'courses and certifications', 'training'],
   languages: ['languages', 'language skills'],
   interests: ['hobbies', 'interests', 'hobbies and interests', 'interests and hobbies', 'personal interests'],
   references: ['references', 'referees'],
+  contact: ['contact', 'contact details', 'contact information'],
+  details: ['details', 'personal details', 'personal information'],
 };
 
 const HEADING_LOOKUP = {};
@@ -93,11 +97,12 @@ function splitSections(lines) {
 
 // ALL-CAPS short lines that look like headings but are not one an ATS knows ("MY JOURNEY", "WHAT I BRING").
 const ORG_WORDS = /\b(pty|ltd|inc|llc|plc|university|college|school|institute|academy|bank|group|holdings|limited|company|corporation|corp)\b/i;
+const PERSONAL_LABEL = /^(date of birth|nationality|citizenship|gender|marital status|driver['’]?s licen[cs]e)$/i;
 function unknownHeadings(lines) {
   const found = [];
   lines.forEach((line, i) => {
     const t = line.trim().replace(/[:：]\s*$/, '');
-    if (i < 3 || !t || headingKey(t)) return;
+    if (i < 3 || !t || headingKey(t) || PERSONAL_LABEL.test(t)) return;
     if (!/^[A-Z][A-Z &/]{3,34}$/.test(t) || wordsOf(t).length > 3 || ORG_WORDS.test(t)) return;
     const next = lines.slice(i + 1).find((l) => l.trim());
     if (!next || (/^[A-Z][A-Z &/]+$/.test(next.trim()) && !BULLET_LEAD.test(next))) return;
@@ -112,13 +117,13 @@ function unknownHeadings(lines) {
 
 const MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
 const YEAR = '(?:19|20)\\d{2}';
-const START = `(?:${MONTH}\\.?,?\\s+${YEAR}|\\d{1,2}[/.-]${YEAR}|${YEAR})`;
+const START = `(?:${MONTH}\\.?,?\\s+${YEAR}|\\d{1,2}[/.-]${YEAR}|(?:0[1-9]|1[0-2])\\s+${YEAR}|${YEAR})`;
 const END = `(?:present|current|now|to date|${START})`;
 const RANGE_SOURCE = `\\b(${START})\\s*(?:-|–|—|to|until)\\s*(${END})`;
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
-const dateStyle = (s) => (new RegExp(`^${MONTH}`, 'i').test(s) ? 'month name' : /^\d{1,2}[/.-]/.test(s) ? 'numbers' : /^(?:present|current|now|to date)$/i.test(s) ? 'word' : 'year only');
+const dateStyle = (s) => (new RegExp(`^${MONTH}`, 'i').test(s) ? 'month name' : /^\d{1,2}[/.\s-]/.test(s) ? 'numbers' : /^(?:present|current|now|to date)$/i.test(s) ? 'word' : 'year only');
 
 // -> month index (year * 12 + month), or null. `end` decides what a bare year means (start of it for a start, end of it for an end).
 function monthIndex(raw, end, now) {
@@ -128,7 +133,7 @@ function monthIndex(raw, end, now) {
   if (!year) return null;
   const named = MONTHS.indexOf(s.slice(0, 3));
   if (/^[a-z]/.test(s) && named >= 0) return Number(year) * 12 + named;
-  const numeric = s.match(/^(\d{1,2})[/.-]/);
+  const numeric = s.match(/^(\d{1,2})[/.\s-]/);
   if (numeric && Number(numeric[1]) >= 1 && Number(numeric[1]) <= 12) return Number(year) * 12 + Number(numeric[1]) - 1;
   return Number(year) * 12 + (end ? 11 : 0);
 }
@@ -397,8 +402,23 @@ function columnSwitches(blocks) {
   return n;
 }
 
+// A two-column PDF lists its text in drawing order, often sidebar first. Put the column with most of the words first,
+// each column in one run across pages, so headings keep their own lines. The column check still reports the layout.
+function orderColumns(blocks) {
+  const left = Math.min(...blocks.map((b) => b.textX).filter(Number.isFinite));
+  const near = blocks.filter((b) => !(b.textX - left > 100));
+  const far = blocks.filter((b) => b.textX - left > 100);
+  if (near.length < 5 || far.length < 5) return blocks;
+  const size = (list) => wordsOf(list.map((b) => b.text).join(' ')).length;
+  return size(far) > size(near) ? [...far, ...near] : [...near, ...far];
+}
+
 export function analyzeResume({ text, jobText = '', jobTitle = '', jobKeywords = null, blocks = null, layout = null, now = new Date() } = {}) {
-  const raw = String(text || '').replace(/\r/g, '');
+  const switches = columnSwitches(blocks);
+  const source = String((switches > 0 ? blocksToText(orderColumns(blocks)) : text) || '').replace(/\r/g, '');
+  // An address broken after the "@" is joined to be read, and reported below.
+  const splitEmail = /[a-z0-9._%+-]@[ \t]*\n\s*[a-z0-9-]+\.[a-z]{2,}/i.test(source);
+  const raw = source.replace(/([a-z0-9._%+-]@)[ \t]*\n\s*(?=[a-z0-9-]+\.[a-z]{2,})/gi, '$1');
   const lines = raw.split('\n');
   const plain = stripMarkup(raw);
   const words = wordsOf(plain).length;
@@ -411,18 +431,18 @@ export function analyzeResume({ text, jobText = '', jobTitle = '', jobKeywords =
   }
 
   const { header, sections } = splitSections(lines);
-  const headerText = header.join('\n');
+  const headerText = [...header, ...(sections.contact ? sections.contact.lines : [])].join('\n');
   const head = lines.filter((l) => l.trim()).slice(0, 14).join('\n');
 
   /* ---- contact ---- */
   const firstLine = (header.find((l) => l.trim()) || lines.find((l) => l.trim()) || '').trim();
   const nameOk = /^[\p{L}][\p{L}'’.-]*(?:\s+[\p{L}][\p{L}'’.-]*){1,3}$/u.test(firstLine) && !/\d|@/.test(firstLine);
-  const phoneOk = (head.match(/(?:\+?\d[\d\s().-]{7,}\d)/g) || []).some((p) => p.replace(/\D/g, '').length >= 9 && p.replace(/\D/g, '').length <= 15 && !new RegExp(`^\\s*${YEAR}`).test(p));
+  const phoneOk = (`${head}\n${sections.contact ? sections.contact.lines.join('\n') : ''}`.match(/(?:\+?\d[\d\s().-]{7,}\d)/g) || []).some((p) => p.replace(/\D/g, '').length >= 9 && p.replace(/\D/g, '').length <= 15 && !new RegExp(`^\\s*${YEAR}`).test(p));
   const emailOk = EMAIL_RE.test(head) || EMAIL_RE.test(headerText);
-  const linkOrPlace = LINK_RE.test(head) || LOCATION_RE.test(head);
+  const linkOrPlace = LINK_RE.test(`${head}\n${headerText}`) || LOCATION_RE.test(`${head}\n${headerText}`);
   const contact = makePart('contact', 'Contact details', [
     check('name', 'Your name at the top', nameOk ? 1 : 0, nameOk ? firstLine : 'No name found on the first line', 'Put your full name on the first line, with nothing else on it.', 2),
-    check('email', 'Email address', emailOk ? 1 : 0, emailOk ? 'Found in the header' : 'No email found near the top', 'Add an email address in the body of the page, written out in full. Many ATS skip the page header.', 3),
+    check('email', 'Email address', emailOk ? (splitEmail ? 0.5 : 1) : 0, !emailOk ? 'No email found' : splitEmail ? 'Your email is broken across two lines' : 'Found', splitEmail ? 'Keep your email address on one line, or an ATS may save only half of it.' : 'Add an email address in the body of the page, written out in full. Many ATS skip the page header.', 3),
     check('phone', 'Phone number', phoneOk ? 1 : 0, phoneOk ? 'Found in the header' : 'No phone number found near the top', 'Add a phone number in the body of the page. Many ATS skip the page header.', 3),
     check('where', 'Town or a profile link', linkOrPlace ? 1 : 0, linkOrPlace ? 'A town or link is there' : 'No town, LinkedIn or portfolio link found', 'Add your town or city, and a LinkedIn link if you have one.', 1),
   ]);
@@ -437,19 +457,20 @@ export function analyzeResume({ text, jobText = '', jobTitle = '', jobKeywords =
   const hasSkills = Boolean(sections.skills) && skillItems.length > 0;
   const hasSummary = Boolean(sections.summary && wordsOf(sections.summary.lines.join(' ')).length >= 15);
   const odd = unknownHeadings(lines);
+  // A paragraph under the name with no heading is still a summary, but an ATS may not file it as one.
+  const unlabelled = !hasSummary && wordsOf(header.slice(1).filter((l) => wordsOf(l).length >= 6 && !/@/.test(l)).join(' ')).length >= 25;
   const sectionPart = makePart('sections', 'Sections an ATS looks for', [
     check('experience', 'Work experience', hasExp ? 1 : 0, hasExp ? `Found under “${sections.experience.heading}”` : 'No “Work experience” heading found', 'Add a heading called Work Experience (or Employment History) above your jobs.', 9),
     check('education', 'Education', hasEdu ? 1 : 0, hasEdu ? `Found under “${sections.education.heading}”` : 'No “Education” heading found', 'Add a heading called Education above your qualifications.', 6),
     check('skills', 'Skills (five or more)', hasSkills ? clamp01(skillItems.length / 5) : 0, hasSkills ? `${plural(skillItems.length, 'skill')} listed` : 'No “Skills” heading with a list found', 'Add a Skills heading with at least five skills, one after another.', 6),
-    check('summary', 'A short summary', hasSummary ? 1 : 0, hasSummary ? 'Found at the top' : 'No summary or profile found', 'Add two or three lines at the top about what you do, using words from the job.', 3),
+    check('summary', 'A short summary', hasSummary ? 1 : unlabelled ? 0.5 : 0, hasSummary ? 'Found at the top' : unlabelled ? 'Found, but it has no heading' : 'No summary or profile found', unlabelled ? 'Add a heading called Profile above your opening paragraph.' : 'Add two or three lines at the top about what you do, using words from the job.', 3),
     ...(odd.length ? [check('headings', 'Standard heading names', 0.5, `An ATS may not recognise: ${odd.join(', ')}`, `Rename ${odd[0]} to a standard heading such as Work Experience, Education or Skills.`, 2)] : []),
   ]);
 
   /* ---- readable text ---- */
   const noise = (raw.match(/[\uE000-\uF8FF\uFFFD]/g) || []).length;
-  const icons = (raw.match(/[\p{Extended_Pictographic}\u2190-\u21FF\u2600-\u27BF\u2B00-\u2BFF]/gu) || []).filter((c) => !/[©®™]/.test(c)).length;
+  const icons = (lines.map((l) => l.replace(BULLET_LEAD, '').replace(/^\s*[•♦◆]\s*$/, '')).join('\n').match(/[\p{Extended_Pictographic}\u2190-\u21FF\u2600-\u27BF\u2B00-\u2BFF]/gu) || []).filter((c) => !/[©®™]/.test(c)).length;
   const spaced = lines.filter((l) => /\b(?:[A-Za-z]\s){5,}[A-Za-z]\b/.test(l)).length;
-  const switches = columnSwitches(blocks);
   const layoutKnown = switches !== null || Boolean(layout);
   const tableLayout = Boolean(layout && layout.tableColumns >= 2 && layout.tableShare >= 0.4);
   const inColumns = (switches || 0) > 0 || tableLayout;
@@ -531,7 +552,10 @@ export function analyzeResume({ text, jobText = '', jobTitle = '', jobKeywords =
   const normText = norm(plain.replace(/['’]s\b/g, ''));
   const firstPerson = (plain.match(/\b(?:I|my|me|myself)\b/g) || []).length;
   const weak = WEAK_PHRASES.filter((p) => ` ${normText} `.includes(` ${norm(p)} `));
+  const blanks = [...new Set(plain.match(PLACEHOLDER_RE) || [])];
   const wording = makePart('wording', 'Wording', [
+    // Listed only when there is one, so a clean resume is scored as before.
+    ...(blanks.length ? [check('blanks', 'No unfilled blanks', 0, `Still in your text: ${blanks.join(', ')}`, `Replace ${blanks.join(', ')} with your real figure, or remove that part of the sentence.`, 3)] : []),
     check('weak', 'No filler phrases', weak.length === 0 ? 1 : 1 - Math.min(0.75, weak.length * 0.25), weak.length ? `Found: ${weak.map((w) => `“${w}”`).join(', ')}` : 'None found', `Replace ${weak.length ? `“${weak[0]}”` : 'filler phrases'} with something you did, with a result.`, 1),
     check('person', 'Not written as “I” and “my”', firstPerson >= 3 ? 0.5 : 1, firstPerson >= 3 ? `${plural(firstPerson, 'first-person word')} found` : 'Written the usual way', 'Drop “I” and “my”. Start lines with the verb instead: “Managed a team of 8”.', 1),
   ]);
@@ -629,10 +653,16 @@ export function analyzeResume({ text, jobText = '', jobTitle = '', jobKeywords =
   let score = Math.round(ordered.reduce((s, p) => s + p.weight * clamp01(p.value), 0));
   // A layout the ATS may scramble keeps the score out of "Excellent", whatever else is right.
   const COLUMN_CAP = 84;
-  const capped = inColumns && score > COLUMN_CAP ? 'columns' : '';
+  let capped = inColumns && score > COLUMN_CAP ? 'columns' : '';
   if (capped) score = COLUMN_CAP;
+  // A resume with "[X]" still in it is not ready to send.
+  const BLANK_CAP = 69;
+  if (blanks.length && score > BLANK_CAP) {
+    score = BLANK_CAP;
+    capped = 'blanks';
+  }
 
-  const fixFirst = ordered
+  let fixFirst = ordered
     .map((p) => ({ p, gain: p.weight * (1 - clamp01(p.value)) }))
     .filter(({ p, gain }) => p.value < 0.85 && gain >= 0.8)
     .sort((a, b) => b.gain - a.gain)
@@ -641,6 +671,11 @@ export function analyzeResume({ text, jobText = '', jobTitle = '', jobKeywords =
       const worst = [...p.checks].filter((c) => c.ok < 1).sort((a, b) => (b.pts || 1) * (1 - b.ok) - (a.pts || 1) * (1 - a.ok))[0];
       return { id: p.id, label: p.label, gain: Math.round(gain), text: worst ? worst.fix : '' };
     });
+  if (blanks.length) {
+    const c = wording.checks[0];
+    const gain = Math.max(1, Math.round((weights.wording * c.pts) / wording.checks.reduce((n, x) => n + x.pts, 0)));
+    fixFirst = [{ id: 'blanks', label: c.label, gain, text: c.fix }, ...fixFirst.filter((f) => f.id !== 'wording')].slice(0, 5);
+  }
   const strengths = ordered.filter((p) => p.value >= 0.85).map((p) => p.label);
 
   return {
