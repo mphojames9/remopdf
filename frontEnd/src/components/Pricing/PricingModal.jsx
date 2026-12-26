@@ -35,7 +35,7 @@ import { LIST_PLANS, PLAN_COPY, bestValueId, dayWord } from '../Payment/planCopy
 const FIRST_PICK = '30d'; // what is selected when the modal opens
 const DEFAULT_MAX_BANKED = 90; // the server tells the real number in /status
 
-// Same rule as PaymentModal: 3900 becomes R39.
+// Same rule as PaymentModal: 4500 becomes R45.
 const formatPrice = (amount, currency) => {
   const value = Number(amount) / 100;
   if (currency === 'ZAR') return `R${Number.isInteger(value) ? value : value.toFixed(2)}`;
