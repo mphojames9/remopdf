@@ -402,7 +402,9 @@ const LazyThumb = React.memo(function LazyThumb({ Template, templateProps, accen
           </div>
         </TemplateThumb>
       ) : (
-        <div className="aspect-[1/1.414] w-full bg-white/90" aria-hidden="true" />
+        <div className="flex aspect-[1/1.414] w-full items-center justify-center bg-white/90" aria-hidden="true">
+          <span className="h-8 w-8 animate-spin rounded-full border-[3px] border-slate-200 border-t-[#1e3a8a]" />
+        </div>
       )}
     </div>
   );
