@@ -48,6 +48,7 @@
     - where something is a matter of taste (age on a CV, voice in a summary) it says so.
 */
 
+import { PLACEHOLDER_RE } from '../../../utils/placeholders.js';
 import { norm, stripMarkup, hasResultFigure, needsFigure, scoreLabel, labelFor } from './atsScore.js';
 import { normLine, sameThing } from './similarLines.js';
 
@@ -931,6 +932,12 @@ export function reviewCv(resumeData, options = {}) {
   }
 
   const kept = found.filter((f) => !ignore.has(f.id));
+  // Unfilled blanks cannot be ignored away, and hold the verdict down until they are gone.
+  const written = [data.summary, ...jobs.map((j) => j.achievements), ...education.map((e) => e.achievements)].join('\n');
+  const blanks = [...new Set(written.match(PLACEHOLDER_RE) || [])];
+  if (blanks.length) {
+    kept.push(finding('blanks', 'high', 0, 'work', 'Fill in the blanks', `${blanks.join(', ')} is still in your text. An employer will see an unfinished CV.`, 'Put in your real figure, or remove that part of the sentence.'));
+  }
   kept.sort((a, b) => IMPACT_ORDER[a.impact] - IMPACT_ORDER[b.impact] || a.rank - b.rank);
 
   const penalty = { high: 0, medium: 0, low: 0 };
@@ -943,7 +950,7 @@ export function reviewCv(resumeData, options = {}) {
   // The ATS finding is not a point cost (the ceiling below is how the ATS score counts), and it is not ignorable: it is a fact about the match.
   const atsItem = atsFinding(ats, role);
   const ceiling = ats ? atsCeiling(ats.score) : 10;
-  const score = Math.min(contentScore, ceiling);
+  const score = Math.min(contentScore, ceiling, blanks.length ? 6 : 10);
   if (atsItem) kept.push(atsItem);
   kept.sort((a, b) => IMPACT_ORDER[a.impact] - IMPACT_ORDER[b.impact] || a.rank - b.rank);
 
