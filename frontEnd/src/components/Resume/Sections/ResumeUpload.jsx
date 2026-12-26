@@ -419,7 +419,16 @@ const ResumeUpload = ({ onImport }) => {
       await wait(MIN_LOADING_MS - (Date.now() - started), controller.signal);
       if (controller.signal.aborted) return; // cancelled: the dialog is already closed
 
-      onImport?.(parsed);
+      const imported = await onImport?.(parsed);
+      if (imported && !imported.ok) {
+        setModal({
+          phase: 'error',
+          fileName: file.name,
+          message: imported.message || 'A new resume could not be created, so nothing was changed.',
+          found: NOTHING,
+        });
+        return;
+      }
       const source = parsed?.meta?.source;
       const basic = source === 'api' || source === 'merged';
       const why = basic && import.meta.env?.DEV && parsed.meta.localError ? ` (${parsed.meta.localError})` : '';
