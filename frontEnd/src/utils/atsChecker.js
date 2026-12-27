@@ -39,7 +39,7 @@
 */
 
 import { norm, matchTerm, hasResultFigure, stripMarkup, scoreLabel } from '../components/Resume/Sections/atsScore.js';
-import { findErrors } from './resumeErrors.js';
+import { findErrors, hasPostalCode, needsPostalCode } from './resumeErrors.js';
 import { blocksToText, parseResumeBlocks } from './resumeTextParser.js';
 import { PLACEHOLDER_RE } from './placeholders.js';
 
@@ -386,7 +386,6 @@ const check = (id, label, ok, detail, fix, pts = 1) => ({ id, label, ok: clamp01
 const WEIGHTS_RESUME = { contact: 14, sections: 24, readable: 16, dates: 10, results: 14, verbs: 6, length: 10, wording: 6 };
 const WEIGHTS_JOB = { keywords: 40, title: 5, contact: 8, sections: 13, readable: 9, dates: 5, results: 8, verbs: 3, length: 5, wording: 4 };
 
-const POSTAL_RE = /(?:postal code\s*:?|gauteng|western cape|eastern cape|northern cape|north west|free state|limpopo|mpumalanga|kwazulu-natal|johannesburg|pretoria|cape town|durban|south africa)[\s,]+\d{4}\b/i;
 const EMAIL_RE = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i;
 const LINK_RE = /(?:linkedin\.com|github\.com|gitlab\.com|behance\.net|portfolio|https?:\/\/|www\.)/i;
 const LOCATION_RE = /\b[A-Z][a-zA-Z]+(?:\s[A-Z][a-zA-Z]+)*,\s*[A-Z][a-zA-Z]+(?:\s[A-Z][a-zA-Z]+)*\b|\bSouth Africa\b|\b(?:Gauteng|Western Cape|KwaZulu-Natal|Eastern Cape|Free State|Limpopo|Mpumalanga|North West|Northern Cape)\b/;
@@ -425,7 +424,11 @@ function recordsFrom(input, lines, contactText) {
     return Boolean(line && /[·|,–-]\s*\p{Lu}/u.test(line.slice(line.indexOf(name) + name.length)));
   };
   return {
-    postalCode: Boolean(parsed.personal?.postalCode) || POSTAL_RE.test(contactText),
+    // null: this country has no postal codes, so there is nothing to ask for.
+    postalCode: needsPostalCode([parsed.personal?.city, parsed.personal?.province, parsed.personal?.streetAddress].join(' '))
+      ? Boolean(parsed.personal?.postalCode) || hasPostalCode(contactText) : null,
+    summary: parsed.summary,
+    bullets: [...(parsed.experiences || []), ...(parsed.educations || [])].map((e) => e.achievements),
     jobs: (parsed.experiences || []).map((j) => ({ name: j.employer || j.title, placed: Boolean(j.location || j.remote) || placedOnLine(j.employer), when: when(j.startMonth, j.startYear) })),
     schools: (parsed.educations || parsed.education || []).filter((e) => e.institution).map((e) => ({ name: e.institution, placed: Boolean(e.location) || placedOnLine(e.institution), when: when(e.gradMonth, e.gradYear) })),
     prose: [parsed.summary, ...(parsed.experiences || []).map((j) => j.achievements), ...(parsed.educations || []).map((e) => e.achievements), (parsed.skills || []).map((s) => (typeof s === 'string' ? s : s.text)).join(', ')],
