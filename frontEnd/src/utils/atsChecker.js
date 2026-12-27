@@ -40,7 +40,7 @@
 
 import { norm, matchTerm, hasResultFigure, stripMarkup, scoreLabel } from '../components/Resume/Sections/atsScore.js';
 import { findErrors, hasPostalCode, needsPostalCode } from './resumeErrors.js';
-import { blocksToText, parseResumeBlocks } from './resumeTextParser.js';
+import { blocksToText, parseResumeBlocks, textToBlocks } from './resumeTextParser.js';
 import { PLACEHOLDER_RE } from './placeholders.js';
 
 const clamp01 = (n) => Math.max(0, Math.min(1, n));
@@ -414,9 +414,24 @@ function orderColumns(blocks) {
   return size(far) > size(near) ? [...far, ...near] : [...near, ...far];
 }
 
+// The same text under the headings the parser knows ("Academic Profile" -> EDUCATION), with plain bullets. A summary with
+// no heading above it is given one.
+function standardText(header, sections) {
+  const names = { summary: 'PROFESSIONAL SUMMARY', experience: 'WORK EXPERIENCE', education: 'EDUCATION', skills: 'SKILLS', projects: 'PROJECTS', certificates: 'CERTIFICATIONS', languages: 'LANGUAGES', interests: 'INTERESTS', references: 'REFERENCES' };
+  const prose = header.filter((l) => wordsOf(l).length >= 6 && !/@/.test(l));
+  const unlabelled = !sections.summary && wordsOf(prose.join(' ')).length >= 25;
+  const out = header.filter((l) => !(unlabelled && prose.includes(l)));
+  if (unlabelled) out.push('', names.summary, prose.join(' '));
+  Object.entries(sections).forEach(([key, part]) => {
+    if (names[key]) out.push('', names[key], ...part.lines.map((l) => l.replace(/^\s*[♦◆◇►▸➤✓✔]\s*/, '- ')));
+  });
+  // A job title in capitals that wrapped onto two lines is one title.
+  return out.join('\n').replace(/^([A-Z][A-Z &/]+)\n(?=[A-Z][A-Z &/]* \| )/gm, (all, first) => (headingKey(first) ? all : `${first} `));
+}
+
 // What findErrors needs, read back out of the file's text.
 function recordsFrom(input, lines, contactText) {
-  const parsed = parseResumeBlocks(input) || {};
+  const parsed = parseResumeBlocks(typeof input === 'string' ? textToBlocks(input) : input) || {};
   const when = (month, year) => (Number(year) ? Number(year) * 12 + (Number(month) || 1) : null);
   // The line naming the school or employer, with a place after a divider ("University · New Brunswick, Canada").
   const placedOnLine = (name) => {
@@ -705,13 +720,15 @@ export function analyzeResume({ records = null, speller = null, text, jobText = 
     fixFirst = [{ id: 'blanks', label: c.label, gain, text: c.fix }, ...fixFirst.filter((f) => f.id !== 'wording')].slice(0, 5);
   }
   // Errors a reviewer would mark: each takes its points off the total.
-  const facts = records || (hasExp || hasEdu ? recordsFrom(blocks || raw, lines, `${head}\n${headerText}`) : null);
+  const facts = records || (hasExp || hasEdu ? recordsFrom(switches > 0 || !blocks ? standardText(header, sections) : blocks, lines, `${head}\n${headerText}`) : null);
   const errors = facts ? findErrors({ ...facts, speller }) : [];
   if (errors.length) {
     const lost = Math.min(15, errors.reduce((n, e) => n + e.points, 0));
     score = Math.max(0, score - lost);
     ordered.push({ id: 'errors', label: 'Errors to fix', weight: 0, penalty: lost, value: 1 - lost / 15, checks: errors.map((e) => check(e.id, e.label, 0, e.detail, e.fix, e.points)) });
     fixFirst = [...fixFirst, ...errors.map((e) => ({ id: `errors.${e.id}`, label: e.label, gain: e.points, text: e.fix }))].slice(0, 10);
+    // Biggest first, after any unfilled blank.
+    fixFirst.sort((x, y) => (y.id === 'blanks') - (x.id === 'blanks') || y.gain - x.gain);
   }
   const strengths = ordered.filter((p) => p.value >= 0.85).map((p) => p.label);
 
