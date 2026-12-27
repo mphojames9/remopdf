@@ -936,7 +936,9 @@ export function reviewCv(resumeData, options = {}) {
   const written = [data.summary, ...jobs.map((j) => j.achievements), ...education.map((e) => e.achievements)].join('\n');
   const blanks = [...new Set(written.match(PLACEHOLDER_RE) || [])];
   if (blanks.length) {
-    kept.push(finding('blanks', 'high', 0, 'work', 'Fill in the blanks', `${blanks.join(', ')} is still in your text. An employer will see an unfinished CV.`, 'Put in your real figure, or remove that part of the sentence.'));
+    const where = jobs.some((j) => String(j.achievements || '').match(PLACEHOLDER_RE)) ? STEP.work
+      : String(data.summary || '').match(PLACEHOLDER_RE) ? STEP.summary : STEP.education;
+    kept.push(finding('blanks', 'high', 0, where, 'Fill in the blanks', `${blanks.join(', ')} is still in your text. An employer will see an unfinished CV.`, 'Put in your real figure, or remove that part of the sentence.', { noIgnore: true }));
   }
   kept.sort((a, b) => IMPACT_ORDER[a.impact] - IMPACT_ORDER[b.impact] || a.rank - b.rank);
 
