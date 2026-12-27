@@ -1,3 +1,4 @@
+import { formatDate } from '../Sections/dateFormat';
 import React, { useState, useEffect, useRef, useLayoutEffect, createContext, useContext } from 'react';
 import { renderAchievements } from '../Sections/richText';
 import { getSkillLevelLabel } from '../Sections/SkillsField';
@@ -110,9 +111,9 @@ const tint = (hex, amount) => {
 
 // "Jan 2020 – Present" for one job. Empty when no start date was entered.
 const jobDates = (job) => {
-  const start = [job.startMonth, job.startYear].filter(Boolean).join(' ');
+  const start = formatDate([job.startMonth, job.startYear].filter(Boolean).join(' '));
   if (!start) return '';
-  const end = job.current ? 'Present' : [job.endMonth, job.endYear].filter(Boolean).join(' ');
+  const end = job.current ? 'Present' : formatDate([job.endMonth, job.endYear].filter(Boolean).join(' '));
   return end ? `${start} – ${end}` : start;
 };
 
