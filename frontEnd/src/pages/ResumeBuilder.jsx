@@ -1,3 +1,4 @@
+import { formatDate } from '../components/Resume/Sections/dateFormat';
 import React, { useState, useEffect, useRef, useLayoutEffect, useMemo, useCallback, startTransition } from 'react';
 import { createPortal } from 'react-dom';
 import PersonalInfo from '../components/Resume/Sections/PersonalInfo';
@@ -446,7 +447,7 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
   // Only qualifications with an institution or degree show on the resume; empty forms are skipped.
   const educations = (Array.isArray(education) ? education : [])
     .filter((e) => e.institution || e.degree)
-    .map((e) => ({ ...e, date: [e.gradMonth, e.gradYear].filter(Boolean).join(' ') }));
+    .map((e) => ({ ...e, date: formatDate([e.gradMonth, e.gradYear].filter(Boolean).join(' ')) }));
   const accentColor = color || DEFAULT_ACCENT[template] || DEFAULT_ACCENT['parchment'];
   const isCustomColor = color && !ACCENT_SWATCHES.some((s) => s.hex === color);
 
@@ -764,13 +765,13 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
     .filter(Boolean);
   const birthDate = personal.dateOfBirth ? new Date(`${personal.dateOfBirth}T00:00:00`) : null;
   const birthDateText = birthDate && !Number.isNaN(birthDate.getTime())
-    ? birthDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+    ? birthDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
     : '';
   const licenceCodeText = String(personal.licenceCode || '').trim();
   const contactList = [
     personal.email,
     personal.phone,
-    [personal.streetAddress, personal.city, personal.province].filter(Boolean).join(', '),
+    [personal.streetAddress, personal.city, personal.province, personal.postalCode].filter(Boolean).join(', '),
     ...websiteList,
     birthDateText && `Born: ${birthDateText}`,
     personal.nationality && `Nationality: ${personal.nationality}`,
@@ -2026,7 +2027,7 @@ const buildThumbProps = (saved) => {
   const jobs = (Array.isArray(p.resumeData.experiences) ? p.resumeData.experiences : []).filter((j) => j.title || j.employer);
   const educations = (Array.isArray(education) ? education : [])
     .filter((e) => e.institution || e.degree)
-    .map((e) => ({ ...e, date: [e.gradMonth, e.gradYear].filter(Boolean).join(' ') }));
+    .map((e) => ({ ...e, date: formatDate([e.gradMonth, e.gradYear].filter(Boolean).join(' ')) }));
 
   const fullName = [personal.firstName, personal.lastName].filter(Boolean).join(' ');
   const websiteList = (Array.isArray(personal.websites) ? personal.websites : [])
@@ -2034,13 +2035,13 @@ const buildThumbProps = (saved) => {
     .filter(Boolean);
   const birthDate = personal.dateOfBirth ? new Date(`${personal.dateOfBirth}T00:00:00`) : null;
   const birthDateText = birthDate && !Number.isNaN(birthDate.getTime())
-    ? birthDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+    ? birthDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
     : '';
   const licenceCodeText = String(personal.licenceCode || '').trim();
   const contactList = [
     personal.email,
     personal.phone,
-    [personal.streetAddress, personal.city, personal.province].filter(Boolean).join(', '),
+    [personal.streetAddress, personal.city, personal.province, personal.postalCode].filter(Boolean).join(', '),
     ...websiteList,
     birthDateText && `Born: ${birthDateText}`,
     personal.nationality && `Nationality: ${personal.nationality}`,
@@ -2127,7 +2128,7 @@ const PremiumButton = ({ premium, tier = null, daysLeft = 0, expiresAt = null, o
     const endDate = expiresAt ? new Date(expiresAt) : null;
     const endsOn =
       endDate && !Number.isNaN(endDate.getTime())
-        ? endDate.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
+        ? endDate.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
         : '';
     const canUpgrade = typeof onClick === 'function';
     const label = tier ? planName(tier) : 'Premium';

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import { analyzeResume } from '../utils/atsChecker';
+import { loadSpeller } from '../utils/resumeErrors';
 import { ATS_PAGE, ATS_HOW_TO, ATS_FAQ, ATS_USES, ATS_ALSO } from '../data/atsSeo';
 
 /*
@@ -204,7 +205,7 @@ function Part({ part }) {
           </span>
         </span>
         <span className="shrink-0 text-sm tabular-nums text-slate-500">
-          {earned} <span className="text-slate-400">of {part.weight}</span>
+          {part.penalty ? `−${part.penalty}` : <>{earned} <span className="text-slate-400">of {part.weight}</span></>}
         </span>
         <Icon name="chevron" className="h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none" />
       </summary>
@@ -492,7 +493,7 @@ export default function AtsChecker() {
     // Let the button show its busy state before the (quick) work starts.
     setTimeout(() => {
       try {
-        setResult(analyzeResume({ text, jobText, jobTitle, blocks, layout }));
+        loadSpeller().then((speller) => setResult(analyzeResume({ text, jobText, jobTitle, blocks, layout, speller })));
       } catch {
         setError('Something went wrong while checking. Please try again, or paste the text instead.');
       } finally {
