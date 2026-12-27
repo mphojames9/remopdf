@@ -289,7 +289,7 @@ function Results({ result, onReset }) {
       {result.fixFirst.length > 0 ? (
         <Card className="p-6 sm:p-9">
           <h3 className="text-2xl font-light tracking-[-0.02em]">Fix these first</h3>
-          <p className="mt-1 text-slate-500">Biggest gains first. The points are what each fix could add to your score.</p>
+          <p className="mt-1 text-slate-500">Most important first. The points are what each fix could add to your score.</p>
           <ol className="mt-6 divide-y divide-[#0e1726]/10 border-y border-[#0e1726]/10">
             {result.fixFirst.map((f, i) => (
               <li key={f.id} className="flex gap-4 py-4">
@@ -420,6 +420,9 @@ const WHAT_WE_CHECK = [
   { t: 'Results and verbs', d: 'Achievements start with a verb and carry numbers.' },
   { t: 'Length and wording', d: 'A sensible length, without filler phrases.' },
   { t: 'Keywords', d: 'With a job advert: the skills and tools it asks for, found on your resume.' },
+  { t: 'Summary', d: 'Grammar, first person, length, and sentences copied from your work history.' },
+  { t: 'Spelling and blanks', d: 'Misspelt words and unfinished text such as [X].' },
+  { t: 'Work and education details', d: 'A location for each job and school, newest entries first, and a postal or ZIP code where your country uses one.' },
   { t: 'Years and education', d: 'With a job advert: whether your dates and qualifications meet what it asks.' },
 ];
 
