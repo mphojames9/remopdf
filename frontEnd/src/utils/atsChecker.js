@@ -39,7 +39,8 @@
 */
 
 import { norm, matchTerm, hasResultFigure, stripMarkup, scoreLabel } from '../components/Resume/Sections/atsScore.js';
-import { blocksToText } from './resumeTextParser.js';
+import { findErrors } from './resumeErrors.js';
+import { blocksToText, parseResumeBlocks } from './resumeTextParser.js';
 import { PLACEHOLDER_RE } from './placeholders.js';
 
 const clamp01 = (n) => Math.max(0, Math.min(1, n));
@@ -385,6 +386,7 @@ const check = (id, label, ok, detail, fix, pts = 1) => ({ id, label, ok: clamp01
 const WEIGHTS_RESUME = { contact: 14, sections: 24, readable: 16, dates: 10, results: 14, verbs: 6, length: 10, wording: 6 };
 const WEIGHTS_JOB = { keywords: 40, title: 5, contact: 8, sections: 13, readable: 9, dates: 5, results: 8, verbs: 3, length: 5, wording: 4 };
 
+const POSTAL_RE = /(?:postal code\s*:?|gauteng|western cape|eastern cape|northern cape|north west|free state|limpopo|mpumalanga|kwazulu-natal|johannesburg|pretoria|cape town|durban|south africa)[\s,]+\d{4}\b/i;
 const EMAIL_RE = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i;
 const LINK_RE = /(?:linkedin\.com|github\.com|gitlab\.com|behance\.net|portfolio|https?:\/\/|www\.)/i;
 const LOCATION_RE = /\b[A-Z][a-zA-Z]+(?:\s[A-Z][a-zA-Z]+)*,\s*[A-Z][a-zA-Z]+(?:\s[A-Z][a-zA-Z]+)*\b|\bSouth Africa\b|\b(?:Gauteng|Western Cape|KwaZulu-Natal|Eastern Cape|Free State|Limpopo|Mpumalanga|North West|Northern Cape)\b/;
@@ -413,7 +415,24 @@ function orderColumns(blocks) {
   return size(far) > size(near) ? [...far, ...near] : [...near, ...far];
 }
 
-export function analyzeResume({ text, jobText = '', jobTitle = '', jobKeywords = null, blocks = null, layout = null, now = new Date() } = {}) {
+// What findErrors needs, read back out of the file's text.
+function recordsFrom(input, lines, contactText) {
+  const parsed = parseResumeBlocks(input) || {};
+  const when = (month, year) => (Number(year) ? Number(year) * 12 + (Number(month) || 1) : null);
+  // The line naming the school or employer, with a place after a divider ("University · New Brunswick, Canada").
+  const placedOnLine = (name) => {
+    const line = name && lines.find((l) => l.includes(name));
+    return Boolean(line && /[·|,–-]\s*\p{Lu}/u.test(line.slice(line.indexOf(name) + name.length)));
+  };
+  return {
+    postalCode: Boolean(parsed.personal?.postalCode) || POSTAL_RE.test(contactText),
+    jobs: (parsed.experiences || []).map((j) => ({ name: j.employer || j.title, placed: Boolean(j.location || j.remote) || placedOnLine(j.employer), when: when(j.startMonth, j.startYear) })),
+    schools: (parsed.educations || parsed.education || []).filter((e) => e.institution).map((e) => ({ name: e.institution, placed: Boolean(e.location) || placedOnLine(e.institution), when: when(e.gradMonth, e.gradYear) })),
+    prose: [parsed.summary, ...(parsed.experiences || []).map((j) => j.achievements), ...(parsed.educations || []).map((e) => e.achievements), (parsed.skills || []).map((s) => (typeof s === 'string' ? s : s.text)).join(', ')],
+  };
+}
+
+export function analyzeResume({ records = null, speller = null, text, jobText = '', jobTitle = '', jobKeywords = null, blocks = null, layout = null, now = new Date() } = {}) {
   const switches = columnSwitches(blocks);
   const source = String((switches > 0 ? blocksToText(orderColumns(blocks)) : text) || '').replace(/\r/g, '');
   // An address broken after the "@" is joined to be read, and reported below.
@@ -505,9 +524,15 @@ export function analyzeResume({ text, jobText = '', jobTitle = '', jobKeywords =
   const topStyle = [...styles.entries()].sort((a, b) => b[1] - a[1])[0];
   const consistent = !ranges.length || ranges.length === 1 || topStyle[1] / ranges.length >= 0.8;
   const monthNamed = ranges.length > 0 && ranges.filter((r) => r.startStyle === 'month name').length / ranges.length >= 0.5;
+  // Education and other dates must be written the same way as the job dates. Figures, then full or short month names.
+  const dated = lines.join('\n');
+  const numbered = (dated.match(/\b(?:0?[1-9]|1[0-2])[\s/.-](?:19|20)\d{2}\b/g) || []).length;
+  const long = (dated.match(/\b(?:January|February|March|April|June|July|August|September|October|November|December)\s+(?:19|20)\d{2}\b/g) || []).length;
+  const short = (dated.match(/\b(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s+(?:19|20)\d{2}\b/g) || []).length;
+  const mixed = (numbered && (long || short)) || (long && short);
   const datePart = makePart('dates', 'Dates', [
     check('present', 'Dates on your jobs', ranges.length ? 1 : 0, ranges.length ? `${plural(ranges.length, 'date range')} found` : 'No date ranges like “Jan 2021 – Present” found', 'Put a start and end date (month and year) on every job.', 3),
-    check('consistent', 'One date format', ranges.length ? (consistent ? 1 : 0.4) : 0, !ranges.length ? 'Nothing to compare yet' : consistent ? 'The same style throughout' : 'A mix of date styles', 'Use one date style everywhere, such as “Jan 2021 – Mar 2023”.', 2),
+    check('consistent', 'One date format', ranges.length ? (consistent && !mixed ? 1 : 0.4) : 0, !ranges.length ? 'Nothing to compare yet' : consistent && !mixed ? 'The same style throughout' : 'A mix of date styles', 'Use one date style everywhere, such as “Jan 2021 – Mar 2023”.', 2),
     check('monthname', 'Month and year', ranges.length ? (monthNamed ? 1 : 0.5) : 0, !ranges.length ? 'Nothing to compare yet' : monthNamed ? 'Month names used' : 'Mostly years or numbers only', 'Write the month as a word and the year as four digits: “Jan 2021”.', 1),
   ]);
 
@@ -675,6 +700,15 @@ export function analyzeResume({ text, jobText = '', jobTitle = '', jobKeywords =
     const c = wording.checks[0];
     const gain = Math.max(1, Math.round((weights.wording * c.pts) / wording.checks.reduce((n, x) => n + x.pts, 0)));
     fixFirst = [{ id: 'blanks', label: c.label, gain, text: c.fix }, ...fixFirst.filter((f) => f.id !== 'wording')].slice(0, 5);
+  }
+  // Errors a reviewer would mark: each takes its points off the total.
+  const facts = records || (hasExp || hasEdu ? recordsFrom(blocks || raw, lines, `${head}\n${headerText}`) : null);
+  const errors = facts ? findErrors({ ...facts, speller }) : [];
+  if (errors.length) {
+    const lost = Math.min(15, errors.reduce((n, e) => n + e.points, 0));
+    score = Math.max(0, score - lost);
+    ordered.push({ id: 'errors', label: 'Errors to fix', weight: 0, penalty: lost, value: 1 - lost / 15, checks: errors.map((e) => check(e.id, e.label, 0, e.detail, e.fix, e.points)) });
+    fixFirst = [...fixFirst, ...errors.map((e) => ({ id: `errors.${e.id}`, label: e.label, gain: e.points, text: e.fix }))].slice(0, 10);
   }
   const strengths = ordered.filter((p) => p.value >= 0.85).map((p) => p.label);
 

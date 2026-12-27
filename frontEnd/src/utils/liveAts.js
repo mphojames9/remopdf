@@ -73,7 +73,7 @@ export function resumeToBlocks(data, { hiddenSections = [] } = {}) {
   };
 
   const name = [str(p.firstName), str(p.lastName)].filter(Boolean).join(' ');
-  const place = [str(p.city), str(p.province)].filter(Boolean).join(', ');
+  const place = [str(p.city), str(p.province), str(p.postalCode)].filter(Boolean).join(', ');
   const sites = (Array.isArray(p.websites) ? p.websites : []).map((w) => str(typeof w === 'string' ? w : w && (w.url || w.href || w.value))).filter(Boolean);
   const contact = [place, str(p.email), str(p.phone), ...sites].filter(Boolean).join(' | ');
   add('header', '', [name, contact, str(p.profession)]);
@@ -247,7 +247,23 @@ export function readingOrder(data, hiddenSections) {
   }));
 }
 
-export function analyzeBuilder({ data, template, hiddenSections = [], now = new Date() } = {}) {
+// The same facts the checker reads out of a file, taken straight from the builder's fields.
+function builderRecords(data, hiddenSections) {
+  const d = data || {};
+  const hidden = new Set(hiddenSections);
+  const at = (month, year) => (Number(year) ? Number(year) * 12 + (Number(month) || 1) : null);
+  const jobs = (Array.isArray(d.experiences) ? d.experiences : []).filter((j) => j && (str(j.title) || str(j.employer)));
+  const schools = (Array.isArray(d.education) ? d.education : []).filter((e) => e && (str(e.institution) || str(e.degree)));
+  return {
+    postalCode: Boolean(str(d.personal?.postalCode)),
+    jobs: jobs.map((j) => ({ name: str(j.employer) || str(j.title), placed: Boolean(str(j.location) || j.remote), when: at(j.startMonth, j.startYear) })),
+    schools: schools.map((e) => ({ name: str(e.institution) || str(e.degree), placed: Boolean(str(e.location)), when: at(e.gradMonth, e.gradYear) })),
+    prose: [hidden.has('summary') ? '' : textOf(d.summary), ...jobs.map((j) => textOf(j.achievements)), ...schools.map((e) => textOf(e.achievements)),
+      hidden.has('skills') ? '' : (Array.isArray(d.skills) ? d.skills : []).map((s) => str(s && (typeof s === 'string' ? s : s.text))).join(', ')],
+  };
+}
+
+export function analyzeBuilder({ data, template, hiddenSections = [], speller = null, now = new Date() } = {}) {
   const text = resumeToCheckerText(data, { hiddenSections });
   const target = data && data.jobTarget;
   const jobText = jobTextFromTarget(target);
@@ -259,6 +275,8 @@ export function analyzeBuilder({ data, template, hiddenSections = [], now = new 
   const title = pickTitle(target && target.title, text);
 
   const result = analyzeResume({
+    records: builderRecords(data, hiddenSections),
+    speller,
     text,
     jobText,
     jobTitle: title.chosen,

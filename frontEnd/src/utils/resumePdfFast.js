@@ -17,6 +17,7 @@
 // A resume with characters those fonts cannot write (Cyrillic, Arabic, Chinese, emoji ...) makes buildFastAtsPdf throw
 // FastPdfUnsupportedError, and the caller uses the template-design export for that resume instead.
 
+import { formatDate } from '../components/Resume/Sections/dateFormat.js';
 import { PDFDocument, PDFString, StandardFonts, rgb } from 'pdf-lib';
 import { parseBlocks, parseInlineRuns } from '../components/Resume/Sections/richTextParse.js';
 import { formatRange } from '../components/Resume/Sections/dateFormat.js';
@@ -296,9 +297,9 @@ function linkFor(text) {
 
 // "Jan 2020 – Present" for one job (same rule the templates use).
 function jobDatesText(job) {
-  const start = [job.startMonth, job.startYear].filter(Boolean).join(' ');
+  const start = formatDate([job.startMonth, job.startYear].filter(Boolean).join(' '));
   if (!start) return '';
-  const end = job.current ? 'Present' : [job.endMonth, job.endYear].filter(Boolean).join(' ');
+  const end = job.current ? 'Present' : formatDate([job.endMonth, job.endYear].filter(Boolean).join(' '));
   return end ? `${start} \u2013 ${end}` : start;
 }
 
