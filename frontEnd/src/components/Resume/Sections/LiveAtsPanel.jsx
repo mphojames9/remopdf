@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { analyzeBuilder, diffAnalysis } from '../../../utils/liveAts';
+import { loadSpeller } from '../../../utils/resumeErrors';
 
 /*
   Live ATS score: the checker's score out of 100, kept up to date while the person writes.
@@ -83,7 +84,7 @@ function Area({ part, jumpTo, step, onGoToStep }) {
             <span className={`block h-full rounded-full ${pct >= 85 ? 'bg-emerald-500' : pct >= 50 ? 'bg-amber-500' : 'bg-[#d9856b]'}`} style={{ width: `${pct}%` }} />
           </span>
         </span>
-        <span className="shrink-0 text-[12.5px] font-semibold tabular-nums text-slate-700">{earned} <span className="font-normal text-slate-400">of {part.weight}</span></span>
+        <span className="shrink-0 text-[12.5px] font-semibold tabular-nums text-slate-700">{part.penalty ? `−${part.penalty}` : <>{earned} <span className="font-normal text-slate-400">of {part.weight}</span></>}</span>
       </summary>
       <ul className="space-y-3 px-4 pb-4 pl-[3.1rem] pr-4 sm:pr-5">
         {part.checks.map((c) => (
@@ -149,9 +150,9 @@ function Writing({ help }) {
 
 const SECTION_NAMES = { summary: 'Summary', experience: 'Experience', education: 'Education', skills: 'Skills', projects: 'Projects', certificates: 'Certificates', languages: 'Languages', interests: 'Interests', references: 'References' };
 
-const run = (data, template, hiddenSections) => {
+const run = (data, template, hiddenSections, speller = null) => {
   try {
-    return { result: analyzeBuilder({ data, template, hiddenSections }), data, template, hiddenSections };
+    return { result: analyzeBuilder({ data, template, hiddenSections, speller }), data, template, hiddenSections };
   } catch {
     return null; // a scoring problem must never break writing: the last result stays on screen
   }
@@ -162,10 +163,13 @@ export default function LiveAtsPanel({ data, template, hiddenSections, step, onG
   const [state, setState] = useState(() => ({ shown: run(data, template, hiddenSections), feed: [] }));
   const [open, setOpen] = useState(null); // null = open on the last step, one line elsewhere
 
+  const [speller, setSpeller] = useState(null);
+  useEffect(() => { loadSpeller().then((s) => setSpeller(() => s)); }, []);
+
   // Score again a moment after the last change, so scoring never gets in the way of the keyboard.
   useEffect(() => {
     const t = setTimeout(() => {
-      const next = run(data, template, hiddenSections);
+      const next = run(data, template, hiddenSections, speller);
       if (!next) return;
       setState((cur) => {
         const before = cur.shown && cur.shown.result;
@@ -178,7 +182,7 @@ export default function LiveAtsPanel({ data, template, hiddenSections, step, onG
       });
     }, DELAY_MS);
     return () => clearTimeout(t);
-  }, [data, template, hiddenSections]);
+  }, [data, template, hiddenSections, speller]);
 
   const result = state.shown && state.shown.result;
   const feed = state.feed;
