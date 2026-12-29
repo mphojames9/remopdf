@@ -35,7 +35,7 @@ import { scoreMatch } from '../components/Resume/Sections/scoreMatch';
 import { cleanResume } from '../components/Resume/Sections/resumeDoctor';
 import PreviewLoadingOverlay from '../components/Resume/PreviewLoadingOverlay';
 import PdfProgressOverlay, { PdfSuccessToast } from '../components/Resume/PdfProgressOverlay';
-import { usePreviewGuard, PreviewShield, PreviewLockScreen } from '../components/Resume/PreviewGuard';
+import { usePreviewGuard, PreviewLockScreen } from '../components/Resume/PreviewGuard';
 import { sanitizeJobTarget, hasJobTarget } from '../components/Resume/Sections/jobMatchAI';
 import { buildResumePdf } from '../utils/resumePdf';
 import { buildResumePdfOnServer, warmResumePdfServer } from '../utils/resumePdfServer';
@@ -1321,7 +1321,6 @@ const ResumePreviewModalInner = ({ data, template, setTemplate, color, setColor,
                     </PageNumberContext.Provider>
                   </div>
                 </div>
-                {premiumAccess !== true && <PreviewShield />}
               </div>
             </div>
 
