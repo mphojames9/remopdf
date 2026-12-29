@@ -7,13 +7,11 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
     - developer tools detected   -> the whole preview is unmounted (the templates are not in the page at all)
     - screenshot shortcuts, Win key, PrintScreen, window losing focus -> the preview is hidden instantly
     - right click, copy, drag, Ctrl+S / Ctrl+U / Ctrl+P / F12 / Ctrl+Shift+I|J|C -> blocked
-    - a tiled "remopdf.site" watermark covers the pages; if it is removed or hidden the preview resets
   Premium users are never affected, and neither is `npm run dev`.
 
   Real protection is on the server: the clean PDF is only produced for Premium (see the note in the reply).
 */
 
-const SHIELD_ID = 'rp-shield';
 const STYLE_ID = 'rp-guard-style';
 const HIDE_ATTR = 'data-rp-hide';
 const POLL_MS = 900;
@@ -68,18 +66,10 @@ const pausedByDebugger = () => {
 
 const devtoolsOpen = () => looksDocked() || consoleOpen() || pausedByDebugger();
 
-const shieldIsIntact = () => {
-  const el = document.getElementById(SHIELD_ID);
-  if (!el || !el.isConnected) return false;
-  const cs = window.getComputedStyle(el);
-  return cs.display !== 'none' && cs.visibility === 'visible' && parseFloat(cs.opacity) >= 0.9 && el.offsetWidth > 0 && el.offsetHeight > 0;
-};
-
 export function usePreviewGuard(active) {
   const enabled = active && !import.meta.env?.DEV;
   const [locked, setLocked] = useState(false);
   const lockedAtRef = useRef(0);
-  const shieldSeenRef = useRef(false);
 
   const lock = useCallback(() => {
     lockedAtRef.current = Date.now();
@@ -165,8 +155,7 @@ export function usePreviewGuard(active) {
     };
   }, [enabled]);
 
-  // Developer tools and watermark tampering. While locked the preview is not mounted, so only the
-  // developer-tools check decides when it comes back (with a fresh, intact watermark).
+  // Developer tools. While locked the preview is not mounted; this check decides when it comes back.
   useEffect(() => {
     if (!enabled) {
       setLocked(false);
@@ -174,19 +163,12 @@ export function usePreviewGuard(active) {
     }
     const tick = () => {
       if (devtoolsOpen()) {
-        shieldSeenRef.current = false;
         if (!locked) lock();
         else lockedAtRef.current = Date.now();
         return;
       }
       if (locked) {
         if (Date.now() - lockedAtRef.current >= MIN_LOCK_MS) setLocked(false);
-        return;
-      }
-      if (document.getElementById(SHIELD_ID)) shieldSeenRef.current = true;
-      if (shieldSeenRef.current && !shieldIsIntact()) {
-        shieldSeenRef.current = false;
-        lock();
       }
     };
     tick();
@@ -196,31 +178,6 @@ export function usePreviewGuard(active) {
 
   return { enabled, locked: enabled && locked };
 }
-
-const SHIELD_TILE = (() => {
-  const svg =
-    '<svg xmlns="http://www.w3.org/2000/svg" width="280" height="200">' +
-    '<text x="140" y="104" text-anchor="middle" transform="rotate(-28 140 100)" ' +
-    'font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#0f172a" fill-opacity="0.11">' +
-    'remopdf.site \u00b7 preview</text></svg>';
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
-})();
-
-// Tiled watermark over the preview pages. It sits beside the pages, not inside them, so it is not in the PDF.
-export const PreviewShield = () => (
-  <div
-    id={SHIELD_ID}
-    aria-hidden="true"
-    style={{
-      position: 'absolute',
-      inset: 0,
-      zIndex: 20,
-      pointerEvents: 'none',
-      backgroundImage: SHIELD_TILE,
-      backgroundSize: '280px 200px',
-    }}
-  />
-);
 
 export const PreviewLockScreen = ({ onClose }) => (
   <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950 px-6 text-center">
