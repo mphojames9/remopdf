@@ -1,4 +1,4 @@
-import React, { useRef, useState, useCallback } from 'react';
+import React, { useRef, useState, useCallback, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import JSZip from 'jszip';
 import navLogo from '../assets/logo.webp';
@@ -27,7 +27,7 @@ const isMobile =
 
 const supportsDirectoryPicker =
   !isNative && !isMobile && typeof window !== 'undefined' && 'showDirectoryPicker' in window;
-const supportsFolderInput = !isNative && !isMobile;
+const supportsFolderInput = !isNative;
 
 // A phone cannot hold a 500MB archive in the WebView heap; the renderer
 // process gets killed long before that.
@@ -83,6 +83,26 @@ const MIME_BY_EXT = {
 };
 const mimeFor = (name) =>
   MIME_BY_EXT[String(name).split('.').pop().toLowerCase()] || 'application/octet-stream';
+
+// Two picked files or entries can share a name; number them so none is lost.
+const uniqueName = (name, used) => {
+  const dot = name.lastIndexOf('.');
+  const [stem, ext] = dot > name.lastIndexOf('/') + 1 ? [name.slice(0, dot), name.slice(dot)] : [name, ''];
+  let out = name;
+  for (let n = 2; used.has(out.toLowerCase()); n++) out = `${stem} (${n})${ext}`;
+  used.add(out.toLowerCase());
+  return out;
+};
+
+/** Turn library errors into something a person can act on. */
+const friendlyError = (err) => {
+  const msg = String(err?.message || err);
+  if (/encrypted/i.test(msg)) return 'this ZIP has a password, which is not supported yet.';
+  if (/central directory|corrupt|not a zip|invalid signature|unexpected/i.test(msg)) return 'this ZIP is damaged or incomplete. Try downloading it again.';
+  if (/NotReadableError|could not be read|NotFoundError/i.test(`${err?.name} ${msg}`)) return 'the file could not be read. Save it to your device, then pick it again.';
+  if (/memory|allocation|RangeError/i.test(`${err?.name} ${msg}`)) return 'your device ran out of memory. Try fewer or smaller files.';
+  return msg;
+};
 
 /** Strip `..`, leading slashes and drive letters out of a zip entry path. */
 const safeEntryPath = (name) =>
@@ -142,7 +162,7 @@ async function saveBlob(blob, filename, mimeOverride) {
     a.click();
     a.remove();
     // Revoking synchronously can cancel the download in some browsers.
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    setTimeout(() => URL.revokeObjectURL(url), 60000); // slow phones need time
     return 'Downloads';
   }
 
@@ -178,11 +198,11 @@ const TOKENS = `
     --zs-surface: #FFFFFF;
     --zs-surface-2: #F5F5F7;
     --zs-line: rgba(18,21,37,0.08);
-    --zs-text: #121525;
+    --zs-text: #091122;
     --zs-dim: #767187;
-    --zs-orange: #FF7A1A;
-    --zs-red: #FF2D55;
-    --zs-grad: linear-gradient(135deg, var(--zs-orange), var(--zs-red));
+    --zs-orange: #f6a96b;
+    --zs-red: #d9856b;
+    --zs-grad: linear-gradient(135deg, #091122, #1e3a8a);
     font-family: "Outfit", sans-serif;
   }
   /* A display:none input is not reliably clickable in Android WebView —
@@ -195,6 +215,17 @@ const TOKENS = `
     overflow: hidden;
     pointer-events: none;
   }
+  .zs-scope button:focus-visible, .zs-scope input:focus-visible { outline: 2px solid #d9856b; outline-offset: 3px; }
+  .zs-in { animation: zs-in .35s ease both; }
+  @keyframes zs-in { from { opacity: 0; transform: translateY(10px); } }
+  .zs-squeeze { animation: zs-squeeze 2.6s ease-in-out infinite; transform-origin: center; }
+  @keyframes zs-squeeze { 0%, 60%, 100% { transform: scale(1); } 72% { transform: scale(1.1, .84); } 84% { transform: scale(.96, 1.08); } }
+  .zs-btn { transition: transform .2s, box-shadow .2s; }
+  .zs-btn:hover { transform: translateY(-2px); }
+  .zs-btn:active { transform: scale(.96); }
+  .zs-faq { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .3s, visibility .3s; }
+  .zs-faq.open { grid-template-rows: 1fr; visibility: visible; }
+  @media (prefers-reduced-motion: reduce) { .zs-scope * { animation: none !important; transition: none !important; } }
 `;
 
 /* Circular progress ring — used instead of a bar for a native-app feel */
@@ -220,8 +251,8 @@ const RingProgress = ({ percent = 0, size = 64, stroke = 5, children }) => {
         />
         <defs>
           <linearGradient id="zsGradStroke" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#FF7A1A" />
-            <stop offset="100%" stopColor="#FF2D55" />
+            <stop offset="0%" stopColor="#f6a96b" />
+            <stop offset="100%" stopColor="#d9856b" />
           </linearGradient>
         </defs>
       </svg>
@@ -237,7 +268,7 @@ const IconBadge = ({ icon, size = 44, active = true }) => (
       width: size,
       height: size,
       background: active ? 'var(--zs-grad)' : 'var(--zs-surface-2)',
-      boxShadow: active ? '0 8px 20px -6px rgba(255,45,85,0.35)' : 'none',
+      boxShadow: active ? '0 8px 20px -6px rgba(30,58,138,0.35)' : 'none',
     }}
   >
     <i className={`fa-solid ${icon} ${active ? 'text-white' : ''}`} style={{ fontSize: size * 0.4, color: active ? '#fff' : 'var(--zs-dim)' }} />
@@ -251,7 +282,7 @@ const PrimaryButton = ({ onClick, disabled, busy, icon, label, busyLabel }) => (
     className="w-full h-16 rounded-[1.5rem] text-white text-[15px] font-bold flex items-center justify-center gap-3 transition-all duration-200 active:scale-[0.97] disabled:opacity-40 disabled:active:scale-100"
     style={{
       background: 'var(--zs-grad)',
-      boxShadow: disabled ? 'none' : '0 14px 30px -10px rgba(255,45,85,0.45)',
+      boxShadow: disabled ? 'none' : '0 14px 30px -10px rgba(30,58,138,0.45)',
     }}
   >
     {busy ? (
@@ -268,18 +299,34 @@ const PrimaryButton = ({ onClick, disabled, busy, icon, label, busyLabel }) => (
   </button>
 );
 
-/* Big tappable target used for both empty states — icon-led, near no copy */
-const TapTarget = ({ icon, label, onClick }) => (
-  <button onClick={onClick} className="w-full flex flex-col items-center py-10 active:scale-[0.98] transition-transform duration-200">
+/* Empty state for both tabs: icon, short explanation, pick buttons, drop zone */
+const DropCard = ({ icon, title, text, actions, onFiles }) => {
+  const [over, setOver] = useState(false);
+  return (
     <div
-      className="w-28 h-28 rounded-full flex items-center justify-center mb-4 relative"
-      style={{ background: 'var(--zs-surface-2)', border: '1.5px dashed rgba(255,122,26,0.45)' }}
+      onDragOver={(e) => { e.preventDefault(); setOver(true); }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => { e.preventDefault(); setOver(false); onFiles(Array.from(e.dataTransfer.files)); }}
+      className="flex flex-col items-center text-center rounded-3xl px-5 py-8 transition-all duration-200"
+      style={{ border: `1.5px dashed ${over ? '#d9856b' : 'rgba(30,58,138,0.2)'}`, background: over ? 'rgba(246,169,107,0.1)' : '#fff' }}
     >
-      <i className={`fa-solid ${icon} text-3xl relative`} style={{ color: '#FF6A1A' }} />
+      <div className="w-24 h-24 rounded-3xl flex items-center justify-center mb-5" style={{ background: 'var(--zs-grad)' }}>
+        <i className={`fa-solid ${icon} zs-squeeze text-4xl`} style={{ color: '#f6a96b' }} />
+      </div>
+      <h2 className="text-2xl font-bold" style={{ color: 'var(--zs-text)' }}>{title}</h2>
+      <p className="mt-2 mb-6 text-[14px] leading-relaxed" style={{ color: 'var(--zs-dim)' }}>{text}</p>
+      <div className="flex flex-col items-center gap-3">
+        {actions.map((a) => (
+          <button key={a.label} onClick={a.onClick} className="zs-btn h-12 px-7 rounded-2xl text-white text-[15px] font-bold flex items-center gap-2.5"
+            style={{ background: 'var(--zs-grad)', boxShadow: '0 12px 24px -12px rgba(30,58,138,0.7)' }}>
+            <i className={`fa-solid ${a.icon}`} style={{ color: '#f6a96b' }} />
+            {a.label}
+          </button>
+        ))}
+      </div>
     </div>
-    <span className="text-[13px] font-semibold" style={{ color: 'var(--zs-dim)' }}>{label}</span>
-  </button>
-);
+  );
+};
 
 /* Inline status line — on device there is no console, so failures have to be
    visible in the UI or the app just looks broken. */
@@ -288,7 +335,7 @@ const StatusLine = ({ error, notice }) => {
   return (
     <p
       className="mt-3 text-[12px] font-semibold leading-relaxed text-center"
-      style={{ color: error ? '#FF2D55' : 'var(--zs-dim)' }}
+      style={{ color: error ? '#b4432a' : 'var(--zs-dim)' }}
     >
       <i className={`fa-solid ${error ? 'fa-circle-exclamation' : 'fa-circle-check'} mr-1.5`} />
       {error || notice}
@@ -301,16 +348,17 @@ const StatusLine = ({ error, notice }) => {
 /* ---------------------------------------------------------------------- */
 const ZipPanel = () => {
   const inputRef = useRef(null);
+  const folderRef = useRef(null);
   const [files, setFiles] = useState([]);
   const [folderName, setFolderName] = useState('');
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [result, setResult] = useState(null); // the finished ZIP, kept for re-download
 
-  const handlePick = (e) => {
+  const addFiles = (picked) => {
     try {
-      const picked = Array.from(e.target.files || []);
       if (!picked.length) return;
 
       const total = picked.reduce((sum, f) => sum + (f.size || 0), 0);
@@ -328,19 +376,33 @@ const ZipPanel = () => {
         root ||
         (picked.length === 1 ? picked[0].name.replace(/\.[^.]+$/, '') : 'archive');
 
+      setResult(null);
       setFiles(picked);
       setFolderName(base || 'archive');
       setError('');
       setNotice('');
     } catch (err) {
       setError(`Could not read that selection: ${err?.message || err}`);
-    } finally {
-      // Lets the user re-pick the same files after a reset.
-      if (e.target) e.target.value = '';
     }
   };
 
+  const handlePick = (e) => {
+    addFiles(Array.from(e.target.files || []));
+    e.target.value = ''; // lets the same files be picked again
+  };
+
+  // Ctrl+V / Cmd+V adds files from the clipboard
+  useEffect(() => {
+    const onPaste = (e) => {
+      const pasted = Array.from(e.clipboardData?.files || []);
+      if (pasted.length && !busy) addFiles(pasted);
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [busy]);
+
   const reset = () => {
+    setResult(null);
     setFiles([]);
     setFolderName('');
     setProgress(0);
@@ -357,12 +419,13 @@ const ZipPanel = () => {
     setNotice('');
     try {
       const zip = new JSZip();
+      const used = new Set();
 
       // Phase 1 (0-40%): pull the bytes out of every picked file exactly once.
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
         const buffer = await readFileOnce(file);
-        zip.file(file.webkitRelativePath || file.name, buffer);
+        zip.file(uniqueName(file.webkitRelativePath || file.name || `file_${i + 1}`, used), buffer);
         setProgress(Math.round(((i + 1) / files.length) * 40));
       }
 
@@ -372,47 +435,45 @@ const ZipPanel = () => {
         (meta) => setProgress(40 + Math.round(meta.percent * 0.6))
       );
 
-      const where = await saveBlob(blob, `${folderName || 'archive'}.zip`, 'application/zip');
-      setNotice(`Saved ${formatBytes(blob.size)} to ${where}`);
+      const name = `${folderName.trim().replace(/(\.zip)+$/i, '') || 'archive'}.zip`;
+      setResult({ blob, name });
+      setNotice(`${name} is ready (${formatBytes(blob.size)}). Tap Download ZIP.`);
     } catch (err) {
       console.error('Zip failed:', err);
-      setError(`Zip failed: ${err?.message || err}`);
+      setError(`Zip failed: ${friendlyError(err)}`);
     } finally {
       setBusy(false);
     }
   }, [files, folderName]);
 
+  // Runs straight from a tap, so mobile browsers do not block it.
+  const download = async () => {
+    setError('');
+    try {
+      const where = await saveBlob(result.blob, result.name, 'application/zip');
+      setNotice(isNative ? `Saved to ${where}` : 'Download started. Check your Downloads.');
+    } catch (err) {
+      setError(`Download failed: ${friendlyError(err)}`);
+    }
+  };
+
   const totalSize = files.reduce((sum, f) => sum + f.size, 0);
 
   return (
     <div>
-      {/* Android's file chooser ignores webkitdirectory, so native builds pick
-          multiple files instead of a folder. */}
-      {supportsFolderInput ? (
-        <input
-          ref={inputRef}
-          type="file"
-          webkitdirectory=""
-          directory=""
-          multiple
-          onChange={handlePick}
-          className="zs-file-input"
-        />
-      ) : (
-        <input
-          ref={inputRef}
-          type="file"
-          multiple
-          onChange={handlePick}
-          className="zs-file-input"
-        />
-      )}
+      <input ref={inputRef} type="file" multiple onChange={handlePick} className="zs-file-input" />
+      <input ref={folderRef} type="file" webkitdirectory="" directory="" multiple onChange={handlePick} className="zs-file-input" />
 
       {!files.length ? (
-        <TapTarget
-          icon={supportsFolderInput ? 'fa-folder-plus' : 'fa-file-circle-plus'}
-          label={supportsFolderInput ? 'Tap to pick a folder' : 'Tap to pick files'}
-          onClick={() => inputRef.current?.click()}
+        <DropCard
+          icon="fa-file-zipper"
+          title="Create a ZIP file"
+          text="Choose or drop your files and get one ZIP to download."
+          onFiles={addFiles}
+          actions={[
+            { label: 'Choose files', icon: 'fa-upload', onClick: () => inputRef.current?.click() },
+            ...(supportsFolderInput ? [{ label: 'Choose folder', icon: 'fa-folder-open', onClick: () => folderRef.current?.click() }] : []),
+          ]}
         />
       ) : (
         <div className="rounded-2xl p-4 flex items-center gap-3" style={{ background: 'var(--zs-surface-2)' }}>
@@ -438,13 +499,18 @@ const ZipPanel = () => {
       )}
 
       {files.length > 0 && (
-        <div className="mt-5">
+        <div className="mt-5 zs-in">
+          <label className="block mb-4 text-[13px] font-semibold" style={{ color: 'var(--zs-dim)' }}>
+            ZIP file name
+            <input value={folderName} onChange={(e) => { setResult(null); setNotice(''); setFolderName(e.target.value.replace(/[\\/:*?"<>|]/g, '')); }} disabled={busy}
+              className="mt-1.5 w-full h-12 rounded-xl border border-slate-200 px-4 text-[16px] text-slate-900" />
+          </label>
           <PrimaryButton
-            onClick={handleZip}
+            onClick={result ? download : handleZip}
             disabled={busy}
             busy={busy}
-            icon="fa-file-zipper"
-            label="Zip it"
+            icon={result ? 'fa-download' : 'fa-file-zipper'}
+            label={result ? 'Download ZIP' : 'Zip it'}
             busyLabel="Zipping…"
           />
         </div>
@@ -467,9 +533,8 @@ const UnzipPanel = () => {
   const [notice, setNotice] = useState('');
   const [extracted, setExtracted] = useState([]);
 
-  const handlePick = (e) => {
+  const addZip = (file) => {
     try {
-      const file = e.target.files?.[0];
       if (!file) return;
 
       // Android providers report zips as application/zip,
@@ -494,9 +559,12 @@ const UnzipPanel = () => {
       setNotice('');
     } catch (err) {
       setError(`Could not read that file: ${err?.message || err}`);
-    } finally {
-      if (e.target) e.target.value = '';
     }
+  };
+
+  const handlePick = (e) => {
+    addZip(e.target.files?.[0]);
+    e.target.value = '';
   };
 
   const reset = () => {
@@ -531,7 +599,16 @@ const UnzipPanel = () => {
       // Single read of the content:// stream, then work from memory.
       const buffer = await readFileOnce(zipFile);
       const zip = await JSZip.loadAsync(buffer);
-      const entries = Object.values(zip.files).filter((entry) => !entry.dir);
+      // Skip the hidden helper files that Macs add to ZIPs
+      const entries = Object.values(zip.files).filter(
+        (entry) => !entry.dir && !/(^|\/)(__MACOSX\/|\.DS_Store$)/.test(entry.name)
+      );
+      // A small ZIP can expand hugely and crash the tab, so check first
+      const expanded = entries.reduce((sum, e) => sum + (e._data?.uncompressedSize || 0), 0);
+      if (expanded > MAX_ZIP_MB * 1024 * 1024) {
+        setError(`The files inside add up to ${formatBytes(expanded)}. The limit is ${MAX_ZIP_MB}MB.`);
+        return;
+      }
 
       if (!entries.length) {
         setError('That archive is empty.');
@@ -580,12 +657,13 @@ const UnzipPanel = () => {
          Mobile browsers block downloads that the person did not tap for, so
          prepare the files now and let each tap start its own download.     */
       const ready = [];
+      const used = new Set();
       for (let i = 0; i < entries.length; i++) {
         const path = safeEntryPath(entries[i].name) || `file_${i + 1}`;
         const data = await entries[i].async('blob');
         ready.push({
           path,
-          name: path.replace(/\//g, '__'),
+          name: uniqueName(path.replace(/\//g, '__'), used),
           blob: new Blob([data], { type: mimeFor(path) }),
           saved: false,
         });
@@ -595,7 +673,7 @@ const UnzipPanel = () => {
       setNotice(`${ready.length} ${ready.length === 1 ? 'file' : 'files'} ready. Tap a file to download it.`);
     } catch (err) {
       console.error('Unzip failed:', err);
-      setError(`Unzip failed: ${err?.message || err}`);
+      setError(`Unzip failed: ${friendlyError(err)}`);
     } finally {
       setBusy(false);
     }
@@ -607,7 +685,7 @@ const UnzipPanel = () => {
       await saveBlob(item.blob, item.name, item.blob.type);
       setExtracted((list) => list.map((f, i) => (i === index ? { ...f, saved: true } : f)));
     } catch (err) {
-      setError(`Download failed: ${err?.message || err}`);
+      setError(`Download failed: ${friendlyError(err)}`);
     }
   };
 
@@ -624,7 +702,13 @@ const UnzipPanel = () => {
       />
 
       {!zipFile ? (
-        <TapTarget icon="fa-file-zipper" label="Tap to pick a .zip" onClick={() => inputRef.current?.click()} />
+        <DropCard
+          icon="fa-box-open"
+          title="Extract a ZIP file"
+          text="Choose or drop a .zip and get the files inside it."
+          onFiles={(list) => !busy && addZip(list[0])}
+          actions={[{ label: 'Choose ZIP file', icon: 'fa-upload', onClick: () => inputRef.current?.click() }]}
+        />
       ) : (
         <div className="rounded-2xl p-4 flex items-center gap-3" style={{ background: 'var(--zs-surface-2)' }}>
           {busy ? (
@@ -664,7 +748,7 @@ const UnzipPanel = () => {
       {extracted.length > 0 && (
         <ul className="mt-4 space-y-2">
           {extracted.map((f, i) => (
-            <li key={`${f.path}-${i}`}>
+            <li key={`${f.path}-${i}`} className="zs-in" style={{ animationDelay: `${Math.min(i, 8) * 50}ms` }}>
               <button
                 onClick={() => downloadOne(i)}
                 className="w-full flex items-center gap-3 rounded-xl px-3 py-3 text-left active:scale-[0.98] transition-transform"
@@ -674,7 +758,7 @@ const UnzipPanel = () => {
                   <span className="block text-[13px] font-bold break-all" style={{ color: 'var(--zs-text)' }}>{f.path}</span>
                   <span className="block text-[11px] font-medium" style={{ color: 'var(--zs-dim)' }}>{formatBytes(f.blob.size)}</span>
                 </span>
-                <i className={`fa-solid ${f.saved ? 'fa-circle-check' : 'fa-download'} shrink-0`} style={{ color: '#FF6A1A' }} />
+                <i className={`fa-solid ${f.saved ? 'fa-circle-check' : 'fa-download'} shrink-0`} style={{ color: '#1e3a8a' }} />
               </button>
             </li>
           ))}
@@ -688,30 +772,47 @@ const UnzipPanel = () => {
 /* SEGMENTED TAB SWITCH                                                    */
 /* ---------------------------------------------------------------------- */
 const TabSwitch = ({ tab, setTab }) => (
-  <div className="grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl" style={{ background: 'var(--zs-surface-2)' }}>
-    {[
-      { id: 'zip', icon: 'fa-file-zipper', label: 'Zip' },
-      { id: 'unzip', icon: 'fa-box-open', label: 'Unzip' },
-    ].map((t) => {
-      const active = tab === t.id;
-      return (
-        <button
-          key={t.id}
-          onClick={() => setTab(t.id)}
-          className="h-12 rounded-xl flex items-center justify-center gap-2 text-[14px] font-bold transition-all duration-200"
-          style={{
-            background: active ? 'var(--zs-grad)' : 'transparent',
-            color: active ? '#fff' : 'var(--zs-dim)',
-            boxShadow: active ? '0 8px 18px -8px rgba(255,45,85,0.4)' : 'none',
-          }}
-        >
-          <i className={`fa-solid ${t.icon}`} />
-          <span>{t.label}</span>
-        </button>
-      );
-    })}
+  <div className="relative grid grid-cols-2 p-1.5 rounded-full bg-slate-100">
+    <span aria-hidden="true" className="absolute top-1.5 bottom-1.5 left-1.5 w-[calc(50%-0.375rem)] rounded-full transition-transform duration-300"
+      style={{ background: 'var(--zs-grad)', transform: tab === 'unzip' ? 'translateX(100%)' : 'none' }} />
+    {[{ id: 'zip', label: 'Create ZIP' }, { id: 'unzip', label: 'Extract ZIP' }].map((t) => (
+      <button key={t.id} onClick={() => setTab(t.id)} aria-pressed={tab === t.id}
+        className="relative h-11 rounded-full text-[14px] font-bold transition-colors duration-300"
+        style={{ color: tab === t.id ? '#fff' : 'var(--zs-dim)' }}>
+        {t.label}
+      </button>
+    ))}
   </div>
 );
+
+const FAQS = [
+  ['Are my files uploaded to a server?', 'No. Your files are zipped and unzipped on your own device.'],
+  ['Is there a size limit?', `Yes, ${MAX_ZIP_MB}MB. Older phones may struggle with less than that.`],
+  ['Can I open password-protected ZIPs?', 'Not yet. Only ZIP files without a password can be extracted.'],
+];
+
+const Faq = () => {
+  const [open, setOpen] = useState(-1);
+  return (
+    <section className="mt-10">
+      <h2 className="text-2xl font-bold text-center mb-5" style={{ color: 'var(--zs-text)' }}>Common questions</h2>
+      <div className="rounded-3xl bg-white border border-slate-200 px-5 divide-y divide-slate-100">
+        {FAQS.map(([q, a], i) => (
+          <div key={q}>
+            <button onClick={() => setOpen(open === i ? -1 : i)} aria-expanded={open === i}
+              className="w-full flex items-center justify-between gap-4 py-4 text-left text-[15px] font-semibold text-slate-900">
+              {q}
+              <i className={`fa-solid fa-chevron-down text-xs text-[#1e3a8a] transition-transform duration-300 ${open === i ? 'rotate-180' : ''}`} />
+            </button>
+            <div className={`zs-faq ${open === i ? 'open' : ''}`}>
+              <div className="overflow-hidden"><p className="pb-4 text-[14px] leading-relaxed text-slate-500">{a}</p></div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+};
 
 /* ---------------------------------------------------------------------- */
 /* FULL-WIDTH BRAND HEADER                                                 */
@@ -719,13 +820,13 @@ const TabSwitch = ({ tab, setTab }) => (
 // Same top bar as the Invoice Builder: dark bar, logo that goes home, divider,
 // page title, and a fine amber hairline along the bottom edge.
 const BrandHeader = () => (
-  <header className="sticky top-0 z-[70] bg-slate-900/95 backdrop-blur-xl border-b border-white/10">
+  <header className="sticky top-0 z-[70] bg-[#091122]/95 backdrop-blur-xl border-b border-white/10">
     <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
       <div className="flex items-center gap-4 min-w-0">
         <Link
           to="/"
           aria-label="RemoPDF home"
-          className="group shrink-0 flex items-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-300"
+          className="group shrink-0 flex items-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f6a96b]"
         >
           <img
             src={navLogo}
@@ -739,7 +840,7 @@ const BrandHeader = () => (
       </div>
     </div>
     {/* Fine amber hairline along the bottom edge */}
-    <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 -bottom-px h-px bg-gradient-to-r from-transparent via-amber-400/60 to-transparent" />
+    <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 -bottom-px h-px bg-gradient-to-r from-transparent via-[#d9856b]/60 to-transparent" />
   </header>
 );
 
@@ -762,9 +863,9 @@ const FOOTER_POINTS = [
 ];
 
 const SiteFooter = () => (
-  <footer className="relative mt-auto w-full bg-slate-900 text-white">
+  <footer className="relative mt-auto w-full bg-[#091122] text-white">
     {/* Fine amber hairline along the top edge */}
-    <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-amber-400/60 to-transparent" />
+    <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#d9856b]/60 to-transparent" />
 
     <div
       className="max-w-5xl mx-auto px-4 sm:px-6 pt-8"
@@ -776,8 +877,8 @@ const SiteFooter = () => (
             key={point.title}
             className="flex items-start gap-3.5 rounded-2xl border border-white/10 bg-white/[0.04] p-4"
           >
-            <span className="w-10 h-10 shrink-0 rounded-xl flex items-center justify-center bg-gradient-to-br from-amber-300/20 to-amber-400/5 border border-amber-300/20">
-              <i className={`fa-solid ${point.icon} text-sm text-amber-300`} />
+            <span className="w-10 h-10 shrink-0 rounded-xl flex items-center justify-center bg-gradient-to-br from-[#f6a96b]/20 to-[#d9856b]/5 border border-[#f6a96b]/20">
+              <i className={`fa-solid ${point.icon} text-sm text-[#f6a96b]`} />
             </span>
             <div className="min-w-0">
               <p className="text-[13px] font-bold tracking-tight text-white/95">{point.title}</p>
@@ -791,7 +892,7 @@ const SiteFooter = () => (
         <Link
           to="/"
           aria-label="RemoPDF home"
-          className="shrink-0 flex items-center rounded-lg opacity-80 hover:opacity-100 transition-opacity duration-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-300"
+          className="shrink-0 flex items-center rounded-lg opacity-80 hover:opacity-100 transition-opacity duration-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f6a96b]"
         >
           <img src={navLogo} alt="RemoPDF" draggable={false} className="h-6 w-auto block" />
         </Link>
@@ -822,8 +923,10 @@ export default function ZipTool() {
           className="mt-5 rounded-[1.75rem] p-5"
           style={{ background: 'var(--zs-surface)', border: '1px solid var(--zs-line)', boxShadow: '0 20px 45px -25px rgba(18,21,37,0.15)' }}
         >
-          {tab === 'zip' ? <ZipPanel /> : <UnzipPanel />}
+          <div key={tab} className="zs-in">{tab === 'zip' ? <ZipPanel /> : <UnzipPanel />}</div>
         </div>
+
+        <Faq />
       </div>
 
       <SiteFooter />
