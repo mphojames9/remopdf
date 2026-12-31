@@ -196,13 +196,11 @@ const TOKENS = `
   .zs-scope {
     --zs-bg: #FFFFFF;
     --zs-surface: #FFFFFF;
-    --zs-surface-2: #F5F5F7;
+    --zs-surface-2: #f1f5f9;
     --zs-line: rgba(18,21,37,0.08);
-    --zs-text: #091122;
-    --zs-dim: #767187;
-    --zs-orange: #f6a96b;
-    --zs-red: #d9856b;
-    --zs-grad: linear-gradient(135deg, #091122, #1e3a8a);
+    --zs-text: #0f172a;
+    --zs-dim: #64748b;
+    --zs-grad: #1e3a8a;
     font-family: "Outfit", sans-serif;
   }
   /* A display:none input is not reliably clickable in Android WebView —
@@ -215,7 +213,7 @@ const TOKENS = `
     overflow: hidden;
     pointer-events: none;
   }
-  .zs-scope button:focus-visible, .zs-scope input:focus-visible { outline: 2px solid #d9856b; outline-offset: 3px; }
+  .zs-scope button:focus-visible, .zs-scope input:focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; }
   .zs-in { animation: zs-in .35s ease both; }
   @keyframes zs-in { from { opacity: 0; transform: translateY(10px); } }
   .zs-squeeze { animation: zs-squeeze 2.6s ease-in-out infinite; transform-origin: center; }
@@ -241,7 +239,7 @@ const RingProgress = ({ percent = 0, size = 64, stroke = 5, children }) => {
           cx={size / 2}
           cy={size / 2}
           r={r}
-          stroke="url(#zsGradStroke)"
+          stroke="#1e3a8a"
           strokeWidth={stroke}
           fill="none"
           strokeLinecap="round"
@@ -249,12 +247,6 @@ const RingProgress = ({ percent = 0, size = 64, stroke = 5, children }) => {
           strokeDashoffset={offset}
           style={{ transition: 'stroke-dashoffset 200ms ease' }}
         />
-        <defs>
-          <linearGradient id="zsGradStroke" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#f6a96b" />
-            <stop offset="100%" stopColor="#d9856b" />
-          </linearGradient>
-        </defs>
       </svg>
       <div className="absolute inset-0 flex items-center justify-center">{children}</div>
     </div>
@@ -268,7 +260,7 @@ const IconBadge = ({ icon, size = 44, active = true }) => (
       width: size,
       height: size,
       background: active ? 'var(--zs-grad)' : 'var(--zs-surface-2)',
-      boxShadow: active ? '0 8px 20px -6px rgba(30,58,138,0.35)' : 'none',
+      boxShadow: active ? '0 1px 2px rgba(15,23,42,0.16)' : 'none',
     }}
   >
     <i className={`fa-solid ${icon} ${active ? 'text-white' : ''}`} style={{ fontSize: size * 0.4, color: active ? '#fff' : 'var(--zs-dim)' }} />
@@ -282,7 +274,7 @@ const PrimaryButton = ({ onClick, disabled, busy, icon, label, busyLabel }) => (
     className="w-full h-16 rounded-[1.5rem] text-white text-[15px] font-bold flex items-center justify-center gap-3 transition-all duration-200 active:scale-[0.97] disabled:opacity-40 disabled:active:scale-100"
     style={{
       background: 'var(--zs-grad)',
-      boxShadow: disabled ? 'none' : '0 14px 30px -10px rgba(30,58,138,0.45)',
+      boxShadow: disabled ? 'none' : '0 1px 2px rgba(15,23,42,0.16)',
     }}
   >
     {busy ? (
@@ -308,18 +300,18 @@ const DropCard = ({ icon, title, text, actions, onFiles }) => {
       onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); onFiles(Array.from(e.dataTransfer.files)); }}
       className="flex flex-col items-center text-center rounded-3xl px-5 py-8 transition-all duration-200"
-      style={{ border: `1.5px dashed ${over ? '#d9856b' : 'rgba(30,58,138,0.2)'}`, background: over ? 'rgba(246,169,107,0.1)' : '#fff' }}
+      style={{ border: `1.5px dashed ${over ? '#1e3a8a' : '#cbd5e1'}`, background: over ? '#f1f5f9' : '#fff' }}
     >
       <div className="w-24 h-24 rounded-3xl flex items-center justify-center mb-5" style={{ background: 'var(--zs-grad)' }}>
-        <i className={`fa-solid ${icon} zs-squeeze text-4xl`} style={{ color: '#f6a96b' }} />
+        <i className={`fa-solid ${icon} zs-squeeze text-4xl`} style={{ color: '#fff' }} />
       </div>
       <h2 className="text-2xl font-bold" style={{ color: 'var(--zs-text)' }}>{title}</h2>
       <p className="mt-2 mb-6 text-[14px] leading-relaxed" style={{ color: 'var(--zs-dim)' }}>{text}</p>
       <div className="flex flex-col items-center gap-3">
         {actions.map((a) => (
           <button key={a.label} onClick={a.onClick} className="zs-btn h-12 px-7 rounded-2xl text-white text-[15px] font-bold flex items-center gap-2.5"
-            style={{ background: 'var(--zs-grad)', boxShadow: '0 12px 24px -12px rgba(30,58,138,0.7)' }}>
-            <i className={`fa-solid ${a.icon}`} style={{ color: '#f6a96b' }} />
+            style={{ background: 'var(--zs-grad)', boxShadow: '0 1px 2px rgba(15,23,42,0.16)' }}>
+            <i className={`fa-solid ${a.icon}`} style={{ color: '#fff' }} />
             {a.label}
           </button>
         ))}
@@ -332,6 +324,7 @@ const DropCard = ({ icon, title, text, actions, onFiles }) => {
    visible in the UI or the app just looks broken. */
 const StatusLine = ({ error, notice }) => {
   if (!error && !notice) return null;
+  if (error && notice) return (<><StatusLine notice={notice} /><StatusLine error={error} /></>);
   return (
     <p
       className="mt-3 text-[12px] font-semibold leading-relaxed text-center"
@@ -679,6 +672,40 @@ const UnzipPanel = () => {
     }
   }, [zipFile]);
 
+  // Plain downloads cannot create folders, so this writes into a folder the
+  // person picks. The picker opens straight from the tap, which browsers require.
+  const saveWithFolders = async () => {
+    setError('');
+    let dir;
+    try {
+      dir = await window.showDirectoryPicker({ mode: 'readwrite' });
+    } catch (err) {
+      if (err?.name !== 'AbortError') setError(`Could not open that folder: ${friendlyError(err)}`);
+      return;
+    }
+    setBusy(true);
+    setProgress(0);
+    // Keep everything together: add a top folder if the ZIP does not have one
+    const top = extracted[0].path.split('/')[0];
+    const shared = extracted.every((f) => f.path.startsWith(`${top}/`));
+    const wrap = shared ? '' : `${zipFile.name.replace(/\.zip$/i, '') || 'archive'}/`;
+    const failed = [];
+    let reason = '';
+    for (let i = 0; i < extracted.length; i++) {
+      try {
+        await writeFileToDirectory(dir, wrap + extracted[i].path, extracted[i].blob);
+      } catch (err) {
+        failed.push(extracted[i].path);
+        reason = friendlyError(err);
+      }
+      setProgress(Math.round(((i + 1) / extracted.length) * 100));
+    }
+    const saved = extracted.length - failed.length;
+    setNotice(`Saved ${saved} of ${extracted.length} files, with their folders, in "${dir.name}".`);
+    if (failed.length) setError(`${failed.length} could not be saved (first: ${failed[0]}). ${reason}`);
+    setBusy(false);
+  };
+
   const downloadOne = async (index) => {
     const item = extracted[index];
     try {
@@ -740,6 +767,16 @@ const UnzipPanel = () => {
             label={supportsDirectoryPicker || (isNative && nativeFilesystem()) ? 'Unzip to folder' : 'Unzip it'}
             busyLabel="Extracting…"
           />
+        </div>
+      )}
+
+      {extracted.length > 0 && !isNative && typeof window !== 'undefined' && 'showDirectoryPicker' in window && (
+        <div className="mt-4 zs-in">
+          <PrimaryButton onClick={saveWithFolders} disabled={busy} busy={busy} icon="fa-folder-open"
+            label="Save with folders" busyLabel={`Saving… ${progress}%`} />
+          <p className="mt-2 text-[12px] text-center leading-relaxed" style={{ color: 'var(--zs-dim)' }}>
+            Pick or create an empty folder, then allow access. Files with the same names are replaced.
+          </p>
         </div>
       )}
 
@@ -820,13 +857,13 @@ const Faq = () => {
 // Same top bar as the Invoice Builder: dark bar, logo that goes home, divider,
 // page title, and a fine amber hairline along the bottom edge.
 const BrandHeader = () => (
-  <header className="sticky top-0 z-[70] bg-[#091122]/95 backdrop-blur-xl border-b border-white/10">
+  <header className="sticky top-0 z-[70] bg-[#0f172a]/95 backdrop-blur-xl border-b border-white/10">
     <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
       <div className="flex items-center gap-4 min-w-0">
         <Link
           to="/"
           aria-label="RemoPDF home"
-          className="group shrink-0 flex items-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f6a96b]"
+          className="group shrink-0 flex items-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-slate-300"
         >
           <img
             src={navLogo}
@@ -839,8 +876,6 @@ const BrandHeader = () => (
         <h1 className="sr-only sm:not-sr-only truncate text-sm font-semibold tracking-tight text-white/90">Zip &amp; Unzip</h1>
       </div>
     </div>
-    {/* Fine amber hairline along the bottom edge */}
-    <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 -bottom-px h-px bg-gradient-to-r from-transparent via-[#d9856b]/60 to-transparent" />
   </header>
 );
 
@@ -863,9 +898,7 @@ const FOOTER_POINTS = [
 ];
 
 const SiteFooter = () => (
-  <footer className="relative mt-auto w-full bg-[#091122] text-white">
-    {/* Fine amber hairline along the top edge */}
-    <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#d9856b]/60 to-transparent" />
+  <footer className="relative mt-auto w-full bg-[#0f172a] text-white">
 
     <div
       className="max-w-5xl mx-auto px-4 sm:px-6 pt-8"
@@ -877,8 +910,8 @@ const SiteFooter = () => (
             key={point.title}
             className="flex items-start gap-3.5 rounded-2xl border border-white/10 bg-white/[0.04] p-4"
           >
-            <span className="w-10 h-10 shrink-0 rounded-xl flex items-center justify-center bg-gradient-to-br from-[#f6a96b]/20 to-[#d9856b]/5 border border-[#f6a96b]/20">
-              <i className={`fa-solid ${point.icon} text-sm text-[#f6a96b]`} />
+            <span className="w-10 h-10 shrink-0 rounded-xl flex items-center justify-center bg-white/[0.06] border border-white/10">
+              <i className={`fa-solid ${point.icon} text-sm text-slate-200`} />
             </span>
             <div className="min-w-0">
               <p className="text-[13px] font-bold tracking-tight text-white/95">{point.title}</p>
@@ -892,7 +925,7 @@ const SiteFooter = () => (
         <Link
           to="/"
           aria-label="RemoPDF home"
-          className="shrink-0 flex items-center rounded-lg opacity-80 hover:opacity-100 transition-opacity duration-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f6a96b]"
+          className="shrink-0 flex items-center rounded-lg opacity-80 hover:opacity-100 transition-opacity duration-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-slate-300"
         >
           <img src={navLogo} alt="RemoPDF" draggable={false} className="h-6 w-auto block" />
         </Link>
