@@ -17,11 +17,17 @@ const isNative =
 const nativeFilesystem = () =>
   (typeof window !== 'undefined' && window.Capacitor?.Plugins?.Filesystem) || null;
 
-// showDirectoryPicker does not exist in Android WebView, and webkitdirectory
-// is ignored by the Android file chooser, so folder mode is desktop-only.
+// Phones must never take the folder routes. Chrome on Android (132+) does
+// expose showDirectoryPicker, but it is unreliable there, so checking for the
+// API alone is not enough. iPadOS reports itself as a Mac, hence the touch test.
+const isMobile =
+  typeof navigator !== 'undefined' &&
+  (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (/Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
+
 const supportsDirectoryPicker =
-  !isNative && typeof window !== 'undefined' && 'showDirectoryPicker' in window;
-const supportsFolderInput = !isNative;
+  !isNative && !isMobile && typeof window !== 'undefined' && 'showDirectoryPicker' in window;
+const supportsFolderInput = !isNative && !isMobile;
 
 // A phone cannot hold a 500MB archive in the WebView heap; the renderer
 // process gets killed long before that.
@@ -61,6 +67,22 @@ const readFileOnce = async (file) => {
     reader.readAsArrayBuffer(file);
   });
 };
+
+// Extracted entries come out of JSZip with no type; without one, phones often
+// do not know which app should open the download.
+const MIME_BY_EXT = {
+  pdf: 'application/pdf', txt: 'text/plain', csv: 'text/csv', html: 'text/html',
+  json: 'application/json', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png',
+  gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', mp3: 'audio/mpeg',
+  mp4: 'video/mp4', zip: 'application/zip',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+};
+const mimeFor = (name) =>
+  MIME_BY_EXT[String(name).split('.').pop().toLowerCase()] || 'application/octet-stream';
 
 /** Strip `..`, leading slashes and drive letters out of a zip entry path. */
 const safeEntryPath = (name) =>
@@ -443,6 +465,7 @@ const UnzipPanel = () => {
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [extracted, setExtracted] = useState([]);
 
   const handlePick = (e) => {
     try {
@@ -466,6 +489,7 @@ const UnzipPanel = () => {
       }
 
       setZipFile(file);
+      setExtracted([]);
       setError('');
       setNotice('');
     } catch (err) {
@@ -477,6 +501,7 @@ const UnzipPanel = () => {
 
   const reset = () => {
     setZipFile(null);
+    setExtracted([]);
     setProgress(0);
     setError('');
     setNotice('');
@@ -489,7 +514,20 @@ const UnzipPanel = () => {
     setProgress(0);
     setError('');
     setNotice('');
+    setExtracted([]);
     try {
+      // Desktop only. The picker must open straight from the tap: browsers
+      // refuse it once reading a big archive has used up the user gesture.
+      let dirHandle = null;
+      if (supportsDirectoryPicker) {
+        try {
+          dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+        } catch (err) {
+          if (err?.name === 'AbortError') return; // the person cancelled
+          console.warn('Folder picker unavailable, listing files instead:', err);
+        }
+      }
+
       // Single read of the content:// stream, then work from memory.
       const buffer = await readFileOnce(zipFile);
       const zip = await JSZip.loadAsync(buffer);
@@ -527,47 +565,34 @@ const UnzipPanel = () => {
         setProgress(0);
       }
 
-      /* --- Desktop with the File System Access API ----------------------- */
-      if (supportsDirectoryPicker) {
-        let dirHandle;
-        try {
-          dirHandle = await window.showDirectoryPicker();
-        } catch {
-          setBusy(false);
-          return;
-        }
+      /* --- Desktop with a chosen folder --------------------------------- */
+      if (dirHandle) {
         for (let i = 0; i < entries.length; i++) {
           const entry = entries[i];
-          const data = await entry.async('blob');
-          await writeFileToDirectory(dirHandle, entry.name, data);
+          await writeFileToDirectory(dirHandle, entry.name, await entry.async('blob'));
           setProgress(Math.round(((i + 1) / entries.length) * 100));
         }
         setNotice(`Extracted ${entries.length} files.`);
         return;
       }
 
-      /* --- Fallback: save each entry one by one --------------------------
-         On native this goes through MainActivity's DownloadListener, which
-         fires a toast (and an interstitial) per file, so keep the batch
-         small and tell the user what is happening.                        */
-      const HARD_LIMIT = isNative ? 25 : entries.length;
-      const batch = entries.slice(0, HARD_LIMIT);
-
-      for (let i = 0; i < batch.length; i++) {
-        const entry = batch[i];
-        const data = await entry.async('blob');
-        const flatName = safeEntryPath(entry.name).replace(/\//g, '__') || `file_${i + 1}`;
-        await saveBlob(data, flatName, data.type || 'application/octet-stream');
-        setProgress(Math.round(((i + 1) / batch.length) * 100));
-        // Give the WebView time to hand each file to the download layer.
-        await new Promise((r) => setTimeout(r, isNative ? 450 : 150));
+      /* --- Everywhere else: list the files with download buttons ----------
+         Mobile browsers block downloads that the person did not tap for, so
+         prepare the files now and let each tap start its own download.     */
+      const ready = [];
+      for (let i = 0; i < entries.length; i++) {
+        const path = safeEntryPath(entries[i].name) || `file_${i + 1}`;
+        const data = await entries[i].async('blob');
+        ready.push({
+          path,
+          name: path.replace(/\//g, '__'),
+          blob: new Blob([data], { type: mimeFor(path) }),
+          saved: false,
+        });
+        setProgress(Math.round(((i + 1) / entries.length) * 100));
       }
-
-      setNotice(
-        batch.length < entries.length
-          ? `Saved the first ${batch.length} of ${entries.length} files. Install @capacitor/filesystem to extract whole archives at once.`
-          : `Saved ${batch.length} files.`
-      );
+      setExtracted(ready);
+      setNotice(`${ready.length} ${ready.length === 1 ? 'file' : 'files'} ready. Tap a file to download it.`);
     } catch (err) {
       console.error('Unzip failed:', err);
       setError(`Unzip failed: ${err?.message || err}`);
@@ -575,6 +600,16 @@ const UnzipPanel = () => {
       setBusy(false);
     }
   }, [zipFile]);
+
+  const downloadOne = async (index) => {
+    const item = extracted[index];
+    try {
+      await saveBlob(item.blob, item.name, item.blob.type);
+      setExtracted((list) => list.map((f, i) => (i === index ? { ...f, saved: true } : f)));
+    } catch (err) {
+      setError(`Download failed: ${err?.message || err}`);
+    }
+  };
 
   return (
     <div>
@@ -611,7 +646,7 @@ const UnzipPanel = () => {
         </div>
       )}
 
-      {zipFile && (
+      {zipFile && !extracted.length && (
         <div className="mt-5">
           <PrimaryButton
             onClick={handleUnzip}
@@ -625,6 +660,26 @@ const UnzipPanel = () => {
       )}
 
       <StatusLine error={error} notice={notice} />
+
+      {extracted.length > 0 && (
+        <ul className="mt-4 space-y-2">
+          {extracted.map((f, i) => (
+            <li key={`${f.path}-${i}`}>
+              <button
+                onClick={() => downloadOne(i)}
+                className="w-full flex items-center gap-3 rounded-xl px-3 py-3 text-left active:scale-[0.98] transition-transform"
+                style={{ background: 'var(--zs-surface-2)' }}
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[13px] font-bold break-all" style={{ color: 'var(--zs-text)' }}>{f.path}</span>
+                  <span className="block text-[11px] font-medium" style={{ color: 'var(--zs-dim)' }}>{formatBytes(f.blob.size)}</span>
+                </span>
+                <i className={`fa-solid ${f.saved ? 'fa-circle-check' : 'fa-download'} shrink-0`} style={{ color: '#FF6A1A' }} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 };
