@@ -1,6 +1,10 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { PDFDocument, rgb } from 'pdf-lib';
+import fontkit from '@pdf-lib/fontkit';
+// Standard PDF fonts only cover Western European characters, so we embed Noto Sans
+import regularFontUrl from '../assets/fonts/NotoSans-Regular.ttf?url';
+import boldFontUrl from '../assets/fonts/NotoSans-Bold.ttf?url';
 import navLogo from '../assets/logo.webp';
 
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -15,7 +19,17 @@ const A4_H_PX = (841.89 * 4) / 3;
 const PAGE_MARGIN_PT = 50; // same margin the PDF uses
 const PAGE_BOTTOM_RESERVE_PT = 90; // the PDF starts a new page 90pt above the bottom edge
 const PAGE_CONTENT_H_PX = ((841.89 - PAGE_MARGIN_PT - PAGE_BOTTOM_RESERVE_PT) * 4) / 3;
-const SHEET_FONT = 'Helvetica, Arial, "Liberation Sans", sans-serif'; // the PDF is set in Helvetica too
+const SHEET_FONT = '"InvoiceSans", Arial, sans-serif'; // same font files as the PDF
+const SHEET_FONT_CSS = `
+@font-face { font-family: 'InvoiceSans'; font-weight: 400; src: url('${regularFontUrl}') format('truetype'); }
+@font-face { font-family: 'InvoiceSans'; font-weight: 700; src: url('${boldFontUrl}') format('truetype'); }
+`;
+
+const loadFontBytes = async (url) => {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Could not load font: ${res.status}`);
+  return res.arrayBuffer();
+};
 const INK = '#0f172a';
 const GREY = '#6b7380';
 const RULE = '#e3e6eb';
@@ -105,6 +119,15 @@ export default function InvoiceBuilder() {
   const [previewScale, setPreviewScale] = useState(1);
   const previewScrollRef = useRef(null);
   const measureRef = useRef(null);
+  const [fontsReady, setFontsReady] = useState(false);
+
+  // Re-measure the pages once the preview font has loaded
+  useEffect(() => {
+    if (!showPreview) return;
+    Promise.all([document.fonts.load('400 11pt InvoiceSans'), document.fonts.load('700 11pt InvoiceSans')])
+      .then(() => setFontsReady(true))
+      .catch((err) => console.error('Preview font failed to load:', err));
+  }, [showPreview]);
 
   useEffect(() => {
     if (!showPreview) return undefined;
@@ -139,7 +162,7 @@ export default function InvoiceBuilder() {
     });
     setPages(out);
   }, [
-    showPreview,
+    showPreview, fontsReady,
     businessName, businessAddress, businessEmail, businessPhone,
     clientName, clientAddress, clientEmail,
     invoiceNumber, invoiceDate, dueDate, currency,
@@ -185,8 +208,26 @@ export default function InvoiceBuilder() {
       let page = pdfDoc.addPage(pageSize);
       const { width, height } = page.getSize();
       const margin = 50;
-      const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
-      const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+      pdfDoc.registerFontkit(fontkit);
+      const [regularBytes, boldBytes] = await Promise.all([
+        loadFontBytes(regularFontUrl),
+        loadFontBytes(boldFontUrl),
+      ]);
+      const fontRegular = await pdfDoc.embedFont(regularBytes, { subset: true });
+      const fontBold = await pdfDoc.embedFont(boldBytes, { subset: true });
+
+      // Warn instead of silently leaving blanks for scripts Noto Sans doesn't include
+      const supported = new Set(fontRegular.getCharacterSet());
+      const typed = [
+        businessName, businessAddress, businessEmail, businessPhone,
+        clientName, clientAddress, clientEmail, invoiceNumber, currency, notes,
+        ...items.map((it) => it.description),
+      ].join('');
+      const missing = [...new Set(typed)].filter((c) => !/\s/.test(c) && !supported.has(c.codePointAt(0)));
+      if (missing.length) {
+        window.alert(`These characters can't be shown in the PDF yet: ${missing.slice(0, 10).join(' ')}`);
+        return;
+      }
 
       // Embed the company logo, if one was uploaded
       let logoImage = null;
@@ -675,6 +716,8 @@ export default function InvoiceBuilder() {
                 A4 · 210 × 297 mm{pages.length > 1 ? ` · ${pages.length} pages` : ''}
               </span>
             </div>
+
+            <style>{SHEET_FONT_CSS}</style>
 
             {/* Off-screen copy of the blocks, only here to be measured for pagination */}
             <div
